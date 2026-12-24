@@ -26,7 +26,7 @@ Pre-1.0 history (`0.x`) was used during initial development and is not governed 
 
 ## Where the version lives
 
-There is exactly one source of truth per surface, and tests keep them aligned. A release bumps **all four carriers at once** — until 1.9.0 only the first two were checked, and `melee --version` / the packaged exe could silently drift behind the real release.
+There is exactly one source of truth per surface, and tests keep them aligned. A release bumps **all three carriers at once** — until 1.9.0 only the first two were checked, and `melee --version` / the packaged exe could silently drift behind the real release.
 
 | File | Field | What reports it to a user |
 |---|---|---|

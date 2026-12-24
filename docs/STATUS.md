@@ -30,7 +30,7 @@ What the project can do today, what depends on the environment, and what it deli
 
 - Platform-side model tooling: browsing, file access, sub-agents, multi-step tool loops. The caller's HTTPAgent owns that.
 - Anonymous voting, site-wide Elo, multi-tenant accounts, billing, the full TextArena catalogue.
-- Multi-team season points, a generic open-ended hosting format, distributed tracing, OIDC accounts.
+- Multi-team season points, a generic open-ended hosting format, OIDC accounts.
 
 ## Re-verify
 

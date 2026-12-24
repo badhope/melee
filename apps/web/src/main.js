@@ -631,7 +631,7 @@ el('btnNew').addEventListener('click', async () => {
     game: gameId,
     // 不传 seed：后端没收到 seed 才用 secure 随机种子；前端塞一个
     // Math.random() 的"随机数"会让每场都落进 replay 模式并公开种子，
-    // 隐藏信息赛制（代号配色、二十问答案）可被反推。
+    // 隐藏信息赛制（Codenames 的阵营词、二十问的答案）可被反推。
     players: ids.map((id) => ({ id, delayMs: 1200 })),
   }
   if (gameId === 'twenty-questions') body.maxQuestions = 21

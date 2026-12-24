@@ -152,3 +152,30 @@ def test_every_version_carrier_matches_the_changelog():
 
     a2a = (root / "services" / "match" / "a2a.py").read_text(encoding="utf-8")
     assert "from .version import APP_VERSION" in a2a, "a2a.py 没有引用单一版本源"
+
+
+def test_release_docs_name_the_current_version():
+    """发布文档必须跟上 CHANGELOG 顶部版本：路线图要有已发布条目，基线要写明 tag。
+
+    1.11.1 发版时路线图仍写着旧数字（还把 secure seed 误写成 streaming seed），
+    两份 PROJECT-BASELINE 也停在 1.11.0；都是靠人工复核才发现。这里把
+    "改版本 → 更新路线图与基线"绑成一次断言，漏改任何一处门禁就变红。
+    """
+    import re
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[3]
+    changelog = (root / "CHANGELOG.md").read_text(encoding="utf-8")
+    version = re.search(r"^## \[(\d+\.\d+\.\d+)\]", changelog, re.MULTILINE).group(1)
+
+    for rel in ("docs/ROADMAP.md", "docs/zh-CN/ROADMAP.md"):
+        roadmap = (root / rel).read_text(encoding="utf-8")
+        released = roadmap.split("## Released", 1)[-1].split("## 已发布", 1)[-1]
+        assert re.search(rf"^### {re.escape(version)} — ", released, re.MULTILINE), (
+            f"{rel} 的已发布列表里没有 {version}：升版本后补一条已发布记录"
+        )
+
+    for rel in ("docs/PROJECT-BASELINE.md", "docs/zh-CN/PROJECT-BASELINE.md"):
+        baseline = (root / rel).read_text(encoding="utf-8")
+        assert f"tag `v{version}`" in baseline, f"{rel} 没有写明当前 tag v{version}"
+        assert f"| 已发布版本 | `{version}` |" in baseline, f"{rel} 的已发布版本不是 {version}"

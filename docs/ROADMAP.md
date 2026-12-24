@@ -32,7 +32,7 @@ These are decisions, not backlog. Re-adding them needs a new rationale.
 
 | Item | Acceptance | Result |
 |---|---|---|
-| Full-module correctness pass | Every backend/frontend module audited; real defects fixed with a test that fails without the fix | 15 fixes (timeout branch order, streaming retries/budget, recap winner reference, season `fixtures.match_id` + round ordering + quota refunds, streaming seed default, Connect Four side inference, reveal paging, double cue broadcast, missing-key forfeit finalisation, webhook version header, latest-50 metrics, Redis lost wakeup); see CHANGELOG 1.11.1 |
+| Full-module correctness pass | Every backend/frontend module audited; real defects fixed with a test that fails without the fix | 17 fixes (timeout branch order, streaming retries and budget, recap winner reference, winners-board team filter, season `fixtures.match_id` + round ordering + quota refunds, Connect Four side inference, secure seed default, reveal paging, double cue broadcast, missing-key forfeit finalisation, webhook version header, latest-50 metrics, Redis lost wakeup, UI-audit live-match race, README links and sync notes, documentation drift); 20+ new regression tests; see CHANGELOG 1.11.1 |
 
 ### 1.11.0 — 2026-11-24
 
