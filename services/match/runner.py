@@ -350,6 +350,17 @@ class Runner:
                     # 记下是谁烧穿的：判负要用，不能一律判平局。
                     self._budget_exhausted_by = player
                     raise
+                except TurnTimeout as exc:
+                    # 必须先于 `except Exception`：TurnTimeout 是 RuntimeError 的子类，
+                    # 放在兜底之后永远轮不到它，超时原因会被写成
+                    # "选手异常：TurnTimeout: ..."，与非法动作的弃权路径对不上。
+                    # 墙钟到点：与非法动作同一条弃权路径，但原因要能对上事件。
+                    self.log.append(
+                        "action.rejected",
+                        {"reason": str(exc), "retryable": False},
+                        player=player,
+                    )
+                    return None, None
                 except Exception as exc:  # noqa: BLE001 - 选手实现是外部代码
                     # 选手抛异常不能把比赛挂死：旧实现直接冒泡，比赛停在
                     # turn.started、没有 match.ended，任务重试 3 次后 failed，
@@ -358,14 +369,6 @@ class Runner:
                     self.log.append(
                         "action.rejected",
                         {"reason": f"选手异常：{type(exc).__name__}: {exc}"[:300], "retryable": False},
-                        player=player,
-                    )
-                    return None, None
-                except TurnTimeout as exc:
-                    # 墙钟到点：与非法动作同一条弃权路径，但原因要能对上事件。
-                    self.log.append(
-                        "action.rejected",
-                        {"reason": str(exc), "retryable": False},
                         player=player,
                     )
                     return None, None

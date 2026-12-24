@@ -270,10 +270,14 @@ class RedisSubscription:
         if self._wake is None:
             self._loop = asyncio.get_running_loop()
             self._wake = asyncio.Event()
+        # 先清信号、再查缓冲（不能反过来）：旧顺序是查到空缓冲 → clear，
+        # 若恰在两者之间事件入队并发出了唤醒，clear 会把这次唤醒抹掉，
+        # 缓冲里的事件要干等到 15s 超时才会被取走（丢唤醒）。先 clear
+        # 就没有这个窗口：clear 之后入队的任何事件都会重新 set。
+        self._wake.clear()
         with self._lock:
             if self._buffer:
                 return self._buffer.pop(0)
-        self._wake.clear()
         try:
             await asyncio.wait_for(self._wake.wait(), timeout=timeout_s)
         except asyncio.TimeoutError:

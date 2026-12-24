@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from .db import connect
+from .teams import is_known_team
 
 _MATCH_COLUMNS = """
         m.match_id, m.game, m.seed, m.players, m.created_at, m.ended_at,
@@ -260,8 +261,10 @@ def overview(db_path: str | Path, lang: str = "en", source: str = "all") -> dict
                 winner = json.loads(row[0]).get("winner")
             except json.JSONDecodeError:
                 continue
-            # 团队赛的胜者是 red / blue，不是选手；混进"胜者榜"会读成一个人叫"蓝队"。
-            if winner and winner not in {"red", "blue"}:
+            # 团队赛的胜者是队伍标识（red / blue / 动态的 team3，以及不作为参赛方
+            # 却可能出现在旧日志胜者里的 neutral / assassin），不是选手；混进
+            # "胜者榜"会读成一个人叫「蓝队」。is_known_team 认识全部这些标识。
+            if winner and not is_known_team(winner):
                 winners[winner] = winners.get(winner, 0) + 1
         top = sorted(winners.items(), key=lambda item: (-item[1], item[0]))[:8]
 

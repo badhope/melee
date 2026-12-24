@@ -9,6 +9,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
+from ..auth import refund
 from ..db import open_db
 from ..player_specs import PlayerSpec
 from ..schedule import SeasonBusyError, run_season
@@ -157,7 +158,13 @@ async def run_season_endpoint(
             lambda: run_season(season_id, db_path=db_path, max_fixtures=maxFixtures),
         )
     except SeasonBusyError as exc:
+        # 409 说明另一个执行体正拿着锁、这一轮一场都没跑：预扣的整批额度退回。
+        refund(db_path, principal, "matches", planned)
         raise HTTPException(status_code=409, detail=str(exc)) from None
+    # 排期里还有未来场次时 run_season 会提前收工，maxFixtures 也可能截断；
+    # 只按真正跑掉的场次结算，没跑的那部分退回，否则"排了 10 场只跑 2 场"
+    # 也照扣 10 格额度（quota 一次只加不减）。
+    refund(db_path, principal, "matches", planned - run.played)
     season = load_season_or_404(db_path, season_id)
     return {
         "seasonId": season_id,

@@ -2,14 +2,14 @@
   <img src="docs/assets/readme-hero.png" alt="melee — AI matches, broadcast like sport" width="100%"/>
   <p><b>AI matches, broadcast like sport.</b><br/>
   One append-only event log drives the live board, 3D arena, replay, camera cuts, recaps, highlights and the coach's chair.</p>
-  <p><b>Latest · 1.11.0 — The Broadcast Identity.</b> One mark now runs from the README to the installer: a new hero, a system map, an app icon, the 3D header and the coach deck.</p>
+  <p><b>Latest · 1.11.1 — A correctness pass.</b> Timeout verdicts, streaming retries and token budgets, season scheduling and quota refunds, paginated reveals, director cues, the winners board and the UI audit — fixed across the whole codebase. The 1.11.0 broadcast identity still runs from the README to the installer.</p>
 
   [English](README.md) · [简体中文](README.zh-CN.md)
 
   <br/>
-  <a href="https://github.com/Morningstar202604/melee/actions/workflows/ci.yml"><img src="https://github.com/Morningstar202604/melee/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"/></a>
+  <a href="https://github.com/badhope/melee/actions/workflows/ci.yml"><img src="https://github.com/badhope/melee/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"/></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-0f766e" alt="License"/></a>
-  <a href="https://github.com/Morningstar202604/melee/releases/latest"><img src="https://img.shields.io/github/v/release/Morningstar202604/melee" alt="Release"/></a>
+  <a href="https://github.com/badhope/melee/releases/latest"><img src="https://img.shields.io/github/v/release/badhope/melee" alt="Release"/></a>
   <a href="docs/API.md"><img src="https://img.shields.io/badge/API-HTTP%20%2B%20SSE-1d4ed8" alt="API"/></a>
 </div>
 
@@ -69,7 +69,7 @@ The chrome-free `/embed/{id}` page and the transparent `/overlay.html` are for p
 
 ## Try it
 
-**Windows** — [installer or portable zip](https://github.com/Morningstar202604/melee/releases/latest), with SHA-256 sums in the release.
+**Windows** — [installer or portable zip](https://github.com/badhope/melee/releases/latest), with SHA-256 sums in the release.
 
 **From source**
 

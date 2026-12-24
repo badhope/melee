@@ -2,8 +2,8 @@
 
 > 这是全团队唯一的信息锚点。基线版本以远程 `main` 已发布的提交为准；工作树里的未提交改动只能标为“进行中”，不能写成已交付。
 >
-> 远端基线：tag `v1.11.0`（五平台 `main` 当前发布提交；精确 hash 以 `git rev-parse v1.11.0` 为准）
-> 基线日期：2026-11-24
+> 远端基线：tag `v1.11.1`（三平台 GitHub / Gitee / GitCode 的 `main` 当前发布提交；精确 hash 以 `git rev-parse v1.11.1` 为准）
+> 基线日期：2026-12-25
 > 维护规则：每次发版同时更新本文件、`CHANGELOG.md` 与 `services/match/version.py`；三处版本必须一致。
 
 ## 1. 当前核心状态
@@ -11,11 +11,12 @@
 | 项 | 当前值 | 说明 |
 |---|---|---|
 | 产品定位 | AI 原生可视化对抗观赛平台 | 不是模型排行榜，也不是通用评测集；核心是“一场对抗如何发生、为什么发生、教练能否改变它” |
-| 已发布版本 | `1.11.0` | 五平台 `main` 与 tag `v1.11.0` 已同步；品牌门面与程序 logo 随版交付 |
-| 工作树状态 | clean | 提示词协议、教练席、3D 观赛、压力脚本已发布 |
+| 已发布版本 | `1.11.1` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v1.11.1` 已同步；全模块正确性修补（含 UI 审计竞态与 README 失效链接） |
+| 工作树状态 | clean | 1.11.1 正确性修补已发布 |
 | 运行时 | Python 3.12 / FastAPI / SQLite / SSE | 单进程可跑，Windows 安装包与 Linux 服务同一套代码 |
 | 前端 | 零构建静态页 + REST/SSE | `apps/web/` 直接挂服务根路径，无 npm 运行时依赖 |
 | 事件真相 | append-only event log | 直播、回放、战报、导播、OBS、嵌入页共用同一份事件流；引擎不决定画面 |
+| 1.11.1 门禁 | 1127 passed / 1 skipped | 行覆盖 93.46%、分支 85.37%；审计 39/39（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0、韧性 15/0、前端 23/23；ruff/bandit/许可证/契约/CVE/Docker 通过 |
 | 1.11.0 门禁 | 1109 passed / 1 skipped | 行覆盖 93.31%、分支 85.21%；审计 39/39、对比度 26/26、i18n 20/0、验收 38/0、韧性 15/0、前端 21/21；ruff/bandit/许可证/契约/CVE/Docker 通过 |
 | 1.10.3 门禁 | 1108 passed / 2 skipped | 行覆盖 93.31%、分支 85.21%；审计 39/39、对比度 26/26、i18n 20/0、验收 38/0、韧性 15/0、前端 21/21；ruff/bandit/许可证/契约/CVE/Docker 通过 |
 | 1.10.2 门禁 | 1108 passed / 1 skipped | 行覆盖 93.31%、分支 85.2%；审计 39/39、对比度 26/26、i18n 20/0、验收 38/0、韧性 15/0、前端 21/21；ruff/bandit/许可证/契约/CVE/Docker 通过 |
@@ -29,12 +30,13 @@
 - 3D 页依赖 WebGL；无 GPU/禁用 WebGL 的环境会进入明确的降级提示，不能把它当成“所有浏览器都能开 3D”。
 - `arena3d.html` 的 import map 使用 CSP `sha256` 白名单；改 import map 必须同步改 `services/match/api.py` 的 hash，否则整页脚本被 CSP 拦截。
 - 教练席只在真实直播、非导入场次开放；导入回放不允许“改写历史”。
-- 1.11.0 门禁的 1 个 skip 是环境条件：fakeredis 不支持 limits 的 Lua 脚本；公网 DNS 条已通过。
-- 1.10.3 与 1.11.0 已发布；新增提交必须先跑门禁，再移动/追加 tag 并五平台同步。
+- 1.11.1 门禁的 1 个 skip 是环境条件：fakeredis 不支持 limits 的 Lua 脚本；UI 审计的 firefox / webkit 两个内核本机未安装，明确记为 SKIP（chromium 39/39）。
+- OSV 扫描（`--fail-on high`）放行但留有 1 条 moderate：Pillow 13.0.0 · GHSA-rr9w-vmjp-9cg9（ImageMath 整除/取模触发硬件异常，CVSS 4.0 本地低危）。上游暂无修复版本；项目只用 `Image`/`ImageDraw`/`ImageFont`，不调用 `ImageMath`。
+- 1.10.3、1.11.0 与 1.11.1 已发布；新增提交必须先跑门禁，再移动/追加 tag 并三平台同步。原 `X33834`、`Morningstar202604` 两个 GitHub fork 已 404，不再计入同步面（README 徽章与发布链接已改指 `badhope/melee`）。
 
 ## 2. 已交付功能清单
 
-以远程 `v1.11.0` 为准。
+以远程 `v1.11.1` 为准。
 
 ### 2.0 品牌与仓库门面（1.11.0）
 
@@ -65,8 +67,20 @@
 ### 2.3 安全与运维
 
 - SSRF 防护、Fernet 封存队列载荷、Bearer 认证、配额、限流、安全响应头、审计脚本。
-- Windows 安装器/便携包；Docker；反向代理部署说明；CI/CD 与五平台同步流程。
+- Windows 安装器/便携包；Docker；反向代理部署说明；CI/CD 与三平台同步流程。
 - 演示包、成绩单、SHA256 校验、原始门禁日志。
+
+### 2.4 正确性修补（1.11.1）
+
+- 回合超时不再被写成「选手异常」：`TurnTimeout` 分支排在兜底 `except Exception` 之前。
+- 流式请求真正走重试与预算契约：429/5xx 与断流按 `retry_for` 退避重试、半截正文清空、`LLMBudgetExceeded` 不再被吞。
+- 英文战报终局高光存语言无关的 `team.blue` 引用键；胜者榜排除 `red/blue/teamN/neutral/assassin` 全部队伍标识。
+- 赛季：已打赛程写回 `fixtures.match_id` 并按轮次（而非字典序）回放；锁占用 409 与未来场次未跑部分退回配额（`auth.refund`）。
+- 四子棋默认策略按执子方（O 不再为 X 算棋）；观战页「新对局」恢复 secure 种子默认；`reveal=1` 分页读已结束比赛不再误 403。
+- 人工切镜只广播一次；`{env:VAR}` 缺凭据弃权也走 `_after_match`（赛季记分 + webhook）；webhook UA 跟随 `APP_VERSION`。
+- `/metrics/business` 真正保留最近 50 场并把掉出 label 从 Gauge 删除；Redis 订阅先清唤醒标志再查缓冲。
+- UI 审计：导播段独立新开直播场、错误监听按区段替换，不再与 18 秒就结束的直播场赛跑。
+- README 徽章、Release 徽章与 Windows 下载链接改指主仓 `badhope/melee`（原 `Morningstar202604` fork 已 404）；`VERSIONING.md` 直接写明 GitHub / Gitee / GitCode 三平台镜像。
 
 ## 3. 待开发任务池
 
@@ -83,6 +97,11 @@
 | P2 | 观赛体验打磨 | 持续 | 过渡动画、教练指引、异常提示、3D 视角切换在真实设备上顺滑 |
 
 ## 4. 迭代规划路线图
+
+### 1.11.1 — 正确性修补（2026-12-25）
+
+- 逐模块审计后修复 17 项：超时判定、流式重试/预算、英文战报、胜者榜、赛季排期与配额、四子棋执子、secure 种子、reveal 分页、导播重复广播、缺凭据收尾、webhook UA、业务指标、Redis 丢唤醒、UI 审计竞态、文档漂移、README 失效链接与镜像清单。
+- 新增 20+ 回归测试；全量门禁 1127 passed / 1 skipped，行覆盖 93.46%、分支 85.37%。
 
 ### 1.10.3 — 导入局教练边界（2026-11-24）
 

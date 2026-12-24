@@ -116,6 +116,9 @@ def run_match_job(db_path: str | Path, payload: dict[str, Any]) -> None:
     except ApiKeyMissing as exc:
         logger.warning("任务 %s 终止：选手 %s 缺少环境凭据 %s", match_id, exc.player_id, exc.variable)
         judge_missing_key(db_path, payload, str(exc), player_id=exc.player_id)
+        # 缺凭据弃权同样是一场写完 match.ended 的比赛：不能提前 return 跳过
+        # 赛季记分与终局 webhook，否则赛季榜上永远少这一场、订阅方收不到通知。
+        _after_match(db_path, payload, match_id, players)
         return
 
     game, state = _prepare(db_path, payload, match_id, players)
@@ -152,6 +155,15 @@ def run_match_job(db_path: str | Path, payload: dict[str, Any]) -> None:
     finally:
         log.close()
 
+    _after_match(db_path, payload, match_id, players)
+
+
+def _after_match(db_path: str | Path, payload: dict[str, Any], match_id: str, players: list[str]) -> None:
+    """一场比赛落完终局事件之后的共同收尾：赛季记分 + 终局 webhook。
+
+    run_match_job 的正常结束路径与缺凭据弃权路径都要走这里（后者此前
+    直接 return，把这两步一起漏掉了）。
+    """
     if payload.get("seasonId"):
         _record_season(db_path, payload["seasonId"], match_id, players)
 

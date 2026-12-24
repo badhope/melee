@@ -317,3 +317,26 @@ class TestApiContract:
                 break
             time.sleep(0.1)
         assert winner == "B", f"比赛没有按超时弃权收尾：{events[-3:] if events else events}"
+
+
+def test_timeout_reason_is_not_reported_as_agent_exception():
+    """TurnTimeout 是 RuntimeError 子类：兜底 except 不能抢在它前面。
+
+    旧顺序（except Exception 在 except TurnTimeout 之前）下 action.rejected
+    的 reason 会变成「选手异常：TurnTimeout: 回合超时（…）」，与"选手代码
+    崩了"混为一谈，timeout 分支本身成了死代码。
+    """
+    game, state = _state()
+    log = _Log()
+    runner = Runner(
+        game, log,
+        {"A": _SlowAgent(30.0), "B": _FastAgent()},
+        deadline_ms=120,
+        enforce_deadline=True,
+    )
+    runner.play(state)
+    rejected = next(e for e in log.events if e["type"] == "action.rejected")
+    reason = rejected["payload"]["reason"]
+    assert reason.startswith("回合超时")
+    assert "选手异常" not in reason
+    assert "TurnTimeout" not in reason

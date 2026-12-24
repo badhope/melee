@@ -16,6 +16,7 @@ import httpx
 from .errors import http_failure, transport_failure
 
 T = TypeVar("T")
+_TransportFormatter = Callable[[Exception, str], str]
 
 
 def with_retry(
@@ -26,8 +27,14 @@ def with_retry(
     api_key: str,
     ensure_budget: Callable[[], None] | None = None,
     error_chars: int = 500,
+    transport_message: _TransportFormatter | None = None,
 ) -> tuple[T | None, str | None]:
-    """执行 send()，失败按 429/5xx 重试；send() 也可直接返回终态失败。"""
+    """执行 send()，失败按 429/5xx 重试；send() 也可直接返回终态失败。
+
+    transport_message 用于给非 HTTP 状态类失败换前缀（流式路径用
+    errors.stream_failure，保留 `[stream-error]` 区分于普通请求）。
+    """
+    format_transport = transport_message or transport_failure
     last = "[transport-error] 未知错误"
     for attempt in range(max(1, attempts)):
         # 预算检查放在每次尝试之前：重试也要计入。
@@ -40,7 +47,7 @@ def with_retry(
             if not retryable or attempt == attempts - 1:
                 return None, last
         except Exception as exc:  # noqa: BLE001 - 任何失败都要变成一次可记录的犯规
-            last = transport_failure(exc, api_key)
+            last = format_transport(exc, api_key)
             if attempt == attempts - 1:
                 return None, last
         else:
@@ -57,6 +64,7 @@ def retry_for(
     *,
     ensure_budget: Callable[[], None] | None = None,
     error_chars: int = 500,
+    transport_message: _TransportFormatter | None = None,
 ) -> tuple[T | None, str | None]:
     """按选手配置里的 max_retries / retry_backoff_s 执行 with_retry。"""
     return with_retry(
@@ -66,4 +74,5 @@ def retry_for(
         api_key=config.api_key,  # type: ignore[attr-defined]
         ensure_budget=ensure_budget,
         error_chars=error_chars,
+        transport_message=transport_message,
     )

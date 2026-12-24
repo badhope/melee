@@ -25,7 +25,7 @@ from ..auth import (
 )
 from ..db import open_db
 from ..engine import registry as game_registry
-from ..eventlog import has_match, read_match
+from ..eventlog import has_ended, has_match, read_match
 from ..language import LANGS, normalize_lang, parse_accept_language
 from ..messages import localize_payload
 from ..ratelimit import _DEFAULT, PROFILES
@@ -211,7 +211,9 @@ def events_of(
     if not events and after < 0 and not has_match(db_path, match_id):
         raise HTTPException(status_code=404, detail="比赛不存在")
     if reveal:
-        if not any(event["type"] == "match.ended" for event in events):
+        # 独立查终局事件本身，不能看被 after/limit 截过的 events：
+        # 分页取前几条时 match.ended 不在这一页里，已结束的比赛也会被误拒 403。
+        if not has_ended(db_path, match_id):
             raise HTTPException(
                 status_code=403,
                 detail="比赛尚未结束，不能揭秘：隐藏信息赛制的看点就是直播期看不到",

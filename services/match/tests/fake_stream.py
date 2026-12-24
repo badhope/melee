@@ -21,6 +21,17 @@ class _Handler(BaseHTTPRequestHandler):
         server: FakeStream = self.server.fake  # type: ignore[attr-defined]
         server.requests.append({"path": self.path, "body": body})
 
+        if server.fail_statuses:
+            # 按顺序先回若干个错误状态码，再回正常的 SSE：重试测试用。
+            status = server.fail_statuses.pop(0)
+            payload = b'{"error": {"message": "upstream busy"}}'
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+            return
+
         if not body.get("stream"):
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
@@ -66,6 +77,8 @@ class FakeStream(ThreadingHTTPServer):
         self.content = '{"kind":"guess","value":"灯塔"}'
         self.content_pieces: list[str] = []
         self.reasoning_pieces: list[str] = []
+        # 接下来这些状态码会依次返回（HTTP 错误），用完后恢复正常 SSE。
+        self.fail_statuses: list[int] = []
         self._thread = threading.Thread(target=self.serve_forever, daemon=True)
 
     @property

@@ -336,3 +336,29 @@ def test_overview_keeps_imported_wins_out_of_site_leaderboard(tmp_path):
 
     imported = overview(db_path, "en", source="import")
     assert imported["topWinners"][0]["player"] == "Imported A"
+
+
+def test_stats_top_winners_excludes_teams_and_non_participants(tmp_path):
+    """胜者榜只列选手：红/蓝队、动态队 team3、neutral/assassin 都不是人。
+
+    旧实现只排除了 {"red", "blue"}，三队代号（team3）与中立/刺客会以
+    "选手"身份混进首页胜者榜。
+    """
+    from services.match.archive import overview
+
+    db_path = tmp_path / "stats.db"
+
+    def ended(match_id: str, winner: str) -> None:
+        log = EventLog.open(db_path, match_id)
+        try:
+            log.create_match("codenames", 1, ["A", "B"])
+            log.append("match.ended", {"winner": winner, "reason": "x", "finalState": {}})
+            log.mark_ended()
+        finally:
+            log.close()
+
+    for index, winner in enumerate(["red", "blue", "team3", "neutral", "assassin", "小明", "小明"]):
+        ended(f"m-{index}", winner)
+
+    data = overview(db_path, "en")
+    assert data["topWinners"] == [{"player": "小明", "wins": 2}]

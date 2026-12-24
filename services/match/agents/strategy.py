@@ -213,14 +213,18 @@ def connect_four_move(state: dict, moves: list) -> str:
     if grid is None:
         return sorted(moves)[0] if moves else ""
     rows, cols = len(grid), len(grid[0])
-    marks = sorted({_cell_token(c) for row in grid for c in row if _cell_token(c)})
+    flat = [_cell_token(c) for row in grid for c in row]
+    marks = sorted({m for m in flat if m})
     cand = _connect4_candidates(grid, moves)
     if not cand:
         return ""
     if not marks:
         center = cols // 2
         return cand[center] if len(cand) > center else cand[0]
-    mine = "X" if "X" in marks else marks[0]
+    # 旧实现写死 `mine = "X"`，执 O 的一方会「帮对手先算赢、帮对手堵四」：
+    # 落子填的是 X 的棋，赢棋判定自然全错。按已落子数推断（X 先手）：
+    # 两边子数相等轮到 X，X 多一子轮到 O。
+    mine = _marks_mine(state, flat, marks) if ("X" in marks or "O" in marks) else marks[0]
     theirs = next((m for m in marks if m != mine), "O" if mine == "X" else "X")
     board = [[_cell_token(c) for c in row] for row in grid]
 

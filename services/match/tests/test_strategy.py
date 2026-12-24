@@ -158,3 +158,17 @@ def test_cell_token_normalises_upstream_shapes():
     assert strategy._cell_token(".") == ""
     assert strategy._cell_token(["X"]) == "X"
     assert strategy._cell_token("O") == "O"
+
+
+def test_connect_four_wins_the_game_as_the_second_player():
+    """执 O 的一方要按 O 的棋来算。旧实现写死 mine="X"：O 会先替对手找
+    赢棋（这里会返回 X 在 6 列的竖直四连），自己底部差一格的胜着视而不见。"""
+    board = [["."] * 7 for _ in range(6)]
+    for c in range(3):
+        board[5][c] = "O"  # O 底部 0/1/2 三连，差第 3 列
+    for r in range(2, 6):
+        board[r][6] = "X"  # X 在第 6 列竖直四子：轮到 X 才是胜着
+    # X=4 子、O=3 子 → 轮到 O（X 先手多一子）
+    state = {"gameState": {"board": board}}
+    moves = ["[col %d]" % c for c in range(7)]
+    assert strategy.connect_four_move(state, moves) == "[col 3]"

@@ -18,7 +18,7 @@ import httpx
 
 from ..engine.base import Move
 from .base import AgentOutput, ThoughtSink, redact_sensitive_text
-from .errors import http_failure, stream_failure
+from .errors import stream_failure
 from .retry import retry_for
 
 ACTION_SCHEMA: dict[str, Any] = {
@@ -379,29 +379,48 @@ class LLMAgent:
 
         这样观众能看见"它正在想"，而不是等整段结束后一次性炸出来。
         分块按字符数切，不按网络分片——网络分片大小不可控，切出来会闪。
+
+        重试与预算语义与非流式路径一致（errors.py 说的三条路径都走 retry_for）：
+        - 预算耗尽的 LLMBudgetExceeded 必须在重试骨架外冒泡：它是整场判负，
+          不是一次可以吞掉当失败的犯规（旧实现把它写在 try 里，被兜底吞了）；
+        - 429 / 5xx / 连接中断按 max_retries 退避重试，重试前清空上一次的
+          半截正文，避免把两次响应的内容拼在一起。
         """
         payload = {**payload, "stream": True}
         content: list[str] = []
 
-        try:
-            self._ensure_budget()
-            with self._client.stream(
-                "POST",
-                f"{self.config.base_url.rstrip('/')}/chat/completions",
-                headers={"Authorization": f"Bearer {self.config.api_key}"},
-                json=payload,
-            ) as response:
-                response.raise_for_status()
-                buffer = self._consume_stream(response.iter_lines(), content, on_thought)
-        except httpx.HTTPStatusError as exc:
-            message, _ = http_failure(exc, self.config.api_key, 500)
-            return AgentOutput(move=Move(kind="ask", value=""), raw=message)
-        # aqg: top-level boundary
-        except Exception as exc:  # noqa: BLE001
-            return AgentOutput(
-                move=Move(kind="ask", value=""),
-                raw=stream_failure(exc, self.config.api_key),
-            )
+        def send() -> tuple[str | None, str | None]:
+            content.clear()
+            try:
+                with self._client.stream(
+                    "POST",
+                    f"{self.config.base_url.rstrip('/')}/chat/completions",
+                    headers={"Authorization": f"Bearer {self.config.api_key}"},
+                    json=payload,
+                ) as response:
+                    if response.is_error:
+                        # 流式响应默认未读正文；不先 read()，http_failure 访问
+                        # response.text 会抛 ResponseNotRead，盖掉真正的状态码。
+                        response.read()
+                    response.raise_for_status()
+                    buffer = self._consume_stream(response.iter_lines(), content, on_thought)
+            except httpx.HTTPStatusError:
+                # 交给 with_retry 判定 429/5xx 是否可重试，前缀 `[http-...]`。
+                raise
+            except Exception as exc:  # noqa: BLE001 - 流中途断开/连接失败都该重试
+                # 返回终态失败会跳过重试，所以这里重新抛出，由 retry_for 兜底；
+                # transport_message=stream_failure 保留 `[stream-error]` 前缀。
+                raise _StreamBroken(str(exc)) from exc
+            return buffer, None
+
+        buffer, failure = retry_for(
+            self.config,
+            send,
+            ensure_budget=self._ensure_budget,
+            transport_message=lambda exc, key: stream_failure(exc.__cause__ or exc, key),
+        )
+        if failure is not None:
+            return AgentOutput(move=Move(kind="ask", value=""), raw=failure)
 
         if buffer:
             on_thought(buffer)
@@ -445,6 +464,14 @@ class LLMAgent:
 
 
 _ENV_REF = re.compile(r"^\{env:([A-Za-z_][A-Za-z0-9_]*)\}$")
+
+
+class _StreamBroken(Exception):
+    """流式读取中途的非 HTTP 状态类失败（连接断开、解码失败等）。
+
+    只用来把原始异常包一层带给 with_retry 的 transport_message 回调，
+    让 `[stream-error]` 文案里保留的是原始异常而不是这层包装。
+    """
 
 
 def resolve_env_ref(value: str) -> tuple[str | None, str | None]:

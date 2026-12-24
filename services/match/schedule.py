@@ -21,7 +21,7 @@ from .engine.twenty_questions import CATALOG
 from .eventlog import EventLog
 from .narrator import narrator_from_env
 from .runner import Runner
-from .season import Season, persist
+from .season import Season, persist, set_fixture_match
 from .season import load as _load
 
 
@@ -197,6 +197,10 @@ def run_season(
             )
             season.record(outcome.matchId, a, b, outcome.winner, outcome.reason)
             persist(conn, season)
+            # 赛程行记下对应的比赛日志：due 查询据此跳过已打场次，
+            # load() 的轮次排序也靠这一列。persist 的 UPSERT 会保留它。
+            set_fixture_match(conn, season.season_id, round_no, a, b, outcome.matchId)
+            conn.commit()
             run.outcomes.append(outcome)
             if on_match is not None:
                 on_match(outcome)

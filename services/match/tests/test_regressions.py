@@ -297,3 +297,78 @@ def test_public_share_can_be_disabled(tmp_path, monkeypatch):
     finally:
         monkeypatch.undo()
         reset_settings()
+
+
+def test_season_run_refunds_quota_for_unplayed_future_fixtures(client, monkeypatch):
+    """排期里还有未来场次时 run_season 提前收工：只按真正跑掉的场次结算。
+
+    4 人单循环 6 场，只把第 1 轮排到"现在"，第 2/3 轮在未来：
+    旧实现先按 6 场整批扣额，跑 2 场就 break，剩下 4 格也照扣。
+    """
+    import time
+
+    monkeypatch.setenv("MELEE_AUTH", "token")
+    monkeypatch.setenv("MELEE_API_TOKENS", "alice:t")
+    monkeypatch.setenv("MELEE_QUOTA_MATCHES", "10")
+    reset_settings()
+    try:
+        headers = {"Authorization": "Bearer t"}
+        created = client.post(
+            "/seasons",
+            json={
+                "seasonId": "s-refund",
+                "name": "退款",
+                "game": "tic-tac-toe",
+                "players": [{"id": p} for p in "ABCD"],
+                "startAt": time.time() - 120,
+                "intervalMinutes": 30,
+            },
+            headers=headers,
+        )
+        assert created.status_code == 201, created.text
+        response = client.post("/seasons/s-refund/run", headers=headers)
+        assert response.status_code == 200, response.text
+        body = response.json()
+        assert body["played"] == 2, f"只有第 1 轮（2 场）到点：{body['played']}"
+        assert client.get("/quota", headers=headers).json()["matches"] == 2
+    finally:
+        monkeypatch.undo()
+        reset_settings()
+
+
+def test_season_run_refunds_quota_when_season_is_busy(client, monkeypatch):
+    """409 忙于推进（锁在别的执行体手里）时一场没跑：预扣的额度必须原样退回。"""
+    import sqlite3
+    import time
+
+    monkeypatch.setenv("MELEE_AUTH", "token")
+    monkeypatch.setenv("MELEE_API_TOKENS", "alice:t")
+    monkeypatch.setenv("MELEE_QUOTA_MATCHES", "10")
+    reset_settings()
+    try:
+        headers = {"Authorization": "Bearer t"}
+        created = client.post(
+            "/seasons",
+            json={"seasonId": "s-busy", "name": "忙", "players": [{"id": "A"}, {"id": "B"}], "game": "tic-tac-toe"},
+            headers=headers,
+        )
+        assert created.status_code == 201, created.text
+        # 直接占住数据库锁：模拟另一个副本正在推进这个赛季。
+        conn = sqlite3.connect(api_module.DB_PATH)
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS season_locks "
+            "(season_id TEXT PRIMARY KEY, owner TEXT NOT NULL, expires_at REAL NOT NULL)"
+        )
+        conn.execute(
+            "INSERT OR REPLACE INTO season_locks (season_id, owner, expires_at) VALUES ('s-busy', 'another-replica', ?)",
+            (time.time() + 600,),
+        )
+        conn.commit()
+        conn.close()
+
+        response = client.post("/seasons/s-busy/run", headers=headers)
+        assert response.status_code == 409, response.text
+        assert client.get("/quota", headers=headers).json()["matches"] == 0, "409 一场没跑，预扣的额度不能吞掉"
+    finally:
+        monkeypatch.undo()
+        reset_settings()

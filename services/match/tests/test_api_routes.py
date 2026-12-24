@@ -75,6 +75,41 @@ def test_director_rejects_unknown_shot(client):
     response = client.post(f"/director/{data['matchId']}/cue", json={"shot": "zoom"})
     assert response.status_code == 400
 
+
+def test_manual_cue_is_published_exactly_once(tmp_path, monkeypatch):
+    """人工切镜只广播一次：EventLog.append 已经走 on_event 广播过。
+
+    旧路由在 push_cue 之后又调了一次 global_broadcaster().publish，
+    每条 director.cue 会往每个 SSE 观众的队列里推两份。
+    """
+    from services.match import broadcast as broadcast_module
+    from services.match.eventlog import EventLog
+
+    client = make_client(tmp_path, monkeypatch, worker=False)
+    data = create(client, inlineWorker=False)
+    match_id = data["matchId"]
+    # worker 没跑：手工写上开场事件（push_cue 要求日志非空、且没结束）
+    log = EventLog.open(api_module.DB_PATH, match_id)
+    try:
+        log.append("match.created", {"game": "twenty-questions", "seed": 7, "players": ["A", "B"], "config": {}})
+    finally:
+        log.close()
+
+    seen: list[dict] = []
+    for cls in (broadcast_module.MemoryBroadcaster, broadcast_module.RedisBroadcaster):
+        real_publish = cls.publish
+
+        def spy(self, mid, event, _real=real_publish):
+            if mid == match_id and event.get("type") == "director.cue":
+                seen.append(event)
+            return _real(self, mid, event)
+
+        monkeypatch.setattr(cls, "publish", spy)
+
+    response = client.post(f"/director/{match_id}/cue", json={"shot": "close", "durationMs": 600})
+    assert response.status_code == 200, response.text
+    assert len(seen) == 1, f"一条 cue 被广播了 {len(seen)} 次"
+
 def test_jobs_routes(client):
     data = create(client)
     wait_finished(data["matchId"])

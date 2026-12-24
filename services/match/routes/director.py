@@ -6,7 +6,6 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 
-from ..broadcast import global_broadcaster
 from ..control import CueError, auto_cue_summary, live_matches, push_cue, recent_cues
 from .common import db_path_of, events_of, guard
 
@@ -56,5 +55,6 @@ async def director_cue(match_id: str, request: Request) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail=str(exc)) from None
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=f"参数不合法：{exc}") from None
-    global_broadcaster().publish(match_id, event)
+    # 不在这里再 publish 一次：push_cue 的 EventLog.append 已经通过
+    # on_event=publish_event 广播过了，重复发布会把同一条 cue 推两遍。
     return {"ok": True, "event": event}

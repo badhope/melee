@@ -75,6 +75,104 @@ def test_non_streaming_path_still_works():
     assert output.move.value == "烟囱"
     assert server.requests[0]["body"].get("stream") is not True
 
+
+# ---------- 流式路径的重试与预算（与非流式同一套 retry_for 语义） ----------
+
+
+def test_streaming_retries_on_5xx_then_succeeds():
+    """429/5xx 要按 max_retries 退避重试，而不是一次就把整手判失败。"""
+    with FakeStream() as server:
+        server.fail_statuses = [500]
+        server.content_pieces = ['{"kind":"guess","value":"灯塔"}']
+        agent = make_agent(server)
+        agent.config.max_retries = 2
+        agent.config.retry_backoff_s = 0
+        output = agent.act(observation(), [], lambda _t: None)
+
+    assert output.move.kind == "guess"
+    assert output.move.value == "灯塔"
+    assert len(server.requests) == 2
+
+
+def test_streaming_gives_up_after_retry_budget():
+    """持续 5xx：重试到上限后如实返回 [http-500] 失败，不再多发。"""
+    with FakeStream() as server:
+        server.fail_statuses = [500, 500, 500]
+        agent = make_agent(server)
+        agent.config.max_retries = 1
+        agent.config.retry_backoff_s = 0
+        output = agent.act(observation(), [], lambda _t: None)
+
+    assert output.move.value == ""
+    assert output.raw.startswith("[http-500]")
+    assert len(server.requests) == 2
+
+
+def test_streaming_retries_transport_failure_and_keeps_stream_prefix(monkeypatch):
+    """连接类失败也要重试；重试耗尽时文案保留 [stream-error] 前缀。"""
+    import httpx
+
+    real_stream = httpx.Client.stream
+    calls = {"n": 0}
+
+    def always_broken(self, *args, **kwargs):
+        calls["n"] += 1
+        raise httpx.ReadError("peer closed connection")
+
+    monkeypatch.setattr(httpx.Client, "stream", always_broken)
+    with FakeStream() as server:
+        agent = make_agent(server)
+        agent.config.max_retries = 1
+        agent.config.retry_backoff_s = 0
+        output = agent.act(observation(), [], lambda _t: None)
+        successes = len(server.requests)
+
+    assert output.move.value == ""
+    assert output.raw.startswith("[stream-error]")
+    assert "peer closed connection" in output.raw
+    assert calls["n"] == 2
+    assert successes == 0
+    assert callable(real_stream)
+
+
+def test_streaming_transport_failure_recovers_on_retry(monkeypatch):
+    import httpx
+
+    real_stream = httpx.Client.stream
+    calls = {"n": 0}
+
+    def flaky_stream(self, *args, **kwargs):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise httpx.ConnectError("connection reset")
+        return real_stream(self, *args, **kwargs)
+
+    monkeypatch.setattr(httpx.Client, "stream", flaky_stream)
+    with FakeStream() as server:
+        server.content_pieces = ['{"kind":"guess","value":"灯塔"}']
+        agent = make_agent(server)
+        agent.config.max_retries = 1
+        agent.config.retry_backoff_s = 0
+        output = agent.act(observation(), [], lambda _t: None)
+
+    assert output.move.value == "灯塔"
+    assert calls["n"] == 2
+
+
+def test_streaming_budget_exhaustion_is_not_swallowed():
+    """预算耗尽必须抛 LLMBudgetExceeded（整场判负），不能吞成一次失败输出。"""
+    import pytest
+
+    from services.match.agents.llm import LLMBudgetExceeded
+
+    with FakeStream() as server:
+        agent = make_agent(server)
+        agent.config.max_total_tokens = 1
+        agent.tokens_used = 1
+        with pytest.raises(LLMBudgetExceeded):
+            agent.act(observation(), [], lambda _t: None)
+        assert server.requests == [], "预算已满就不该发出请求"
+
 def test_events_endpoint_honours_limit(client):
     """limit 必须真的少读，而不是查完再切。
 

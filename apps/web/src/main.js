@@ -42,9 +42,10 @@ configure()
 propagateQuery()
 const API = apiBase()
 const MATCH_KEY = 'melee.currentMatch'
-// 首屏只取最近的一段事件：一场长对局的全量日志可达数 MB，
+// 首屏只取前 320 条事件：一场长对局的全量日志可达数 MB，
 // 等全部下载完再画第一帧，观众看到的是长时间空舞台。
-// 320 条足够画出当前局面；剩余事件由 SSE 从窗口末尾续传。
+// 窗口是"从 seq 0 起的前 320 条"（不是最后 320 条）；剩下的由 SSE
+// 从这个窗口末尾的 seq 续传补齐，窗口之后再追加的事件也走同一条流。
 const INITIAL_EVENTS = 320
 
 let view = createView()
@@ -628,7 +629,9 @@ el('btnNew').addEventListener('click', async () => {
   const ids = playerIdsFor(gameId, teams, teamSize)
   const body = {
     game: gameId,
-    seed: Math.floor(Math.random() * 1_000_000),
+    // 不传 seed：后端没收到 seed 才用 secure 随机种子；前端塞一个
+    // Math.random() 的"随机数"会让每场都落进 replay 模式并公开种子，
+    // 隐藏信息赛制（代号配色、二十问答案）可被反推。
     players: ids.map((id) => ({ id, delayMs: 1200 })),
   }
   if (gameId === 'twenty-questions') body.maxQuestions = 21

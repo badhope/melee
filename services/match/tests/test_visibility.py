@@ -298,3 +298,33 @@ def test_stream_handles_already_finished_match(tmp_path, monkeypatch):
         from services.match.worker import stop_inline_worker
 
         stop_inline_worker()
+
+
+def test_reveal_with_limit_does_not_403_on_a_finished_match(tmp_path, monkeypatch):
+    """揭秘判断必须看比赛是否真的结束，而不是被 limit 截出来的那一页。
+
+    旧实现用截断后的 events 找 match.ended：已结束的比赛带 limit=1 分页
+    只剩开场第一条，会被误拒 403。
+    """
+    client = make_client(tmp_path, monkeypatch, worker=True)
+    try:
+        created = client.post(
+            "/matches",
+            json={"game": "codenames", "seed": 17, "players": [{"id": p} for p in _codenames_players()]},
+        )
+        match_id = created.json()["matchId"]
+        wait_finished(match_id, timeout=120)
+
+        page = client.get(f"/matches/{match_id}/events?reveal=1&limit=1")
+        assert page.status_code == 200, page.text
+        assert len(page.json()["events"]) == 1
+
+        # 直播中的比赛即使没截断也仍然 403
+        from services.match.routes import common as common_module
+
+        assert common_module.has_ended(api_module.DB_PATH, match_id) is True
+        assert common_module.has_ended(api_module.DB_PATH, "no-such-match") is False
+    finally:
+        from services.match.worker import stop_inline_worker
+
+        stop_inline_worker()

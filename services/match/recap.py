@@ -167,7 +167,9 @@ def _highlights_of(
 def _end_highlight(event: dict[str, Any], payload: dict[str, Any]) -> Highlight:
     winner = payload.get("winner")
     if winner:
-        tp = {"winner": team_label_zh(winner)}
+        # 参数用语言无关的引用键（team.red / team.3），不能存中文显示名：
+        # 存成「红队」后英文渲染出来就是「红队 wins」。
+        tp = {"winner": _winner_reference(winner)}
         key = "hl.end.win"
     else:
         tp = {}

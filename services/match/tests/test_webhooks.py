@@ -30,6 +30,7 @@ class _Receiver(http.server.BaseHTTPRequestHandler):
                 "signature": self.headers.get("X-Melee-Signature"),
                 "timestamp": self.headers.get("X-Melee-Timestamp"),
                 "event": self.headers.get("X-Melee-Event"),
+                "ua": self.headers.get("User-Agent"),
             }
         )
         if _Receiver.fail_first > 0:
@@ -84,6 +85,9 @@ def test_webhook_delivers_signed_match_ended(hook_url, client):
         hashlib.sha256,
     ).hexdigest()
     assert record["signature"] == "sha256=" + expected
+    from services.match.version import APP_VERSION
+
+    assert record["ua"] == f"melee-webhook/{APP_VERSION}", "User-Agent 必须跟着统一版本源走"
 
 
 def test_webhook_retries_on_500(hook_url, client):
@@ -236,4 +240,58 @@ def test_delivery_log_is_bounded(tmp_path):
     # 保留的是最近的：最后一条必须在
     rows = webhook_log.recent(db, limit=1)
     assert rows[0]["matchId"] == f"m_{webhook_log.MAX_ROWS + 39}"
+
+
+def test_missing_env_key_still_records_season_and_dispatches(tmp_path, monkeypatch):
+    """{env:VAR} 缺失导致的弃权也是一场写完 match.ended 的比赛。
+
+    旧实现在 run_match_job 里 judge_missing_key 之后直接 return：赛季不记分
+    （榜上永远少这一场），终局 webhook 也不发。两条收尾现在共用 _after_match。
+    """
+    import sqlite3
+
+    from services.match import webhooks, worker
+    from services.match.season import Season, load, persist
+
+    db = tmp_path / "m.db"
+    conn = sqlite3.connect(db)
+    season = Season("s-miss", "缺凭据赛季", game="tic-tac-toe")
+    for pid in ("A", "B"):
+        season.add_player(pid, pid)
+    season.build_round_robin()
+    persist(conn, season)
+    conn.close()
+
+    monkeypatch.delenv("MELEE_TEST_MISSING_KEY", raising=False)
+    dispatched: list[str] = []
+    monkeypatch.setattr(webhooks, "dispatch", lambda path, match_id: dispatched.append(match_id))
+
+    payload = {
+        "matchId": "s-miss_r1_A_B",
+        "game": "tic-tac-toe",
+        "seed": 1,
+        "players": ["A", "B"],
+        "seasonId": "s-miss",
+        "specs": [
+            {
+                "id": "A",
+                "model": {
+                    "baseUrl": "https://api.openai.com/v1",
+                    "model": "m",
+                    "apiKey": "{env:MELEE_TEST_MISSING_KEY}",
+                },
+            },
+            {"id": "B"},
+        ],
+    }
+    worker.run_match_job(db, payload)
+
+    conn = sqlite3.connect(db)
+    try:
+        loaded = load(conn, "s-miss")
+    finally:
+        conn.close()
+    assert [row["matchId"] for row in loaded.results] == ["s-miss_r1_A_B"], "缺凭据弃权必须记进赛季"
+    assert loaded.results[0]["winner"] == "B"
+    assert dispatched == ["s-miss_r1_A_B"], "终局 webhook 也要发"
 

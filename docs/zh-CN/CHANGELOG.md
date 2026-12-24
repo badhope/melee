@@ -4,6 +4,28 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [1.11.1] — 2026-12-25
+
+### 修复
+
+- **超时弃权不再被写成"选手异常"。** `TurnTimeout` 是 `RuntimeError` 子类，而 runner 的兜底 `except Exception` 排在 `except TurnTimeout` 前面，超时分支根本不可达，`action.rejected` 写成 `选手异常：TurnTimeout: …`；现在超时分支在前（`test_turn_timeout.py::test_timeout_reason_is_not_reported_as_agent_exception`）。
+- **流式请求补齐真实的继续与预算契约。** `LLMBudgetExceeded` 移到兜底之外（原先被吞成失败输出，烧穿预算不再判负）；429/5xx 与连接中断走 `retry_for` 退避重试；失败尝试留下的半截正文会清空；流式传输错误保留 `[stream-error]` 前缀（`test_streaming.py` 新增 4 条）。
+- **英文战报不再出现「红队 wins」。** 终局高光存的是中文显示名，改为语言无关的引用键（`team.blue`），渲染时按语言落文案（`test_recap.py`）。
+- **胜者榜排除全部队伍标识**（`red` / `blue` / 动态 `team3` / `neutral` / `assassin`），不再只排除前两个（`test_archive.py`）。
+- **跑完的赛季不再永远"到期"。** 打完的赛程行从未写回 `fixtures.match_id`：调度器反复把已结束的赛季当到期，`load()` 的轮次排序 JOIN 也永远命中不了（退化成字典序，r10 排在 r2 前）。fixtures 改为 UPSERT 保留 `match_id`，`run_season` 打完写回，`load()` 对旧数据从 `{seasonId}_r{n}_{a}_{b}` 命名还原轮次（`test_season.py`）。
+- **赛季推进退回没跑掉的配额。** 锁被占（409）时整批预扣原样退回；排期里有未来场次提前收工时退回差额（新增 `auth.refund`；`test_regressions.py`、`test_auth.py`）。
+- **默认四子棋策略开始为自己的那一方算棋。** 原先写死 `mine="X"`：执 O 时会帮对手堵四、漏掉自己的胜列（`test_strategy.py`）。
+- **观战页恢复 secure 种子默认。** 「新对局」按钮不再塞 `Math.random()` 的 seed（那会让每场都进 replay 模式并公开种子，隐藏信息赛制可被反推；`apps/web/test/secure-seed.test.mjs`）。
+- **已结束的比赛带 `limit` 分页读 `reveal=1` 不再误 403。** 揭秘判定改为独立查询 `match.ended` 是否存在，而不是看被截断的那一页（`eventlog.has_ended`，`test_visibility.py`）。
+- **一条人工切镜只广播一次。** `EventLog.append` 已经通过 `on_event` 广播过，导播路由又 publish 了一次，SSE 观众会收到两条相同的 `director.cue`（`test_api_routes.py`）。
+- **`{env:VAR}` 缺凭据导致的弃权补齐收尾。** 赛季记分与终局 webhook 走统一的 `_after_match`，不再被提前 `return` 跳过（`test_webhooks.py`）。
+- **Webhook `User-Agent` 跟随唯一版本源**（`melee-webhook/<APP_VERSION>`），不再硬编码 `1.8.0`。
+- **`/metrics/business` 真正做到"最近 50 场"**：按每场最后一个事件时间排序，其余并入 `_other`，并把掉出前 50 的旧 label 从 Gauge 删除，不再只增不减。
+- **Redis 订阅改为先清唤醒标志再查缓冲**，消除一个可能把事件拖到 15 秒超时的丢唤醒窗口。
+- **浏览器 UI 审计不再和直播场赛跑。** 导播段复用的二十问直播场会被贪心脚本选手以约 5 手 × 3.5 秒（≈ 18 秒）打完；审计走到导播台时它若已结束，一次预期中的切镜 `400` 会因为监听器从不摘除而被记到此前五个区段头上（5 条 FAIL）。现在导播段单独新开一场直播，监听器按区段替换（`scripts/audit_ui.py`）。
+- **README 徽章、发布链接与同步说明改指真实存在的仓库。** CI 徽章、Release 徽章与 Windows 下载链接原本指向 `Morningstar202604/melee`——两个已 404 的 GitHub fork 之一；现在统一指向 `badhope/melee`，`VERSIONING.md` 也直接写明 GitHub / Gitee / GitCode 三个镜像，不再指向 `DEPLOY.md` 里并不存在的清单。
+- **文档漂移：** 路线图、版本载体表、种子与分享卡注释改为与代码一致。
+
 ## [1.11.0] — 2026-11-24
 
 ### 新增

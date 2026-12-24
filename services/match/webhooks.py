@@ -22,6 +22,7 @@ import urllib.request
 
 from .outbound import OutboundAddressError
 from .settings import settings
+from .version import APP_VERSION
 from .webhook_log import Delivery
 from .webhook_log import record as record_deliveries
 
@@ -131,7 +132,7 @@ def dispatch(db_path, match_id: str, *, async_mode: bool = True) -> list:
         "Content-Type": "application/json",
         "X-Melee-Event": "match.ended",
         "X-Melee-Timestamp": timestamp,
-        "User-Agent": "melee-webhook/1.8.0",
+        "User-Agent": f"melee-webhook/{APP_VERSION}",
     }
     if secret:
         headers["X-Melee-Signature"] = _sign(secret, timestamp, body)

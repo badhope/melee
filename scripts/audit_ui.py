@@ -27,22 +27,25 @@ DESKTOP = {"width": 1440, "height": 900}
 MOBILE = {"width": 390, "height": 844}
 
 
-def seed(api: str) -> dict[str, str]:
-    """建一场已结束的井字棋 + 一场直播，返回 id。"""
-    quick = api_post(api, "/matches", {"game": "tic-tac-toe", "seed": 11, "players": [{"id": n} for n in names("zh", "tic-tac-toe")]}, lang="zh")
+def _seed_live(api: str) -> str:
+    """开一场二十问直播。3.5 秒一步：审计早期就有提问记录，又能活过导播切镜。"""
     live = api_post(
         api,
         "/matches",
         {
             "game": "twenty-questions",
             "seed": 2027,
-            # 3.5 秒一步：既要在审计早期就产出提问记录（否则观战页还是空的），
-            # 又要撑到导播台切镜那一步（二十问 21 手上限 ≈ 70 秒）。
             "players": [{"id": n, "delayMs": 3500} for n in names("zh", "twenty-questions")],
         },
         lang="zh",
     )
-    return {"ended": quick["matchId"], "live": live["matchId"]}
+    return live["matchId"]
+
+
+def seed(api: str) -> dict[str, str]:
+    """建一场已结束的井字棋 + 一场直播，返回 id。"""
+    quick = api_post(api, "/matches", {"game": "tic-tac-toe", "seed": 11, "players": [{"id": n} for n in names("zh", "tic-tac-toe")]}, lang="zh")
+    return {"ended": quick["matchId"], "live": _seed_live(api)}
 
 
 class Audit:
@@ -52,6 +55,8 @@ class Audit:
         # 每条断言都计数，pass/fail 才是同一口径（否则"通过 18 项"只是
         # ok() 的调用次数，和检查项总数对不上，看起来像漏跑）。
         self.assertions = 0
+        # 每个 page 当前挂着的错误监听，换区段时据此先摘掉旧的（见 attach）。
+        self.attached: dict[int, list[tuple[str, object]]] = {}
 
     def ok(self, label: str) -> None:
         self.assertions += 1
@@ -70,16 +75,37 @@ class Audit:
 
 
 def attach(page, audit: Audit, label: str) -> None:
-    page.on("pageerror", lambda exc: audit.bad(f"{label}: pageerror", str(exc)[:200]))
-    page.on("console", lambda msg: audit.bad(f"{label}: console.error", msg.text[:200]) if msg.type == "error" else None)
-    def _failed(req) -> None:
+    """给当前审计区段挂错误监听；同一个 page 换区段时先摘掉上一段的监听。
+
+    一个 page 会依次走 home → watch → recap → season → director，以前每段都
+    追加监听却从不摘旧的：任何一次报错都会被同时记到此前所有区段头上（一条
+    console error 变成五条 FAIL）。现在任一时刻一个页面只保留当前区段的监听。
+    """
+    for event, handler in audit.attached.pop(id(page), []):
+        page.remove_listener(event, handler)
+
+    def on_pageerror(exc) -> None:
+        audit.bad(f"{label}: pageerror", str(exc)[:200])
+
+    def on_console(msg) -> None:
+        if msg.type == "error":
+            audit.bad(f"{label}: console.error", msg.text[:200])
+
+    def on_failed(req) -> None:
         # 页面跳转时浏览器会主动中止 SSE 长连接（NS_BINDING_ABORTED / ERR_ABORTED），
         # 这是正常收尾，不是缺陷；只有非 stream 的失败才算。
         if "/stream" in req.url:
             return
         audit.bad(f"{label}: request failed", f"{req.url[:120]} {req.failure}")
 
-    page.on("requestfailed", _failed)
+    page.on("pageerror", on_pageerror)
+    page.on("console", on_console)
+    page.on("requestfailed", on_failed)
+    audit.attached[id(page)] = [
+        ("pageerror", on_pageerror),
+        ("console", on_console),
+        ("requestfailed", on_failed),
+    ]
 
 
 def check_overflow(page, audit: Audit, label: str) -> None:
@@ -275,8 +301,13 @@ def run(browser_name: str, api: str, ids: dict[str, str], headed: bool) -> Audit
         page.screenshot(path=".ui-audit/season.png", full_page=True)
 
         # ---- 导播（直播场）----
+        # 每次走到这里都新开一场直播：贪心脚本选手约 5 手就能猜中（3.5 s/手 ≈ 18 s），
+        # 等前四段跑完，seed 里那场往往已经结束或只剩几秒；复用它会踩进"切镜
+        # 瞬间比赛结束 → 400"的竞态，慢机器上门禁就会偶发报红（实测 5 个页面
+        # 同时记一次 console 400）。
         attach(page, audit, "director")
-        page.goto(f"{api}/director.html?match={ids['live']}", wait_until="networkidle")
+        director_id = _seed_live(api)
+        page.goto(f"{api}/director.html?match={director_id}", wait_until="networkidle")
         page.wait_for_timeout(1600)
         audit.check(page.inner_text("#conn") not in {"未连接", ""}, "director: 连接状态已更新",
                     page.inner_text("#conn"))

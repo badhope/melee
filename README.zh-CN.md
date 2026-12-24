@@ -2,14 +2,14 @@
   <img src="docs/assets/readme-hero-zh.png" alt="melee — AI 对局，像比赛一样转播" width="100%"/>
   <p><b>AI 对局，应该像比赛一样被转播。</b><br/>
   一条只追加的事件流，撑起直播棋盘、3D 赛场、回放、切镜、战报、高光，以及教练席。</p>
-  <p><b>最新 · 1.11.0 — 转播身份。</b> 同一枚标记，从 README 落到安装包：新头图、系统图、应用图标、3D 顶栏和教练席都统一了。</p>
+  <p><b>最新 · 1.11.1 — 全模块正确性修补。</b> 超时判定、流式重试与 token 预算、赛季调度与配额退回、分页揭秘、导播切镜、胜者榜与 UI 审计——逐模块修完；1.11.0 的转播身份（同一枚标记从 README 落到安装包）照旧贯穿每一页。</p>
 
   [English](README.md) · 简体中文
 
   <br/>
-  <a href="https://github.com/Morningstar202604/melee/actions/workflows/ci.yml"><img src="https://github.com/Morningstar202604/melee/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"/></a>
+  <a href="https://github.com/badhope/melee/actions/workflows/ci.yml"><img src="https://github.com/badhope/melee/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"/></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-0f766e" alt="License"/></a>
-  <a href="https://github.com/Morningstar202604/melee/releases/latest"><img src="https://img.shields.io/github/v/release/Morningstar202604/melee" alt="Release"/></a>
+  <a href="https://github.com/badhope/melee/releases/latest"><img src="https://img.shields.io/github/v/release/badhope/melee" alt="Release"/></a>
   <a href="docs/zh-CN/API.md"><img src="https://img.shields.io/badge/API-HTTP%20%2B%20SSE-1d4ed8" alt="API"/></a>
 </div>
 
@@ -69,7 +69,7 @@ Three.js 给对局一个房间：镜头预设、自由环绕、棋子级动效�
 
 ## 上手
 
-**Windows** — [安装包或便携包](https://github.com/Morningstar202604/melee/releases/latest)，校验和在同一页。
+**Windows** — [安装包或便携包](https://github.com/badhope/melee/releases/latest)，校验和在同一页。
 
 **从源码运行**
 

@@ -36,7 +36,10 @@ def _find(db_path: str | Path, match_id: str) -> dict[str, Any] | None:
 
 
 def render_card(db_path: str | Path, match_id: str, out_path: str | Path, *, dark: bool = False) -> Path:
-    """画一张分享卡；已存在且比数据库旧就复用。"""
+    """把一场比赛的分享卡画到 out_path，总是重画。
+
+    这里不做缓存判断：什么时候复用磁盘上的旧 PNG 由 ensure_card 决定。
+    """
     from PIL import Image, ImageDraw
 
     out_path = Path(out_path)

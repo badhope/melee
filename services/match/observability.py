@@ -34,13 +34,30 @@ def install_metrics(app: Any, db_path: Path) -> None:
         try:
             conn = connect(str(db_path), timeout=2)
             try:
-                rows = conn.execute("SELECT match_id, COUNT(*) FROM events GROUP BY match_id").fetchall()
+                # 每场比赛一个 label 会无限增长：只暴露最近跑的 50 场，其余归入 _other。
+                # "最近"按该场最后一个事件的时间排，不能按 GROUP BY 的默认顺序切尾。
+                rows = conn.execute(
+                    "SELECT match_id, COUNT(*) AS n, MAX(at) AS last_at FROM events "
+                    "GROUP BY match_id ORDER BY last_at DESC"
+                ).fetchall()
             finally:
                 conn.close()
-            # 每场比赛一个 label 会无限增长：只暴露最近 50 场，其余归入 _other。
-            rows = rows[-50:]
-            for match_id, count in rows:
-                _METRICS["events"].labels(match_id=match_id).set(count)
+            recent = rows[:50]
+            other = sum(count for _match_id, count, _last_at in rows[50:])
+            gauge = _METRICS["events"]
+            # 掉出前 50 的旧 label 必须从注册表里删掉：只 set 不 remove 的话，
+            # Gauge 里的 series 只增不减，进程活多久就长多久，上限形同虚设。
+            exposed = {
+                sample.labels.get("match_id")
+                for sample in gauge.collect()[0].samples
+                if sample.name == "melee_events_total"
+            }
+            wanted = {match_id for match_id, _count, _last_at in recent} | {"_other"}
+            for stale in exposed - wanted:
+                gauge.remove(stale)
+            for match_id, count, _last_at in recent:
+                gauge.labels(match_id=match_id).set(count)
+            gauge.labels(match_id="_other").set(other)
         except sqlite3.OperationalError:
             pass
         counts = {workqueue.PENDING: 0, workqueue.RUNNING: 0, workqueue.DONE: 0, workqueue.FAILED: 0}

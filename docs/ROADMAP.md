@@ -6,7 +6,9 @@ Every item here has a **checkable acceptance criterion**. If you cannot test it,
 
 Versioning is [semantic](https://semver.org/): the current release line is **1.x**. A minor bump adds capability without breaking the event contract; a major bump would change the event schema or the API in a way existing clients cannot follow.
 
-## Next (1.10)
+## Next (1.12)
+
+The 1.10 and 1.11 lines shipped the coach deck, the 3D arena, prompt protocols and the broadcast identity (see [CHANGELOG](../CHANGELOG.md)); the items below carried over unchanged.
 
 | Item | Why | Acceptance |
 |---|---|---|
@@ -25,6 +27,27 @@ These are decisions, not backlog. Re-adding them needs a new rationale.
 - Season points for multi-team formats — the standings model assumes two sides.
 
 ## Released
+
+### 1.11.1 — 2026-12-25
+
+| Item | Acceptance | Result |
+|---|---|---|
+| Full-module correctness pass | Every backend/frontend module audited; real defects fixed with a test that fails without the fix | 15 fixes (timeout branch order, streaming retries/budget, recap winner reference, season `fixtures.match_id` + round ordering + quota refunds, streaming seed default, Connect Four side inference, reveal paging, double cue broadcast, missing-key forfeit finalisation, webhook version header, latest-50 metrics, Redis lost wakeup); see CHANGELOG 1.11.1 |
+
+### 1.11.0 — 2026-11-24
+
+| Item | Acceptance | Result |
+|---|---|---|
+| Broadcast identity | One mark runs from README to installer: hero, system map, icon, 3D header | `docs/BRAND.md`; shared `brand-mark.svg`; new icon in portable/installer builds |
+
+### 1.10.0 — 2026-11-24
+
+| Item | Acceptance | Result |
+|---|---|---|
+| Coach deck | Live matches accept a 280-character instruction, delivered at most once before the next model call | `POST /matches/{id}/coach`; `coach.message` events; `test_coach.py` |
+| 3D arena | The same event stream rendered in Three.js with cameras, SSE deltas and a WebGL fallback | `arena3d.html`; `arena3d.js` |
+| Prompt protocols | Every registered game gets a scene protocol with an output contract | `prompting.py`; `test_prompting.py` |
+| Concurrent stress harness | 12/12 registered games finish with zero stuck matches | `scripts/stress_arena.py`; reports in `docs/benchmarks/` |
 
 ### 1.9.3 — 2026-11-22
 

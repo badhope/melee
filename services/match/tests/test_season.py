@@ -305,3 +305,65 @@ def test_rivalries_appear_with_double_round_robin():
     assert rivalries, "双循环下宿敌面板必须有数据"
     assert all(r["games"] >= 2 for r in rivalries)
     assert len(rivalries) == 6
+
+
+# ---------- 赛程 ↔ 比赛日志的关联（fixtures.match_id） ----------
+# 这一列曾经永远是 NULL：due 查询把跑完的赛季当成永远到期反复重跑，
+# load() 按轮次排序的 JOIN 也永远命中不了（r10 排到 r2 前面）。
+
+
+def test_run_season_writes_fixture_match_id_and_clears_due(tmp_path):
+    from services.match.schedule import due_season_ids, run_season
+
+    path = tmp_path / "run.db"
+    conn = sqlite3.connect(path)
+    season = Season("tick-1", "到期赛季", game="tic-tac-toe")
+    season.add_player("A", "A")
+    season.add_player("B", "B")
+    season.build_round_robin(start_at=100.0, interval_minutes=15)
+    persist(conn, season)
+    conn.close()
+
+    run = run_season("tick-1", db_path=path)
+    assert run.played == 1
+
+    conn = sqlite3.connect(path)
+    rows = conn.execute("SELECT match_id FROM fixtures WHERE season_id = 'tick-1'").fetchall()
+    conn.close()
+    assert rows == [(run.outcomes[0].matchId,)], "打完的赛程行必须写回 match_id"
+    assert due_season_ids(path, now=10**9) == [], "跑完的赛季不能再被调度器当成到期"
+
+
+def test_load_orders_results_by_round_not_match_id_lexicographically(tmp_path):
+    """结果必须按轮次读：字典序里 r10 排在 r2 前面，OpenSkill 排名会漂。
+
+    同时覆盖两条路径：新数据靠 fixtures.match_id 关联轮次；旧数据
+    （match_id 全 NULL）从 `{season_id}_r{n}_{a}_{b}` 的命名还原轮次。
+    """
+    from services.match.season import set_fixture_match
+
+    path = tmp_path / "order.db"
+    conn = sqlite3.connect(path)
+    season = Season("ord", "顺序")
+    for index in range(12):
+        pid = f"P{index:02d}"
+        season.add_player(pid, pid)
+    season.build_round_robin()
+    persist(conn, season)
+    for round_no, a, b, _scheduled in season.fixtures:
+        match_id = f"ord_r{round_no}_{a}_{b}"
+        season.record(match_id, a, b, a, "test")
+        set_fixture_match(conn, "ord", round_no, a, b, match_id)
+    persist(conn, season)
+
+    expected = [f"ord_r{r}_{a}_{b}" for r, a, b, _s in season.fixtures]
+    assert [row["matchId"] for row in load(conn, "ord").results] == expected
+    assert [row["matchId"] for row in load(conn, "ord").results] != sorted(expected), (
+        "用例必须真的能区分轮次序与字典序"
+    )
+
+    # 旧赛季：fixtures.match_id 全是 NULL，只能从命名还原轮次
+    conn.execute("UPDATE fixtures SET match_id = NULL WHERE season_id = 'ord'")
+    conn.commit()
+    assert [row["matchId"] for row in load(conn, "ord").results] == expected
+    conn.close()

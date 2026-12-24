@@ -4,6 +4,28 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 The full history, including the early 0.x builds, lives in the [Chinese archive](docs/zh-CN/CHANGELOG.md). This file keeps the releases a reader is most likely to care about.
 
+## [1.11.1] — 2026-12-25
+
+### Fixed
+
+- **Timeout forfeits are no longer reported as agent crashes.** `TurnTimeout` is a `RuntimeError` subclass and the runner's catch-all `except Exception` sat in front of `except TurnTimeout`, so the timeout branch was unreachable and `action.rejected` read `选手异常：TurnTimeout: …`. The timeout handler now comes first (`test_turn_timeout.py::test_timeout_reason_is_not_reported_as_agent_exception`).
+- **The streaming request path now honours the real retry and budget contract.** `LLMBudgetExceeded` is raised outside the catch-all (it was swallowed into a failure output, so a burned budget stopped forfeiting the match), 429/5xx and dropped connections back off through `retry_for`, partial output from a failed attempt is discarded, and stream transport errors keep their `[stream-error]` prefix (4 new `test_streaming.py` cases).
+- **English recaps no longer print `红队 wins`.** The end highlight stored the Chinese display name; it now stores the language-neutral reference (`team.blue`) and renders per language (`test_recap.py`).
+- **The winners board excludes every team identifier** — `red`, `blue`, dynamic `team3`, `neutral` and `assassin` — instead of only the first two (`test_archive.py`).
+- **A finished season is no longer due forever.** Completed fixtures never wrote `fixtures.match_id`: the scheduler kept treating a finished season as due, and `load()`'s round-order join never matched (lexicographically, `r10` sorts before `r2`). Fixture rows are upserted without wiping `match_id`, `run_season` writes it back, and `load()` falls back to parsing the round from legacy `{seasonId}_r{n}_{a}_{b}` ids (`test_season.py`).
+- **Season runs refund quota they did not spend.** A `409` from a season already being advanced returns the whole pre-charge, and fixtures deferred to a future `startAt` return the unused remainder (`auth.refund`; `test_regressions.py`, `test_auth.py`).
+- **The default Connect Four strategy plays its own side.** It always assumed `X`: as the second player it sealed the opponent's four and missed its own winning column (`test_strategy.py`).
+- **Secure seed is the default again in the arena.** The "new match" button sent a `Math.random()` seed, which forced every match into replay mode and published the seed; hidden-information games could be solved from it (`apps/web/test/secure-seed.test.mjs`).
+- **`reveal=1` no longer returns 403 for paginated reads of a finished match.** The reveal check read the already `limit`-truncated page instead of asking whether `match.ended` exists (`eventlog.has_ended`, `test_visibility.py`).
+- **One manual cue is broadcast once.** The director route published a second copy after `EventLog.append` had already fanned the event out to subscribers (`test_api_routes.py`).
+- **Forfeits from a missing `{env:VAR}` key finish like any other match.** Season scoring and the terminal webhook now run through `_after_match` instead of being skipped by an early `return` (`test_webhooks.py`).
+- **Webhook `User-Agent` follows the single version source** (`melee-webhook/<APP_VERSION>`) instead of a hard-coded `1.8.0`.
+- **`/metrics/business` really exposes the 50 most recent matches**: ordered by each match's last event, the remainder folded into `_other`, and stale labels removed from the Gauge instead of accumulating forever.
+- **Redis subscriptions clear the wake flag before checking the buffer**, closing a lost-wakeup window that could hold an event until the 15-second timeout.
+- **The browser UI audit no longer races a live match.** Its director step reused a 20-questions match that the greedy scripted player typically solves in about five 3.5-second moves (≈ 18 s); when the audit arrived after it ended, the expected `400` on a manual cue was logged once per attached section — five times — because console listeners were never detached between sections. The director step now opens its own fresh live match, and each section replaces the previous listeners (`scripts/audit_ui.py`).
+- **README badges, release links and sync notes point at the repositories that actually exist.** The CI badge, release badge and Windows download link all went to `Morningstar202604/melee`, one of two GitHub forks that now return 404. They now target `badhope/melee`, and `VERSIONING.md` names the three live mirrors (GitHub, Gitee, GitCode) instead of pointing at a list that was never in `DEPLOY.md`.
+- **Documentation drift:** roadmap, the version-carrier table, and the seed/card comments now describe what the code actually does.
+
 ## [1.11.0] — 2026-11-24
 
 ### Added

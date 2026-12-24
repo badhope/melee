@@ -403,6 +403,25 @@ def has_match(path: str | Path, match_id: str) -> bool:
         conn.close()
 
 
+def has_ended(path: str | Path, match_id: str) -> bool:
+    """比赛是否写过终局事件（与分页/游标无关的独立判断）。
+
+    `events_of(reveal=True)` 曾拿着被 limit 截断后的事件列表找 match.ended：
+    带 limit 的分页只看得到开场几条，已结束的比赛也会被误判成"尚未结束"。
+    """
+    conn = connect(str(path))
+    try:
+        row = conn.execute(
+            "SELECT 1 FROM events WHERE match_id = ? AND type = 'match.ended' LIMIT 1",
+            (match_id,),
+        ).fetchone()
+        return row is not None
+    except sqlite3.OperationalError:
+        return False
+    finally:
+        conn.close()
+
+
 def replay(events: Iterable[dict[str, Any]]) -> dict[str, Any]:
     """把事件流折叠成视图状态。用来验证「回放 = 直播」。"""
     view: dict[str, Any] = {

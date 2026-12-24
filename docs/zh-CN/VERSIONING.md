@@ -30,13 +30,11 @@ melee 遵循 [SemVer 2.0.0](https://semver.org/)。对外接口是：
 
 | 文件 | 字段 | 用户在哪里看到 |
 |---|---|---|
-| `services/match/api.py` | `FastAPI(version=...)` | `/openapi.json`、`/docs` |
-| `services/match/cli.py` | `APP_VERSION` | `melee --version` |
-| `scripts/build_exe.py` | `APP_VERSION` | 便携包的 INSTALL.txt 与 exe 的 `--version` |
+| `services/match/version.py` | `APP_VERSION` | 唯一的字面量：`/openapi.json`、`melee --version`、A2A 卡、便携版/exe 的 INSTALL.txt 与安装器全部引用或读取它 |
 | `apps/web/package.json` | `version` | 静态前端自己的版本 |
 | `CHANGELOG.md` | 顶部 `## [x.y.z]` 标题 | 发布本身 |
 
-`services/match/tests/test_architecture.py` 会断言五处载体都与 changelog 顶部一致，漏掉任何一处都会让门禁变红。
+`scripts/build_exe.py` 与 `scripts/build_installer.py` 通过 `scripts/_version.py`（解析 `version.py`）读取 `APP_VERSION`，不允许自带字面量。`services/match/tests/test_architecture.py` 会断言 `version.py`、`package.json` 与 changelog 顶部一致，并检查两个打包脚本与 `a2a.py` 仍引用单一版本源；漏掉任何一处都会让门禁变红。
 
 ## 一次发布包含什么
 
@@ -44,7 +42,7 @@ melee 遵循 [SemVer 2.0.0](https://semver.org/)。对外接口是：
 
 1. **代码**，以及去掉这段代码就会失败的测试。
 2. **`CHANGELOG.md` 条目**，放在 `## [x.y.z] — YYYY-MM-DD` 下，使用 Keep a Changelog 的分节：Added / Changed / Deprecated / Removed / Fixed / Security，只写适用的。
-3. **版本号更新**（上表四处载体，不只是 API）。
+3. **版本号更新**（上表载体：`services/match/version.py`、`apps/web/package.json`、`CHANGELOG.md`）。
 4. **文档更新**：用户能看到的行为变了就要改。截图展示的界面变了就要重拍（`scripts/capture_gallery.py`）。
 5. **绿色门禁**：`bash scripts/verify_all.sh` 退出 0 并打印 `ALL GREEN`。`SKIP` 不算通过；如果覆盖的是必需引擎，必须在发布说明里解释。
 6. **Git 标签** `vX.Y.Z` 打在发布提交上，并与分支一起推送。
@@ -68,7 +66,7 @@ git tag -a vX.Y.Z -m "vX.Y.Z"
 git push origin main --tags
 ```
 
-其余远端镜像同一个提交；镜像列表见 [部署](DEPLOY.md)。
+其余远端镜像同一个提交。主仓是 GitHub `badhope/melee`，Gitee `badhope/melee` 与 GitCode `badhope/melee` 同步同一份 `main` 与标签；原 `X33834`、`Morningstar202604` 两个 GitHub fork 镜像已不存在。
 
 ## Changelog 规则
 

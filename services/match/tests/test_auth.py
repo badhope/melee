@@ -177,6 +177,25 @@ def test_quota_isolated_per_principal(tmp_path):
     check_and_consume(db, Principal("bob", True), "matches", config)  # 不共享
 
 
+def test_refund_returns_only_unused_quota(tmp_path):
+    """refund 只减不增：退回未用的额度，不会把用量减成负数或凭空造行。"""
+    db = tmp_path / "q.db"
+    principal = Principal("alice", True)
+    config = QuotaConfig(mode="token", matches_per_day=5, renders_per_day=3)
+    check_and_consume(db, principal, "matches", config, amount=4)
+    auth.refund(db, principal, "matches", 2)
+    assert usage(db, principal)["matches"] == 2
+    # 没有当日记录 / 退得比用得多 / 退 0：都安全
+    auth.refund(db, Principal("nobody", True), "matches", 3)
+    auth.refund(db, principal, "matches", 10)
+    auth.refund(db, principal, "matches", 0)
+    assert usage(db, principal)["matches"] == 0
+    # 退 matches 不能动到 renders
+    check_and_consume(db, principal, "renders", config)
+    auth.refund(db, principal, "matches", 1)
+    assert usage(db, principal)["renders"] == 1
+
+
 # ---------- 限流 ----------
 # 实现交给 limits 库（MovingWindowRateLimiter + MemoryStorage/RedisStorage），
 # 这里只测我们的分档与封装语义。

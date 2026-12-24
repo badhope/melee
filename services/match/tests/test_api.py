@@ -164,6 +164,47 @@ def test_metrics_is_prometheus_text(client):
     assert "melee_events_total" in response.text
     assert response.headers["content-type"].startswith("text/plain")
 
+
+def test_metrics_business_keeps_recent_50_matches_and_buckets_the_rest(client):
+    """每场一个 label 会无限增长：只暴露最近跑的 50 场，其余并成 _other。
+
+    "最近"按该场最后一个事件时间排（不是 GROUP BY 的默认顺序），
+    而且掉出前 50 的旧 label 要从 Gauge 注册表里真删掉，不能只增不减。
+    """
+    from datetime import datetime, timezone
+
+    from services.match.eventlog import EventLog
+
+    counts: list[tuple[str, int]] = []
+    for index in range(52):
+        match_id = f"m_metrics_{index:02d}"
+        at = datetime(2026, 1, 1, 0, index // 60, index % 60, tzinfo=timezone.utc).isoformat()
+        log = EventLog.open(api_module.DB_PATH, match_id)
+        try:
+            log.create_match("twenty-questions", 1, ["A", "B"])
+            log.append(
+                "match.created",
+                {"game": "twenty-questions", "seed": 1, "players": ["A", "B"], "config": {}},
+                at=at,
+            )
+            if index < 2:  # 最旧的两场各有两条事件 → 都归入 _other，共 4
+                log.append("thought.delta", {"text": "..."}, player="A", at=at)
+        finally:
+            log.close()
+        counts.append((match_id, 2 if index < 2 else 1))
+
+    business = client.get("/metrics/business").json()["events"]
+    assert len([key for key in business if key.startswith("m_metrics_")]) == 50
+    for match_id, _ in counts[2:]:
+        assert business[match_id] == 1
+    assert "m_metrics_00" not in business and "m_metrics_01" not in business
+    assert business["_other"] == 4
+
+    # 再刷新一次（没有新比赛）：_other 不重复累加，被挤掉的旧 label 仍不出现
+    again = client.get("/metrics/business").json()["events"]
+    assert again["_other"] == 4
+    assert "m_metrics_00" not in again
+
 def test_openapi_hidden_in_token_mode(tmp_path, monkeypatch):
     from fastapi.testclient import TestClient
 

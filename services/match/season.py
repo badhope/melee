@@ -229,6 +229,39 @@ def _migrate(conn: sqlite3.Connection) -> None:
     migrate(conn)
 
 
+def _round_from_match_id(season_id: str, match_id: str, a: str, b: str) -> int | None:
+    """从旧数据推断一场属于第几轮。
+
+    1.11.1 修复前赛程表的 match_id 永远是 NULL，那些赛季的结果只能从
+    `{season_id}_r{round}_{a}_{b}`（schedule._match_id）的命名里还原轮次。
+    还原不了返回 None，由调用方排在最后。
+    """
+    head = f"{season_id}_r"
+    tail = f"_{a}_{b}"
+    if match_id.startswith(head) and match_id.endswith(tail):
+        middle = match_id[len(head):len(match_id) - len(tail)]
+        if middle.isdigit():
+            return int(middle)
+    return None
+
+
+def set_fixture_match(
+    conn: sqlite3.Connection, season_id: str, round_no: int, a: str, b: str, match_id: str
+) -> None:
+    """把打完的赛程行指向它对应的比赛日志（fixtures.match_id）。
+
+    两个下游都依赖这一列：schedule.due_season_ids 用 `match_id IS NULL`
+    找还没打的场次（不写回就会把跑完的赛季永远当 due，反复重跑），
+    load() 用 fixtures.round 给结果排序（不写回就退化成 match_id 字典序，
+    r10 排在 r2 前面，OpenSkill 排名与接口返回对不上）。
+    """
+    conn.execute(
+        "UPDATE fixtures SET match_id = ? "
+        "WHERE season_id = ? AND round = ? AND player_a = ? AND player_b = ?",
+        (match_id, season_id, round_no, a, b),
+    )
+
+
 def persist(conn: sqlite3.Connection, season: Season, *, replace: bool = False) -> None:
     """写赛季。
 
@@ -252,9 +285,14 @@ def persist(conn: sqlite3.Connection, season: Season, *, replace: bool = False) 
             (season.season_id, pid, info["display"], info["persona"], info["model"]),
         )
     for round_no, a, b, scheduled in season.fixtures:
+        # 必须是 UPSERT 而不是 INSERT OR REPLACE：REPLACE 会先删后插，
+        # 把 match_id 列（打完的赛程指向哪场日志）一起抹掉。match_id 只在
+        # 一场打完时由 set_fixture_match 写入；scheduled_at 仍跟着重写。
         conn.execute(
-            "INSERT OR REPLACE INTO fixtures (season_id, round, player_a, player_b, scheduled_at) "
-            "VALUES (?,?,?,?,?)",
+            "INSERT INTO fixtures (season_id, round, player_a, player_b, scheduled_at) "
+            "VALUES (?,?,?,?,?) "
+            "ON CONFLICT(season_id, round, player_a, player_b) "
+            "DO UPDATE SET scheduled_at = excluded.scheduled_at",
             (season.season_id, round_no, a, b, scheduled),
         )
     for result in season.results:
@@ -300,12 +338,28 @@ def load(conn: sqlite3.Connection, season_id: str) -> Season:
 
     # 按"实际发生的顺序"读：match_id 是字符串，r10 会排在 r2 前面，
     # 而 OpenSkill 对顺序敏感，导致跑完接口返回的名次与刷新后不一致。
-    for match_id, a, b, winner, reason in conn.execute(
-        "SELECT r.match_id, r.player_a, r.player_b, r.winner, r.reason FROM results r "
-        "LEFT JOIN fixtures f ON f.match_id = r.match_id "
-        "WHERE r.season_id = ? ORDER BY COALESCE(f.round, 0), r.match_id",
+    # 轮次优先取 fixtures.round（由 set_fixture_match 写回）；旧赛季没有
+    # 写回，就从 match_id 的 `{season_id}_r{n}_{a}_{b}` 命名里还原。
+    round_by_match = {
+        mid: rnd
+        for rnd, mid in conn.execute(
+            "SELECT round, match_id FROM fixtures WHERE season_id = ? AND match_id IS NOT NULL",
+            (season_id,),
+        )
+    }
+    rows = list(conn.execute(
+        "SELECT match_id, player_a, player_b, winner, reason FROM results WHERE season_id = ?",
         (season_id,),
-    ):
+    ))
+
+    def _order(item: tuple[int, tuple[str, str, str, str | None, str]]) -> tuple[int, int, int]:
+        index, (match_id, a, b, _winner, _reason) = item
+        rnd = round_by_match.get(match_id)
+        if rnd is None:
+            rnd = _round_from_match_id(season_id, match_id, a, b)
+        return (1, 0, index) if rnd is None else (0, rnd, index)
+
+    for _index, (match_id, a, b, winner, reason) in sorted(enumerate(rows), key=_order):
         season.results.append(
             {"matchId": match_id, "playerA": a, "playerB": b, "winner": winner, "reason": reason}
         )

@@ -478,3 +478,25 @@ def test_action_applied_timing_survives_contract_check():
         },
     }
     check(event)
+
+
+def test_end_highlight_uses_language_neutral_winner_reference():
+    """终局高光的 winner 参数必须是引用键（team.blue），不是中文显示名。
+
+    旧实现存 team_label_zh(winner)="蓝队"，英文界面渲染出来就是
+    「蓝队 wins」这种半中半英的标题。
+    """
+    from services.match.messages import localize_highlights
+
+    events = _synthetic("codenames", "blue", "翻到刺客「灯塔」，红队立即判负", [])
+    ends = [h for h in find_highlights(events, limit=20) if h.kind == "end"]
+    assert ends, "终局必须有高光"
+    end = ends[-1]
+    assert end.title_params == {"winner": "team.blue"}
+
+    english = localize_highlights([end.as_dict()], "en")[0]
+    assert "Blue wins" in english["title"]
+    assert "蓝队" not in english["title"]
+
+    chinese = localize_highlights([end.as_dict()], "zh")[0]
+    assert "蓝队" in chinese["title"]

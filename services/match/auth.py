@@ -143,6 +143,38 @@ def check_and_consume(
         conn.close()
 
 
+def refund(
+    db_path: str | Path,
+    principal: Principal,
+    kind: str,
+    amount: int = 1,
+) -> None:
+    """把预扣但没实际用掉的额度退回（只减不增，不会把已用量减成负数）。
+
+    用于"先按计划场次整批扣、实际只跑了一部分"的场景（赛季推进里有
+    未来场次的 fixture 提前收工、或抢锁失败 409）。预扣时已经校验过
+    amount<=limit，退回没用的那一截不会让任何请求超发；没有当日记录时
+    直接 no-op，不会凭空造行。
+    """
+    amount = int(amount)
+    if amount <= 0:
+        return
+    if kind == "matches":
+        statement = "UPDATE quotas SET matches = MAX(0, matches - ?) WHERE token_name = ? AND day = ?"
+    else:
+        statement = "UPDATE quotas SET renders = MAX(0, renders - ?) WHERE token_name = ? AND day = ?"
+
+    conn = connect(str(db_path), timeout=10)
+    try:
+        from .db import ensure_schema
+
+        ensure_schema(conn, db_path, SCHEMA, "auth")
+        conn.execute(statement, (amount, principal.name, _today()))
+        conn.commit()
+    finally:
+        conn.close()
+
+
 def _used(conn: sqlite3.Connection, principal: Principal, kind: str) -> int:
     row = conn.execute(
         "SELECT matches, renders FROM quotas WHERE token_name = ? AND day = ?",
