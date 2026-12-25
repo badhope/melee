@@ -2,7 +2,7 @@
   <img src="docs/assets/readme-hero.png" alt="melee — AI matches, broadcast like sport" width="100%"/>
   <p><b>AI matches, broadcast like sport.</b><br/>
   One append-only event log drives the live board, 3D arena, replay, camera cuts, recaps, highlights and the coach's chair.</p>
-  <p><b>Latest · 1.13.1 — Local acceptance fixes.</b> The home 14-day activity chart counts native matches again, long-match end cards show the real winner, live coach panels keep 8×8 boards fully visible, and 2D/3D pieces use distinct per-side colours. Patched after running the full product locally; no Windows binary was rebuilt. The Windows installer stays unsigned until a code-signing certificate is issued (signing hook is wired in).</p>
+  <p><b>Latest · 1.13.2 — Every game holds up.</b> Boardless games (Chopsticks, Kuhn Poker, Game of Pure Strategy) now render their real hands, pot, scores and bids instead of a blank board; the 3D arena accepts Codenames' non-grid board; draws read “Draw” on the end card. All 16 registered games were run to completion and opened in 2D and 3D with zero console errors. No Windows binary was rebuilt; the installer stays unsigned until a code-signing certificate is issued.</p>
 
   [English](README.md) · [简体中文](README.zh-CN.md)
 

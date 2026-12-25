@@ -169,8 +169,10 @@ function render() {
         // finalState 只由 match.ended 写入；网络卡顿导致终局事件晚到 1.2 秒
         // 以上时先不弹卡，等 render() 在 match.ended 到达后重新计时。
         if (latest.status !== 'ended' || player.state.dismissedEnd || latest.finalState == null) return
-        el('winner').textContent = teamLabel(latest.winner) || t('watch.ended.noWinner')
-        el('endreason').textContent = String(latest.endReason || '')
+        const why = String(latest.endReason || '')
+        const draw = !latest.winner && /draw|平局/i.test(why)
+        el('winner').textContent = teamLabel(latest.winner) || (draw ? t('watch.ended.draw') : t('watch.ended.noWinner'))
+        el('endreason').textContent = why
         el('endcard').classList.add('on')
         releaseEndFocus = trapFocus(el('endcard'))
       }, 1200)

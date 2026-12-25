@@ -397,6 +397,9 @@ class TextArenaGame:
             "finished": state["finished"],
             "winner": state["winner"],
             "endReason": state["endReason"],
+            # 席位 → 选手的映射。手势、手牌、筹码按物理席位编号索引；不给
+            # 这层映射，观众端只能猜序号对应哪位选手。席位本身不是秘密。
+            "seats": list(state.get("seats") or state["players"]),
             # 棋类没有"提问数"，但前端需要"第几步"，所以统一给 turnIndex
             "turnIndex": state.get("turnIndex", 0),
             "history": self._public_history(state),

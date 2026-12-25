@@ -2,7 +2,7 @@
 
 > 这是全团队唯一的信息锚点。基线版本以远程 `main` 已发布的提交为准；工作树里的未提交改动只能标为“进行中”，不能写成已交付。
 >
-> 远端基线：tag `v1.13.1`（本地端到端实测后的补丁版本；发布提交以 tag 为准，精确 hash 以 `git rev-parse v1.13.1` 为准）
+> 远端基线：tag `v1.13.2`（逐赛制巡检修补版本；发布提交以 tag 为准，精确 hash 以 `git rev-parse v1.13.2` 为准）
 > 基线日期：2026-12-25
 > 维护规则：每次发版同时更新本文件、`CHANGELOG.md` 与 `services/match/version.py`；三处版本必须一致。
 
@@ -11,13 +11,14 @@
 | 项 | 当前值 | 说明 |
 |---|---|---|
 | 产品定位 | AI 原生可视化对抗观赛平台 | 不做“谁更强”的排行榜，核心是“这一局发生了什么、为什么、教练能否改变” |
-| 已发布版本 | `1.13.1` | 三平台（GitHub / Gitee / GitCode）均已有 tag `v1.13.1`。本地端到端实测补丁：首页 14 天活动恢复统计站内对局、长对局结束卡显示真实胜者、直播教练席不再裁切 8×8 棋盘、2D/3D 棋子按阵营着色；未重打 Windows 二进制，安装包仍未签名 |
-| 工作树状态 | clean | 1.13.1 发布后工作树 clean |
+| 已发布版本 | `1.13.2` | 三平台（GitHub / Gitee / GitCode）均已有 tag `v1.13.2`。无棋盘赛制展示真实状态、席位表随公开状态下发、代号 3D 回落抽象台、平局结束卡显示「平局」；16 个赛制 2D/3D 全检通过；未重打 Windows 二进制，安装包仍未签名 |
+| 工作树状态 | clean | 1.13.2 发布后工作树 clean |
 | 运行时 | Python 3.12 / FastAPI / SQLite / SSE | 单进程可跑；Windows 安装包与 Linux 服务共用一套代码 |
 | 前端 | 零构建静态页 + REST/SSE | `apps/web/` 直接挂服务根路径，无 npm 运行时依赖 |
 | 事件真相 | append-only 事件日志 | 直播、回放、战报、导播、OBS、嵌入页共用同一份事件流 |
 | 1.11.1 门禁 | 1128 passed / 1 skipped | 行覆盖 93.45%、分支 85.33%；审计 39/39（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0、韧性 15/0、前端 23/23；ruff/bandit/许可证/契约/CVE/Docker 通过 |
 | 1.13.1 门禁 | 1220 passed / 1 skipped | 行覆盖 93.23%、分支 85.56%；审计 49/49（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0、韧性 15/0、前端 30/30；ruff/bandit/许可证/契约/CVE/Docker 通过 |
+| 1.13.2 门禁 | 1221 passed / 1 skipped | 行覆盖 93.23%、分支 85.56%；审计 49/49（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0、韧性 15/0、前端 31/31；ruff/bandit/许可证/契约/CVE/Docker 通过 |
 | 1.13.0 门禁 | 1219 passed / 1 skipped | 行覆盖 93.23%、分支 85.56%；审计 47/47（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0、韧性 15/0、前端 30/30；新增 Jaeger 实测（单 trace 22 span）与 8 项移动端手势 CDP 检查；ruff/bandit/许可证/契约/CVE/Docker 通过 |
 | 1.12.0 门禁 | 1205 passed / 1 skipped | 行覆盖 93.45%、分支 85.52%；审计 39/39（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0、韧性 15/0、前端 23/23；ruff/bandit/许可证/契约/CVE/Docker 通过 |
 | 1.11.0 门禁 | 1109 passed / 1 skipped | 行覆盖 93.31%、分支 85.21%；审计 39/39、对比度 26/26、i18n 20/0、验收 38/0、韧性 15/0、前端 21/21；ruff/bandit/许可证/契约/CVE/Docker 通过 |
@@ -33,13 +34,13 @@
 - 3D 依赖 WebGL；无 GPU、禁用 WebGL 的环境只能进入明确的降级提示，不能宣称“所有浏览器都能开 3D”。
 - `arena3d.html` 的 import map 使用 CSP `sha256` 白名单；改 import map 必须同步改 `services/match/api.py` 的 hash，否则脚本会被 CSP 拦截。
 - 教练席只在真实直播、非导入场次开放；导入回放不允许改写历史。
-- 1.13.1 门禁的 1 个 skip 是环境条件：fakeredis 不支持 limits 的 Lua 脚本；UI 审计的 firefox / webkit 两个内核本机未安装，明确记为 SKIP（chromium 49/49）。
+- 1.13.2 门禁的 1 个 skip 是环境条件：fakeredis 不支持 limits 的 Lua 脚本；UI 审计的 firefox / webkit 两个内核本机未安装，明确记为 SKIP（chromium 49/49）。
 - OSV 扫描（`--fail-on high`）放行但留有 1 条 moderate：Pillow 13.0.0 · GHSA-rr9w-vmjp-9cg9（ImageMath 整除/取模触发硬件异常，CVSS 4.0 本地低危）。上游暂无修复版本；项目只用 `Image`/`ImageDraw`/`ImageFont`，不调用 `ImageMath`。
-- 1.10.3、1.11.0、1.11.1、1.12.0、1.13.0 与 1.13.1 已发布；新增提交必须先跑门禁，再移动/追加 tag 并三平台同步。原 `X33834`、`Morningstar202604` 两个 GitHub fork 已 404，不再计入同步面（README 徽章与发布链接已改指 `badhope/melee`）。
+- 1.10.3、1.11.0、1.11.1、1.12.0、1.13.0、1.13.1 与 1.13.2 已发布；新增提交必须先跑门禁，再移动/追加 tag 并三平台同步。原 `X33834`、`Morningstar202604` 两个 GitHub fork 已 404，不再计入同步面（README 徽章与发布链接已改指 `badhope/melee`）。
 
 ## 二、已交付功能清单
 
-以远程 `v1.13.1` 为准。
+以远程 `v1.13.2` 为准。
 
 ### 2.0 品牌与仓库门面（1.11.0）
 
@@ -107,6 +108,14 @@
 - 直播教练席布局：`watch.css` 桌面端把教练席压成双栏、教练在场时隐藏重复标题并略收 8×8 棋格，保证棋盘完整显示。
 - 棋子着色：2D 增 `.piece-a/.piece-b` 主题色；3D `pieceLook()` 按赛制解析棋子明暗/红黑，仅国际象棋显示子力差。
 - 截图脚本 `capture_audit_shots.py` 改用 `launch_browser`，兼容仅安装系统 Chromium 的环境。
+
+### 2.8 逐赛制巡检修补（1.13.2）
+
+- 无棋盘赛制：`watch/render.js` 新增 `renderHands`（手指棋）、`renderKuhn`（库恩扑克）、`renderGops`（纯策略博弈），不再落到「等待棋盘状态…」；`watch.css` 增加桌面表格样式，i18n 中英新增对应键。
+- 席位表：`textarena_adapter.Game.public_state()` 增加 `seats`；`view.js` 在 `state.changed` 与 `match.ended` 保留 `seats`，手牌和筹码按席位标注选手。
+- 3D 兼容：`arena3d.js` 的 `currentBoard()` 只接受二维字符棋盘，代号等对象棋盘回落抽象竞技台；`boardKey()` 同步防御。
+- 平局：`main.js` 结束卡遇到 `winner=null` 且 `endReason` 含 draw/平局时显示「平局」/“Draw”。
+- 回归：`test_fairness.py` 增席位表测试、`apps/web/test/view.test.mjs` 增 `seats` 保留测试；全部 16 个赛制 2D/3D 本地全检通过。
 
 ## 三、待开发任务池
 

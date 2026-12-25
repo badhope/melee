@@ -123,6 +123,9 @@ export function renderArena(shown) {
   meta.textContent = gameMeta(shown.gameKind).label
   if (shown.gameKind === 'codenames') return renderCodenames(shown)
   if (shown.gameKind === 'nim') return renderPiles(shown)
+  if (shown.gameKind === 'chopsticks') return renderHands(shown)
+  if (shown.gameKind === 'kuhn-poker') return renderKuhn(shown)
+  if (shown.gameKind === 'game-of-pure-strategy') return renderGops(shown)
   return renderBoard(shown)
 }
 
@@ -156,6 +159,132 @@ function renderPiles(shown) {
         <span class="pbar"><i style="width:${(Number(count) / max) * 100}%"></i></span>
         <span class="pnum">${count}</span></div>`,
     )}</div>`,
+    historyTarget(),
+  )
+}
+
+// 手指棋 / 库恩扑克 / 纯策略博弈没有二维棋盘：以前它们统一落到
+// “等待棋盘状态…”，终局了还像卡住。这里按各自 gameState 画出真正
+// 需要看的信息：手指、底池与明牌、奖牌与双方出价。
+const GOPS_FACES = { 1: 'A', 11: 'J', 12: 'Q', 13: 'K' }
+
+function tableWaiting() {
+  return litRender(html`<div class="empty">${t('watch.board.waiting')}</div>`, historyTarget())
+}
+
+function seatName(shown, seat) {
+  const names = Array.isArray(shown.seats) ? shown.seats : []
+  const name = names[Number(seat)]
+  return name ? String(name) : `#${Number(seat) + 1}`
+}
+
+function seatEntries(shown, object) {
+  if (!object || typeof object !== 'object') return []
+  return Object.keys(object)
+    .sort((a, b) => Number(a) - Number(b))
+    .map((seat) => [Number(seat), object[seat]])
+}
+
+function seatUnion(shown, ...objects) {
+  const seats = new Set()
+  for (const object of objects) {
+    for (const [seat] of seatEntries(shown, object)) seats.add(seat)
+  }
+  return [...seats].sort((a, b) => a - b)
+}
+
+function winnerClass(shown, seat) {
+  const name = seatName(shown, seat)
+  return shown.status === 'ended' && Boolean(shown.winner) && (shown.winner === name || shown.winner === seat) ? 'win' : ''
+}
+
+function renderHands(shown) {
+  const hands = shown.gameState && shown.gameState.hands
+  const rows = seatEntries(shown, hands)
+  if (!rows.length) return tableWaiting()
+  litRender(
+    html`<div class="tableBoard">
+      <div class="tableRows">${rows.map(([seat, pair]) => {
+        const values = Array.isArray(pair) ? pair : []
+        return html`<div class="tableRow ${winnerClass(shown, seat)}">
+          <span class="tableWho">${seatName(shown, seat)}</span>
+          <span class="handFigs">${[0, 1].map((i) => {
+            const value = Number(values[i] || 0)
+            const dead = value <= 0
+            return html`<span class="handFig ${dead ? 'dead' : ''}">
+              <b>${value}</b><small>${dead ? t('watch.chopsticks.dead') : t('watch.chopsticks.hand', { n: i + 1 })}</small>
+            </span>`
+          })}</span>
+        </div>`
+      })}</div>
+    </div>`,
+    historyTarget(),
+  )
+}
+
+function renderKuhn(shown) {
+  const gs = shown.gameState || {}
+  const chips = gs.player_chips && typeof gs.player_chips === 'object' ? gs.player_chips : {}
+  const seats = seatUnion(shown, chips)
+  if (!seats.length) return tableWaiting()
+  // 上游 Kuhn 在终局判定后还会把下一轮的底注和牌发出来，terminal
+  // gameState 里的 player_cards 并不一定是摊牌那两张；不展示牌面，
+  // 只展示底池与筹码，免得出现「J 赢 K」这种自相矛盾的画面。
+  const round = Math.max(1, Number(gs.current_round || 1) - (shown.status === 'ended' ? 1 : 0))
+  litRender(
+    html`<div class="tableBoard">
+      <div class="tableMeta">
+        <span class="chip">${t('watch.kuhn.round', { n: round })}</span>
+        <span class="chip">${t('watch.kuhn.pot', { n: gs.pot ?? '—' })}</span>
+      </div>
+      <div class="tableRows">${seats.map((seat) => html`<div class="tableRow ${winnerClass(shown, seat)}">
+        <span class="tableWho">${seatName(shown, seat)}</span>
+        <span class="tableScore">${t('watch.kuhn.chips', { n: chips[seat] ?? '—' })}</span>
+      </div>`)}</div>
+    </div>`,
+    historyTarget(),
+  )
+}
+
+function gopsFace(value) {
+  const n = Number(value)
+  if (!Number.isFinite(n)) return '—'
+  return GOPS_FACES[n] ?? String(n)
+}
+
+function renderGops(shown) {
+  const gs = shown.gameState || {}
+  const scores = gs.player_scores && typeof gs.player_scores === 'object' ? gs.player_scores : {}
+  const hands = gs.player_hands && typeof gs.player_hands === 'object' ? gs.player_hands : null
+  const bids = gs.pending_bids && typeof gs.pending_bids === 'object' ? gs.pending_bids : null
+  const seats = seatUnion(shown, scores, hands || {}, bids || {})
+  if (!seats.length) return tableWaiting()
+  const prize = gs.current_prize != null ? gopsFace(gs.current_prize) : '—'
+  const worth = gs.current_prize != null ? Number(gs.current_prize) + Number(gs.carry_pot || 0) : '—'
+  const round = Math.min(13, Math.max(1, Number(gs.round || 1)))
+  litRender(
+    html`<div class="tableBoard">
+      <div class="tableMeta">
+        <span class="chip">${t('watch.gops.round', { n: round })}</span>
+        <span class="chip">${t('watch.gops.prize', { card: prize, value: worth })}</span>
+        <span class="chip">${t('watch.gops.carry', { n: gs.carry_pot ?? 0 })}</span>
+      </div>
+      <div class="tableRows">${seats.map((seat) => {
+        const hasHand = hands && Object.hasOwn(hands, seat)
+        const hand = hasHand && Array.isArray(hands[seat]) ? hands[seat] : []
+        const hasBid = bids && Object.hasOwn(bids, seat)
+        return html`<div class="tableRow ${winnerClass(shown, seat)}">
+          <span class="tableWho">${seatName(shown, seat)}</span>
+          <span class="tableCards">${hasHand
+            ? (hand.length
+              ? hand.map((value) => html`<span class="cardChip">${gopsFace(value)}</span>`)
+              : html`<span class="tableScore">—</span>`)
+            : html`<span class="cardChip hidden" title="${t('watch.gops.hidden')}">?</span>`}</span>
+          <span class="tableScore">${t('watch.gops.score', { n: scores[seat] ?? '—' })}</span>
+          ${hasBid ? html`<span class="chip">${t('watch.gops.bid', { card: gopsFace(bids[seat]) })}</span>` : ''}
+        </div>`
+      })}</div>
+    </div>`,
     historyTarget(),
   )
 }

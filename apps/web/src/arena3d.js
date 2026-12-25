@@ -222,12 +222,21 @@ function sync() {
 
 function currentBoard() {
   const state = view.gameState || view.finalState?.gameState || {}
-  return Array.isArray(state.board) ? state.board : []
+  const board = state.board
+  if (!Array.isArray(board) || !board.length) return []
+  // 代号用棋盘形状承载 25 张牌对象，不是二维字符棋盘；直接交给
+  // setBoard/boardKey 会对对象调 join 抛错，整页停在“加载失败”。
+  if (!board.every((row) => Array.isArray(row))) return []
+  if (!board.every((row) => row.every((cell) => cell == null || typeof cell === 'string' || typeof cell === 'number'))) return []
+  return board
 }
 
 function boardKey(board) {
-  if (!board.length) return 'empty'
-  return board.length + 'x' + (board[0]?.length || 0) + ':' + board.map((row) => row.join('|')).join('/')
+  if (!Array.isArray(board) || !board.length) return 'empty'
+  const cols = Array.isArray(board[0]) ? board[0].length : 0
+  return board.length + 'x' + cols + ':' + board
+    .map((row) => (Array.isArray(row) ? row.map((cell) => String(cell ?? '')).join('|') : ''))
+    .join('/')
 }
 
 function setHud() {

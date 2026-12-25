@@ -157,6 +157,18 @@ These are decisions, not backlog. Re-adding them needs a new rationale.
 
 ## Released
 
+### 1.13.2 — 2026-12-25
+
+Per-game inspection: every registered game was played to completion, opened in the 2D watch page and 3D arena, and screenshotted.
+
+| Item | Acceptance | Result |
+|---|---|---|
+| Boardless watch views | Chopsticks, Kuhn Poker and GOPS show their real state, never “Waiting for board state…” | Chopsticks renders both hands per seat (dead hands marked); Kuhn shows round/pot/chips; GOPS shows round/prize/carry pot/scores/hand/bids; Kuhn hole cards are not shown because upstream redeals after terminal |
+| Seat labels | Seat-indexed hands and chips carry the correct player name | Public state includes `seats`; `view.js` keeps it across `state.changed` and `match.ended`; fairness test and frontend test added |
+| Codenames in 3D | 3D arena loads Codenames without an error panel | Object-shaped board falls back to the abstract stage with HUD, commentary and player pods instead of throwing on `row.join` |
+| Draw end card | A tied game says Draw / 平局 | Winner text checks the draw reason; GOPS 13-round draw verified |
+| All 16 games | Every 2D page and 3D arena loads with zero console/page errors and non-empty content | 16/16 in 2D and 3D; each game also played to a terminal state |
+
 ### 1.13.1 — 2026-12-25
 
 Patch after running the product locally end to end (desktop 1440×900, mobile 390×844, real Chromium against seeded matches).

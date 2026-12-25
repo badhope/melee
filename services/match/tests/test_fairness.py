@@ -546,6 +546,22 @@ def test_safe_game_state_own_mode_keeps_only_self():
         assert gs["player_cards"] == {seat: state["gameState"]["player_cards"][seat]}
 
 
+def test_public_state_exposes_seat_order_for_hand_games():
+    """手牌/筹码按物理席位编号索引，公开状态必须带上席位表供观众端对名字。
+
+    席位表由 seed 轮转得到，不是秘密；缺了它，前端只能把 0 号位错标成
+    选手列表里的第一人，牌和筹码都会挂到错误的名字下。
+    """
+    from services.match.engine.textarena_adapter import build
+
+    game = build("kuhn-poker")
+    state = game.init(seed=1, players=["A", "B"], config={})
+    public = game.public_state(state)
+    assert state["seats"] == ["B", "A"]
+    assert public["seats"] == ["B", "A"]
+    assert "player_cards" not in public["gameState"]
+
+
 def test_safe_game_state_reveal_restores_everything():
     """终局摊牌：own 类字段必须完整恢复，否则观众看不出诈唬。"""
     from services.match.engine.textarena_adapter import build

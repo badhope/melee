@@ -4,6 +4,23 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 The full history, including the early 0.x builds, lives in the [Chinese archive](docs/zh-CN/CHANGELOG.md). This file keeps the releases a reader is most likely to care about.
 
+## [1.13.2] — 2026-12-25
+
+### Fixed
+
+- **Boardless games no longer show “Waiting for board state…” after they finish.** Chopsticks, Kuhn Poker and Game of Pure Strategy have no 2D board, so the watch page used to leave a blank panel for them. They now render their real state: each seat's two chopstick hands (dead hands marked), Kuhn's round, pot and chips, and GOPS's round, prize, carry pot, scores, remaining hand and bids. Public snapshots now include the seat order (`seats`) so seat-indexed hands and chips are labelled with the right player; replays without it fall back to `#1` / `#2`.
+- **The 3D arena accepts non-grid boards.** Codenames puts 25 card objects in `gameState.board`; the 3D page passed that to the string-board renderer and errored with `row.join is not a function`, leaving an empty stage. Non-grid boards now fall back to the abstract arena with working HUD, commentary and player pods.
+- **Draws say “Draw” / “平局” on the end card**, instead of “No winner” / “无人获胜” (hit by the 13-round GOPS draw).
+
+### Tests
+
+- Added a fairness test that public state exposes seat order without leaking hole cards, and a frontend view test that keeps `seats` across `state.changed` and `match.ended`.
+- Verified all 16 registered games locally: one finished match per game, every 2D watch page and 3D arena loaded with zero console or page errors and non-empty board/panel content.
+
+### Notes
+
+- Patch after per-game inspection. No Windows binary or installer was rebuilt for 1.13.2; the installer stays unsigned until a code-signing certificate is issued.
+
 ## [1.13.1] — 2026-12-25
 
 ### Fixed

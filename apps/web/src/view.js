@@ -6,6 +6,7 @@ export function createView() {
     gameKind: 'twenty-questions', // 决定中央面板用哪种皮肤
     status: 'waiting', // waiting | live | ended
     players: [],
+    seats: [], // 席位 → 选手；手牌/筹码按席位编号索引
     turnIndex: 0,
     maxQuestions: 21,
     remaining: null,
@@ -96,6 +97,7 @@ export function reduce(view, event) {
       next.maxQuestions = pub.maxQuestions ?? next.maxQuestions
       next.remaining = pub.remainingPublic ?? next.remaining
       next.history = pub.history || next.history
+      if (Array.isArray(pub.seats)) next.seats = pub.seats
       // 棋类把局面放在 gameState，代号直接放 board —— 两种都收。
       if (pub.gameState) next.gameState = pub.gameState
       if (Array.isArray(pub.board)) next.gameState = { ...(next.gameState || {}), board: pub.board }
@@ -152,6 +154,7 @@ export function reduce(view, event) {
       if (payload.finalState && payload.finalState.gameState) {
         next.gameState = payload.finalState.gameState
       }
+      if (Array.isArray(payload.finalState?.seats)) next.seats = payload.finalState.seats
       next.activePlayer = null
       break
 

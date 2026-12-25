@@ -141,6 +141,27 @@ body{background:var(--bg-deep)}
 .pile .pbar{flex:1;height:16px;border-radius:8px;background:var(--cell-hidden);border:1px solid var(--line);overflow:hidden}
 .pile .pbar i{display:block;height:100%;background:linear-gradient(90deg,var(--a),var(--a-hover))}
 .pile .pnum{width:32px;text-align:right;font-size:16px;font-weight:700;color:var(--txt);font-variant-numeric:tabular-nums}
+/* 无棋盘赛制（手指棋 / 库恩扑克 / 纯策略博弈）的中央桌面：按席位列出
+   手指、底池明牌、奖牌与出价，不能只留一块“等待棋盘状态”。 */
+.tableBoard{display:flex;flex-direction:column;gap:10px;padding:12px 14px;width:100%;margin:auto 0}
+.tableMeta{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{display:inline-flex;align-items:center;padding:3px 9px;border-radius:999px;border:1px solid var(--line);background:var(--panel-2);color:var(--dim);font-size:11.5px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tableRows{display:flex;flex-direction:column;gap:8px}
+.tableRow{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel-2);min-width:0}
+.tableRow.win{border-color:var(--a);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--a) 35%,transparent)}
+.tableWho{min-width:84px;max-width:180px;font-weight:700;font-size:13px;color:var(--txt);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tableCards{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-left:auto}
+.tableScore{font-size:12px;color:var(--dim);white-space:nowrap;font-variant-numeric:tabular-nums}
+.cardChip{display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:34px;padding:0 7px;border-radius:6px;border:1px solid var(--line-strong);background:var(--panel);font-weight:800;font-size:14px;color:var(--txt);font-variant-numeric:tabular-nums}
+.cardChip.big{min-width:42px;height:46px;font-size:19px}
+.cardChip.hidden{color:var(--ghost);font-weight:600;border-style:dashed}
+.handFigs{display:flex;gap:10px;margin-left:auto}
+.handFig{width:52px;height:46px;border-radius:12px;border:1px solid var(--line-strong);background:var(--panel);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
+.handFig b{font-size:19px;font-weight:800;color:var(--txt);font-variant-numeric:tabular-nums}
+.handFig small{font-size:9px;color:var(--faint);margin-top:2px;letter-spacing:.03em}
+.handFig.dead{background:var(--cell-hidden);border-style:dashed;opacity:.72}
+.handFig.dead b{color:var(--ghost)}
+.handFig.dead small{color:var(--ghost)}
 .brow{display:flex;gap:4px}
 .cell{width:44px;height:44px;display:flex;align-items:center;justify-content:center;
   background:var(--cell-hidden);border:1px solid var(--line);border-radius:6px;font-size:20px;color:var(--txt);font-weight:600;position:relative}
