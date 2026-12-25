@@ -9,7 +9,7 @@ const FONT = '"Noto Sans SC","Microsoft YaHei","Segoe UI",system-ui,sans-serif'
 const HALF_PI = Math.PI / 2
 // 与 setCameraPreset('broadcast') 的机位方向一致：[1.55r, 1.35r, 1.9r]。
 // 代号卡桌整体绕 Y 转这个角度，广播机位下 5×5 词卡就是横平竖直可读的。
-const CAMERA_YAW = Math.atan2(1.55, 1.9)
+export const CAMERA_YAW = Math.atan2(1.55, 1.9)
 
 export const SPECIAL_SCENE_SIZES = {
   codenames: 6.3,
@@ -618,14 +618,14 @@ function buildKuhn(group, model, { css, teamColors }) {
     }
     addSprite(group, seat.name, {
       x,
-      y: 1.56,
+      y: 1.76,
       z,
       color: seat.winner ? css('--a3-gold') : css('--a3-white'),
-      height: 0.44,
+      height: 0.42,
       maxWidth: 2.6,
       font: 800,
     })
-    addSprite(group, seat.chipsLabel, { x, y: 0.74, z, color: css('--a3-dim'), height: 0.3, maxWidth: 2.3, font: 600 })
+    addSprite(group, seat.chipsLabel, { x, y: 0.66, z, color: css('--a3-dim'), height: 0.3, maxWidth: 2.3, font: 600 })
   })
 }
 
@@ -699,14 +699,14 @@ function buildGops(group, model, { css, teamColors }) {
     }
     addSprite(group, seat.name, {
       x,
-      y: 1.52,
+      y: 1.76,
       z,
       color: seat.winner ? css('--a3-gold') : css('--a3-white'),
       height: 0.42,
       maxWidth: 2.5,
       font: 800,
     })
-    addSprite(group, seat.scoreLabel, { x, y: 0.86, z, color: css('--a3-dim'), height: 0.28, maxWidth: 2.1, font: 600 })
+    addSprite(group, seat.scoreLabel, { x, y: 0.68, z, color: css('--a3-dim'), height: 0.28, maxWidth: 2.1, font: 600 })
     addSprite(group, seat.handLabel, {
       x,
       y: 0.04,

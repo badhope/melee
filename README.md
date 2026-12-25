@@ -2,7 +2,7 @@
   <img src="docs/assets/readme-hero.png" alt="melee — AI matches, broadcast like sport" width="100%"/>
   <p><b>AI matches, broadcast like sport.</b><br/>
   One append-only event log drives the live board, 3D arena, replay, camera cuts, recaps, highlights and the coach's chair.</p>
-  <p><b>Latest · 1.13.3 — Every game in 3D.</b> All 16 games now have a real 3D arena: the six non-grid games (Codenames, Chopsticks, Nim, Kuhn Poker, Game of Pure Strategy, Twenty Questions) get their own tables instead of a generic globe, while the grid boards keep their 3D boards. All 16 3D pages were opened and checked with zero console errors. No Windows binary was rebuilt; the installer stays unsigned until a code-signing certificate is issued.</p>
+  <p><b>Latest · 1.13.4 — 3D camera polish.</b> All 16 3D arenas now frame their scenes cleanly in broadcast, top and side presets: Codenames no longer clips the table, Twenty Questions cannot be dragged edge-on, Nim, Kuhn and GOPS labels stay apart, narrow portrait screens refit the arena, and scrollbars match the dark HUD. A real-browser 3D tour and camera-controls reel were recorded with zero page errors. No Windows binary was rebuilt; the installer stays unsigned until a code-signing certificate is issued.</p>
 
   [English](README.md) · [简体中文](README.zh-CN.md)
 

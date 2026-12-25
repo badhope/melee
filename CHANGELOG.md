@@ -4,6 +4,28 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 The full history, including the early 0.x builds, lives in the [Chinese archive](docs/zh-CN/CHANGELOG.md). This file keeps the releases a reader is most likely to care about.
 
+## [1.13.4] — 2026-12-25
+
+### Fixed
+
+- **Every 3D camera preset now frames its scene, and labels stay readable.**
+  - Codenames top view turns with the card table and pulls back 12%, so the 5×5 word grid stays square to the screen and clears the commentary bar; side view uses a three-quarter angle from the front right.
+  - Twenty Questions clamps orbit to ±0.92 rad around the broadcast yaw and a 0.65–1.54 rad polar range, so the holographic wall cannot be dragged edge-on, behind, or past the top; top and side presets are aimed at the wall again.
+  - Nim side view looks from the opposite front quarter so all three stone trays stay separate. Kuhn Poker and Game of Pure Strategy use a left-front side view, with seat names and chip/score labels split into two rows and a slightly lower top pitch, so labels no longer stack.
+  - Grid boards and table scenes now stop at a 1.16 rad polar limit (about 24° of downward pitch) instead of collapsing into a flat line when dragged; Twenty Questions keeps its own range.
+- **Camera motion no longer fights the user.** Auto-orbit speed rises from 0.35 to 0.8; a drag, wheel scroll or preset click cancels any running camera tween; resizing re-frames the active preset instead of leaving a cropped scene.
+- **Portrait screens show the whole arena.** At 700px and below the side panel collapses, camera buttons become one scrollable row, the commentary bar narrows, and a `cameraFitScale` bias pulls the camera back on narrow aspect ratios.
+- **Dark scrollbars in real browsers.** `color-scheme: dark` plus thin themed track/thumb colours replace the bright white scrollbar previously shown over the HUD in kiosk Chrome.
+
+### Tests
+
+- `test_broadcast_surfaces.py` now guards camera fit scaling, preset framing, polar/azimuth constraints, auto-orbit speed, narrow-screen CSS and themed scrollbars.
+- A kiosk Chromium run at 1440×900 (SwiftShader WebGL) recorded all 16 games plus five control clips from live 3D pages with zero console or page errors.
+
+### Notes
+
+- No Windows binary or installer was rebuilt for 1.13.4; the installer stays unsigned until a code-signing certificate is issued.
+
 ## [1.13.3] — 2026-12-25
 
 ### Added

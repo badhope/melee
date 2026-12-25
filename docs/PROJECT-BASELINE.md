@@ -2,7 +2,7 @@
 
 > 这是全团队唯一的信息锚点。基线版本以远程 `main` 已发布的提交为准；工作树里的未提交改动只能标为“进行中”，不能写成已交付。
 >
-> 远端基线：tag `v1.13.3`（全赛制 3D 化版本；发布提交以 tag 为准，精确 hash 以 `git rev-parse v1.13.3` 为准）
+> 远端基线：tag `v1.13.4`（3D 镜头与交互打磨版本；发布提交以 tag 为准，精确 hash 以 `git rev-parse v1.13.4` 为准）
 > 基线日期：2026-12-25
 > 维护规则：每次发版同时更新本文件、`CHANGELOG.md` 与 `services/match/version.py`；三处版本必须一致。
 
@@ -11,13 +11,14 @@
 | 项 | 当前值 | 说明 |
 |---|---|---|
 | 产品定位 | AI 原生可视化对抗观赛平台 | 不是模型排行榜，也不是通用评测集；核心是“一场对抗如何发生、为什么发生、教练能否改变它” |
-| 已发布版本 | `1.13.3` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v1.13.3` 已同步；六个非网格赛制升级为专属 3D 桌台（代号词卡桌、手指棋手台、取石子石盘、库恩牌桌、纯策略拍卖台、二十问全息问答墙），其余十个网格棋盘保留 3D 棋盘；16 个赛制 3D 全检零报错；未重打 Windows 二进制，安装包仍未签名 |
-| 工作树状态 | clean | 1.13.3 发布后工作树 clean |
+| 已发布版本 | `1.13.4` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v1.13.4` 已同步；全部 16 个 3D 赛场的转播/俯视/侧视镜头重新取景，拖拽限位、自动环绕、镜头补间取消、竖屏后撤取景与深色滚动条落地；已实录全赛制 3D 巡览与镜头交互演示片，16 页零报错；未重打 Windows 二进制，安装包仍未签名 |
+| 工作树状态 | clean | 1.13.4 发布后工作树 clean |
 | 运行时 | Python 3.12 / FastAPI / SQLite / SSE | 单进程可跑，Windows 安装包与 Linux 服务同一套代码 |
 | 前端 | 零构建静态页 + REST/SSE | `apps/web/` 直接挂服务根路径，无 npm 运行时依赖 |
 | 事件真相 | append-only event log | 直播、回放、战报、导播、OBS、嵌入页共用同一份事件流；引擎不决定画面 |
 | 1.11.1 门禁 | 1128 passed / 1 skipped | 行覆盖 93.45%、分支 85.33%；审计 39/39（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0、韧性 15/0、前端 23/23；ruff/bandit/许可证/契约/CVE/Docker 通过 |
 | 1.13.1 门禁 | 1220 passed / 1 skipped | 行覆盖 93.23%、分支 85.56%；审计 49/49（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0、韧性 15/0、前端 30/30；ruff/bandit/许可证/契约/CVE/Docker 通过 |
+| 1.13.4 门禁 | 1223 passed / 1 skipped | 行覆盖 93.23%、分支 85.56%；审计 49/49（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0、韧性 15/0、前端 38/38；ruff/bandit/许可证/契约/CVE/Docker 通过 |
 | 1.13.3 门禁 | 1223 passed / 1 skipped | 行覆盖 93.20%、分支 85.52%；审计 49/49（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0、韧性 15/0、前端 38/38；ruff/bandit/许可证/契约/CVE/Docker 通过 |
 | 1.13.2 门禁 | 1221 passed / 1 skipped | 行覆盖 93.23%、分支 85.56%；审计 49/49（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0、韧性 15/0、前端 31/31；ruff/bandit/许可证/契约/CVE/Docker 通过 |
 | 1.13.0 门禁 | 1219 passed / 1 skipped | 行覆盖 93.23%、分支 85.56%；审计 47/47（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0、韧性 15/0、前端 30/30；新增 Jaeger 实测（单 trace 22 span）与 8 项移动端手势 CDP 检查；ruff/bandit/许可证/契约/CVE/Docker 通过 |
@@ -35,13 +36,13 @@
 - 3D 页依赖 WebGL；无 GPU/禁用 WebGL 的环境会进入明确的降级提示，不能把它当成“所有浏览器都能开 3D”。
 - `arena3d.html` 的 import map 使用 CSP `sha256` 白名单；改 import map 必须同步改 `services/match/api.py` 的 hash，否则整页脚本被 CSP 拦截。
 - 教练席只在真实直播、非导入场次开放；导入回放不允许“改写历史”。
-- 1.13.3 门禁的 1 个 skip 是环境条件：fakeredis 不支持 limits 的 Lua 脚本；UI 审计的 firefox / webkit 两个内核本机未安装，明确记为 SKIP（chromium 49/49）。
+- 1.13.4 门禁的 1 个 skip 是环境条件：fakeredis 不支持 limits 的 Lua 脚本；UI 审计的 firefox / webkit 两个内核本机未安装，明确记为 SKIP（chromium 49/49）。
 - OSV 扫描（`--fail-on high`）放行但留有 1 条 moderate：Pillow 13.0.0 · GHSA-rr9w-vmjp-9cg9（ImageMath 整除/取模触发硬件异常，CVSS 4.0 本地低危）。上游暂无修复版本；项目只用 `Image`/`ImageDraw`/`ImageFont`，不调用 `ImageMath`。
-- 1.10.3、1.11.0、1.11.1、1.12.0、1.13.0、1.13.1、1.13.2 与 1.13.3 已发布；新增提交必须先跑门禁，再移动/追加 tag 并三平台同步。原 `X33834`、`Morningstar202604` 两个 GitHub fork 已 404，不再计入同步面（README 徽章与发布链接已改指 `badhope/melee`）。
+- 1.10.3、1.11.0、1.11.1、1.12.0、1.13.0、1.13.1、1.13.2、1.13.3 与 1.13.4 已发布；新增提交必须先跑门禁，再移动/追加 tag 并三平台同步。原 `X33834`、`Morningstar202604` 两个 GitHub fork 已 404，不再计入同步面（README 徽章与发布链接已改指 `badhope/melee`）。
 
 ## 2. 已交付功能清单
 
-以远程 `v1.13.3` 为准。
+以远程 `v1.13.4` 为准。
 
 ### 2.0 品牌与仓库门面（1.11.0）
 
@@ -124,6 +125,14 @@
 - 新增 `apps/web/src/arena3d-models.js`：用 Three.js 搭建代号 5×5 词卡桌（卡桌朝向广播机位，词卡可读）、手指棋手台、取石石子盘、库恩牌桌（只画牌背）、纯策略博弈拍卖台、二十问全息问答墙；`arena3d.css` 增加 `--a3-felt`、`--a3-card-back`、`--a3-cn-*`、`--a3-chip-*`、`--a3-stone` 等道具令牌。
 - `arena3d.js`：在网格棋盘与专用场景间切换，`#arenaStage` 写入 `data-scene` / `data-scene-items` 供巡检；直播更新只重建道具，不重置用户镜头；座位凳最小缩放抬到 0.45，使 3×3/4×4 小棋盘上的选手名可读；赛制类型优先取 `/scene` 的 `game`，防止长回放尾部快照缺 `match.created` 时套错皮肤。
 - 回归：`apps/web/test/arena3d-scenes.test.mjs` 新增 7 个单测；`test_broadcast_surfaces.py` 检查新模块接线与场景令牌；全部 16 个赛制 3D 页逐个加载，预期 `data-scene` 与零控制台报错均通过，六个新场景补测英文界面与三个镜头预设。
+
+### 2.10 3D 镜头与交互打磨（1.13.4）
+
+- `arena3d.js`：导出并复用 `CAMERA_YAW`；按场景类型应用镜头约束——二十问方位角限制在广播朝向 ±0.92 rad、俯仰 0.65–1.54 rad，其余棋盘/桌台极角上限 1.16 rad（约 24° 俯角）；按赛制重写 `broadcast` / `top` / `side` 机位（代号俯视沿卡桌朝向并后撤 12%、侧视右前 3/4；取石子侧视保持三盘分开；库恩/纯策略博弈左前侧视；棋盘侧视抬高）。
+- 镜头动画：`AUTO_ORBIT_SPEED` 提到 0.8；`cameraTweenToken` 让拖拽、滚轮、新预设与自动按钮取消旧补间；`onResize` 重新套用当前预设；`cameraFitScale = clamp(1, 1.55/aspect, 2.3)` 在窄屏/竖屏后撤机位。
+- `arena3d-models.js`：导出 `CAMERA_YAW`；库恩姓名 y=1.76、筹码 y=0.66；纯策略博弈姓名 y=1.76、得分 y=0.68，两行分开避免叠字。
+- `arena3d.css`：`color-scheme: dark` 与主题化细滚动条；`@media (max-width:700px)` 收起侧栏、镜头按钮横排可滑、底栏与顶栏收窄。
+- 回归：`test_broadcast_surfaces.py` 补充镜头适配/预设/限位/自动环绕/窄屏/滚动条断言；1440×900 kiosk Chromium 实录 16 赛制 3D 巡览与 5 段镜头交互素材，零控制台/页面报错。
 
 ## 3. 待开发任务池
 

@@ -157,6 +157,18 @@ These are decisions, not backlog. Re-adding them needs a new rationale.
 
 ## Released
 
+### 1.13.4 — 2026-12-25
+
+Camera and input polish after recording all 16 3D arenas in a real browser.
+
+| Item | Acceptance | Result |
+|---|---|---|
+| Camera presets | Every preset frames its scene without clipped tables or overlapping labels | Codenames top follows the card-table yaw and pulls back 12%, side is a front-right three-quarter view; Twenty Questions top/side re-aimed at the wall; Nim side separates the three trays; Kuhn/GOPS left-front side plus separated name and chip/score rows; grid pitch raised |
+| Orbit limits | Dragging cannot flatten a table or lose a wall | Non-quiz scenes capped at polar 1.16 rad (~24° downward pitch); Twenty Questions ±0.92 rad yaw and 0.65–1.54 rad polar bounds |
+| Motion and input | Auto-orbit is visible; gestures and resizes do not fight tweens | Auto-orbit 0.8; drag/wheel/preset cancel the active tween; resize refits the current preset; portrait `cameraFitScale` backs the camera off |
+| Portrait and chrome | Narrow screens show the full arena; dark HUD has dark scrollbars | ≤700px hides the side panel, one-row camera buttons, narrower commentary; `color-scheme: dark` and themed scrollbars |
+| Verification | Live 3D capture of all 16 games and controls with zero errors | 1440×900 kiosk Chromium + SwiftShader WebGL; 16 tour clips + 5 control clips; 64 s tour and 30 s controls reel; full gate green |
+
 ### 1.13.3 — 2026-12-25
 
 Every game in 3D: the six non-grid games get dedicated tables instead of the generic wireframe globe.

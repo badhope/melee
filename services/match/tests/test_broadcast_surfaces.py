@@ -120,6 +120,12 @@ def test_arena3d_static_surface_is_wired(client):
     css = (root / "src" / "arena3d.css").read_text(encoding="utf-8")
     assert ".a3-more" in css and ".a3-thought.expanded p" in css
     assert "--a3-felt" in css and "--a3-cn-red" in css
+    # 体验视频里真实 Chrome 的白色滚动条很扎眼；主题化滚动条、竖屏镜头适配与镜头约束都要有。
+    assert "scrollbar-color:var(--a3-line) transparent" in css and "max-width:700px" in css
+    assert "cameraFitScale" in js and "presetPose" in js and "applyCameraConstraints" in js
+    assert "AUTO_ORBIT_SPEED" in js
+    assert "controls.maxPolarAngle = 1.16" in js and "maxPolarAngle = quiz ? 1.54 : 1.16" in js
+    assert "lastSpecialKind === 'codenames' ? 1.12 : 1" in js
     assert "lang: getLang()" in (root / "src" / "api.js").read_text(encoding="utf-8")
     assert "lang: getLang()" in (root / "src" / "sse.js").read_text(encoding="utf-8")
     assert "coach.message" in (root / "src" / "view.js").read_text(encoding="utf-8")

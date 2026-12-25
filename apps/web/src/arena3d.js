@@ -10,7 +10,7 @@ import { applyI18n, resolveLang, setLang, t } from './i18n.js'
 import { mountLangSwitch } from './nav.js'
 import { installFatalHandlers } from './fatal.js'
 import { buildArenaScene } from './arena3d-scenes.js'
-import { buildSpecialScene, SPECIAL_FOCUS_Y, SPECIAL_SCENE_SIZES } from './arena3d-models.js'
+import { buildSpecialScene, CAMERA_YAW, SPECIAL_FOCUS_Y, SPECIAL_SCENE_SIZES } from './arena3d-models.js'
 
 installFatalHandlers()
 setLang(resolveLang())
@@ -43,6 +43,10 @@ let podGroup = null
 let abstractGroup = null
 let abstractLabel = null
 let specialGroup = null
+let cameraTweenToken = 0
+let cameraFitScale = 1
+let currentCameraPreset = 'broadcast'
+const AUTO_ORBIT_SPEED = 0.8
 let lastSceneKey = ''
 let lastSpecialKind = ''
 let sceneFocusY = 0.1
@@ -151,21 +155,36 @@ function initThree() {
   controls.enablePan = true
   controls.minDistance = 5
   controls.maxDistance = 32
-  controls.maxPolarAngle = Math.PI * 0.49
+  controls.maxPolarAngle = 1.16
   controls.autoRotate = true
-  controls.autoRotateSpeed = 0.35
+  controls.autoRotateSpeed = AUTO_ORBIT_SPEED
   controls.target.set(0, 0.1, 0)
 
+  updateCameraFit()
   attachCameraButtons()
+  // 用户一上手拖动/滚轮就取消正在进行的镜头补间，避免和手势抢镜头。
+  renderer.domElement.addEventListener('pointerdown', () => { cameraTweenToken += 1 })
+  renderer.domElement.addEventListener('wheel', () => { cameraTweenToken += 1 }, { passive: true })
   window.addEventListener('resize', onResize)
   renderer.setAnimationLoop(loop)
 }
 
 function onResize() {
   if (!renderer || !camera) return
+  const previous = camera.aspect
   camera.aspect = window.innerWidth / window.innerHeight
   camera.updateProjectionMatrix()
   renderer.setSize(window.innerWidth, window.innerHeight)
+  if (Math.abs(camera.aspect - previous) > 0.01) {
+    updateCameraFit()
+    if (!controls?.autoRotate && currentCameraPreset !== 'free') setCameraPreset(currentCameraPreset, true)
+  }
+}
+
+/** 竖屏/窄窗口的水平视野更窄：按宽高比把机位整体后撤，别让卡桌或全息墙被裁掉。 */
+function updateCameraFit() {
+  const aspect = camera?.aspect || 1.6
+  cameraFitScale = Math.min(2.3, Math.max(1, 1.55 / Math.max(aspect, 0.1)))
 }
 
 async function loadMatch() {
@@ -239,6 +258,7 @@ function sync() {
         clearGroup(specialGroup)
         specialGroup.visible = false
       }
+      applyCameraConstraints('')
     }
     if (podGroup) podGroup.visible = true
     const board = currentBoard()
@@ -269,6 +289,7 @@ function rebuildSpecial(model) {
   lastSpecialKind = model.kind
   boardSize = SPECIAL_SCENE_SIZES[model.kind] || 8
   sceneFocusY = SPECIAL_FOCUS_Y[model.kind] ?? 0.1
+  applyCameraConstraints(model.kind)
   buildSpecialScene(specialGroup, model, { css, teamColors: TEAM_COLORS })
   // 同一桌赛制在直播中每步都会重建道具，但镜头不能跟着每步弹回广播位。
   if (kindChanged) setCameraPreset('broadcast', true)
@@ -859,24 +880,81 @@ function loop() {
   renderer?.render(scene, camera)
 }
 
+function orbitPosition(yaw, horizontal, height, targetY) {
+  return [Math.sin(yaw) * horizontal, targetY + height, Math.cos(yaw) * horizontal]
+}
+
+/** 二十问是全息墙，不能绕到背面或正上方把它看成一条线：限制方位/俯仰。 */
+function applyCameraConstraints(kind) {
+  if (!controls) return
+  const quiz = kind === 'quiz'
+  controls.minAzimuthAngle = quiz ? CAMERA_YAW - 0.92 : -Infinity
+  controls.maxAzimuthAngle = quiz ? CAMERA_YAW + 0.92 : Infinity
+  controls.minPolarAngle = quiz ? 0.65 : 0
+  // 桌台场景别让人拖到贴着桌面平视：那样棋盘会压成一条线，卡牌与姓名也会互相遮挡。
+  // 1.16 rad ≈ 距垂直方向 66°，即最低仍保留约 24° 俯角（各桌台预设都低于 1.11）。
+  controls.maxPolarAngle = quiz ? 1.54 : 1.16
+  controls.update()
+}
+
+/** 专用桌台用相对广播机位的镜头，避免从正侧面看扁卡桌/石盘/问答墙。 */
+function presetPose(name) {
+  const r = Math.max(5, boardSize * 0.8)
+  const focus = sceneFocusY
+  if (name === 'broadcast') {
+    return { pos: [r * 1.55, r * 1.35, r * 1.9], target: [0, focus, 0] }
+  }
+  if (name === 'top') {
+    if (lastSpecialKind === 'quiz') {
+      return { pos: orbitPosition(CAMERA_YAW, r * 1.55, r * 2.0, focus), target: [0, focus, 0] }
+    }
+    if (lastSpecialKind) {
+      // 沿广播方位抬高：代号词卡横平竖直；库恩/纯策略有姓名+筹码两行，抬高角度放低一点免得两行叠字。
+      const lower = lastSpecialKind === 'gops' || lastSpecialKind === 'kuhn'
+      // 代号俯视时 5×5 词卡桌纵向很高：整体再后撤 12%，免得桌沿钻进底部解说栏。
+      const pull = lastSpecialKind === 'codenames' ? 1.12 : 1
+      return {
+        pos: orbitPosition(CAMERA_YAW, r * (lower ? 1.5 : 1.05) * pull, r * (lower ? 1.9 : 2.45) * pull, focus),
+        target: [0, focus, 0],
+      }
+    }
+    return { pos: [r * 0.36, r * 2.35, r * 1.12], target: [0, focus, 0] }
+  }
+  if (name === 'side') {
+    if (lastSpecialKind === 'quiz') {
+      return { pos: orbitPosition(Math.PI / 2, r * 2.25, r * 0.08, focus), target: [0, focus, 0] }
+    }
+    if (lastSpecialKind === 'nim') {
+      // 三只石盘沿 X 排开，从 +X 看会叠成一根柱子；换到另一侧斜前方。
+      return { pos: orbitPosition(-0.34, r * 2.45, r * 1.25, focus), target: [0, focus, 0] }
+    }
+    if (lastSpecialKind === 'gops' || lastSpecialKind === 'kuhn') {
+      // 这两个桌台的选手分坐 ±X 两侧，从 +X 看会把人和标签叠在一起；改从左前方斜看。
+      return { pos: orbitPosition(-0.58, r * 2.7, r * 1.45, focus), target: [0, focus, 0] }
+    }
+    if (lastSpecialKind) {
+      return { pos: orbitPosition(CAMERA_YAW + 0.95, r * 2.8, r * 1.6, focus), target: [0, focus, 0] }
+    }
+    // 棋盘类：左前方高一点的侧视，避免贴地视角把后排棋子和名字挤成一团。
+    return { pos: orbitPosition(-0.55, r * 2.55, r * 1.28, focus), target: [0, focus, 0] }
+  }
+  return null
+}
+
 function setCameraPreset(name, instant = false) {
   if (!camera || !controls) return
   controls.autoRotate = false
+  cameraTweenToken += 1
   el('a3Auto')?.setAttribute('aria-pressed', 'false')
   for (const button of document.querySelectorAll('.a3-cam[data-camera]')) {
     button.classList.toggle('on', button.dataset.camera === name)
   }
-  const r = Math.max(5, boardSize * 0.8)
-  const presets = {
-    broadcast: { pos: [r * 1.55, r * 1.35, r * 1.9], target: [0, sceneFocusY, 0] },
-    top: { pos: [0.01, r * 2.7, 0.6], target: [0, sceneFocusY, 0] },
-    side: { pos: [r * 2.25, r * 0.55, 0.2], target: [0, sceneFocusY, 0] },
-    free: { pos: [camera.position.x, camera.position.y, camera.position.z], target: [controls.target.x, controls.target.y, controls.target.z] },
-  }
-  const preset = presets[name] || presets.broadcast
+  currentCameraPreset = name
   if (name === 'free') return
-  const to = new THREE.Vector3(...preset.pos)
-  const target = new THREE.Vector3(...preset.target)
+  const pose = presetPose(name) || presetPose('broadcast')
+  const target = new THREE.Vector3(...pose.target)
+  const to = new THREE.Vector3(...pose.pos)
+  if (cameraFitScale !== 1) to.sub(target).multiplyScalar(cameraFitScale).add(target)
   if (instant) {
     camera.position.copy(to)
     controls.target.copy(target)
@@ -887,10 +965,12 @@ function setCameraPreset(name, instant = false) {
 }
 
 function tweenCamera(to, target) {
+  const token = ++cameraTweenToken
   const from = camera.position.clone()
   const fromTarget = controls.target.clone()
   const start = performance.now()
   const animate = () => {
+    if (token !== cameraTweenToken) return
     const t = Math.min(1, (performance.now() - start) / 620)
     const e = easeOutCubic(t)
     camera.position.lerpVectors(from, to, e)
@@ -906,9 +986,10 @@ function attachCameraButtons() {
     button.addEventListener('click', () => setCameraPreset(button.dataset.camera))
   }
   el('a3Auto').addEventListener('click', () => {
+    cameraTweenToken += 1
     controls.autoRotate = !controls.autoRotate
     el('a3Auto').setAttribute('aria-pressed', String(controls.autoRotate))
-    if (controls.autoRotate) controls.autoRotateSpeed = 0.35
+    if (controls.autoRotate) controls.autoRotateSpeed = AUTO_ORBIT_SPEED
   })
 }
 

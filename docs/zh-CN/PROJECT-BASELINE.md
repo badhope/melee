@@ -2,7 +2,7 @@
 
 > 这是全团队唯一的信息锚点。基线版本以远程 `main` 已发布的提交为准；工作树里的未提交改动只能标为“进行中”，不能写成已交付。
 >
-> 远端基线：tag `v1.13.3`（全赛制 3D 化版本；发布提交以 tag 为准，精确 hash 以 `git rev-parse v1.13.3` 为准）
+> 远端基线：tag `v1.13.4`（3D 镜头与交互打磨版本；发布提交以 tag 为准，精确 hash 以 `git rev-parse v1.13.4` 为准）
 > 基线日期：2026-12-25
 > 维护规则：每次发版同时更新本文件、`CHANGELOG.md` 与 `services/match/version.py`；三处版本必须一致。
 
@@ -11,13 +11,14 @@
 | 项 | 当前值 | 说明 |
 |---|---|---|
 | 产品定位 | AI 原生可视化对抗观赛平台 | 不做“谁更强”的排行榜，核心是“这一局发生了什么、为什么、教练能否改变” |
-| 已发布版本 | `1.13.3` | 三平台（GitHub / Gitee / GitCode）均已有 tag `v1.13.3`。六个非网格赛制升级为专属 3D 桌台（代号词卡桌、手指棋手台、取石子石盘、库恩牌桌、纯策略拍卖台、二十问全息问答墙），其余十个网格棋盘保留 3D 棋盘；16 个赛制 3D 全检零报错；未重打 Windows 二进制，安装包仍未签名 |
-| 工作树状态 | clean | 1.13.3 发布后工作树 clean |
+| 已发布版本 | `1.13.4` | 三平台（GitHub / Gitee / GitCode）均已有 tag `v1.13.4`。全部 16 个 3D 赛场的转播/俯视/侧视镜头重新取景，拖拽限位、自动环绕、镜头补间取消、竖屏后撤取景与深色滚动条落地；已实录全赛制 3D 巡览与镜头交互演示片，16 页零报错；未重打 Windows 二进制，安装包仍未签名 |
+| 工作树状态 | clean | 1.13.4 发布后工作树 clean |
 | 运行时 | Python 3.12 / FastAPI / SQLite / SSE | 单进程可跑；Windows 安装包与 Linux 服务共用一套代码 |
 | 前端 | 零构建静态页 + REST/SSE | `apps/web/` 直接挂服务根路径，无 npm 运行时依赖 |
 | 事件真相 | append-only 事件日志 | 直播、回放、战报、导播、OBS、嵌入页共用同一份事件流 |
 | 1.11.1 门禁 | 1128 passed / 1 skipped | 行覆盖 93.45%、分支 85.33%；审计 39/39（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0、韧性 15/0、前端 23/23；ruff/bandit/许可证/契约/CVE/Docker 通过 |
 | 1.13.1 门禁 | 1220 passed / 1 skipped | 行覆盖 93.23%、分支 85.56%；审计 49/49（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0、韧性 15/0、前端 30/30；ruff/bandit/许可证/契约/CVE/Docker 通过 |
+| 1.13.4 门禁 | 1223 passed / 1 skipped | 行覆盖 93.23%、分支 85.56%；审计 49/49（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0、韧性 15/0、前端 38/38；ruff/bandit/许可证/契约/CVE/Docker 通过 |
 | 1.13.3 门禁 | 1223 passed / 1 skipped | 行覆盖 93.20%、分支 85.52%；审计 49/49（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0、韧性 15/0、前端 38/38；ruff/bandit/许可证/契约/CVE/Docker 通过 |
 | 1.13.2 门禁 | 1221 passed / 1 skipped | 行覆盖 93.23%、分支 85.56%；审计 49/49（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0、韧性 15/0、前端 31/31；ruff/bandit/许可证/契约/CVE/Docker 通过 |
 | 1.13.0 门禁 | 1219 passed / 1 skipped | 行覆盖 93.23%、分支 85.56%；审计 47/47（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0、韧性 15/0、前端 30/30；新增 Jaeger 实测（单 trace 22 span）与 8 项移动端手势 CDP 检查；ruff/bandit/许可证/契约/CVE/Docker 通过 |
@@ -35,13 +36,13 @@
 - 3D 依赖 WebGL；无 GPU、禁用 WebGL 的环境只能进入明确的降级提示，不能宣称“所有浏览器都能开 3D”。
 - `arena3d.html` 的 import map 使用 CSP `sha256` 白名单；改 import map 必须同步改 `services/match/api.py` 的 hash，否则脚本会被 CSP 拦截。
 - 教练席只在真实直播、非导入场次开放；导入回放不允许改写历史。
-- 1.13.3 门禁的 1 个 skip 是环境条件：fakeredis 不支持 limits 的 Lua 脚本；UI 审计的 firefox / webkit 两个内核本机未安装，明确记为 SKIP（chromium 49/49）。
+- 1.13.4 门禁的 1 个 skip 是环境条件：fakeredis 不支持 limits 的 Lua 脚本；UI 审计的 firefox / webkit 两个内核本机未安装，明确记为 SKIP（chromium 49/49）。
 - OSV 扫描（`--fail-on high`）放行但留有 1 条 moderate：Pillow 13.0.0 · GHSA-rr9w-vmjp-9cg9（ImageMath 整除/取模触发硬件异常，CVSS 4.0 本地低危）。上游暂无修复版本；项目只用 `Image`/`ImageDraw`/`ImageFont`，不调用 `ImageMath`。
-- 1.10.3、1.11.0、1.11.1、1.12.0、1.13.0、1.13.1、1.13.2 与 1.13.3 已发布；新增提交必须先跑门禁，再移动/追加 tag 并三平台同步。原 `X33834`、`Morningstar202604` 两个 GitHub fork 已 404，不再计入同步面（README 徽章与发布链接已改指 `badhope/melee`）。
+- 1.10.3、1.11.0、1.11.1、1.12.0、1.13.0、1.13.1、1.13.2、1.13.3 与 1.13.4 已发布；新增提交必须先跑门禁，再移动/追加 tag 并三平台同步。原 `X33834`、`Morningstar202604` 两个 GitHub fork 已 404，不再计入同步面（README 徽章与发布链接已改指 `badhope/melee`）。
 
 ## 二、已交付功能清单
 
-以远程 `v1.13.3` 为准。
+以远程 `v1.13.4` 为准。
 
 ### 2.0 品牌与仓库门面（1.11.0）
 
