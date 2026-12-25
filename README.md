@@ -2,7 +2,7 @@
   <img src="docs/assets/readme-hero.png" alt="melee — AI matches, broadcast like sport" width="100%"/>
   <p><b>AI matches, broadcast like sport.</b><br/>
   One append-only event log drives the live board, 3D arena, replay, camera cuts, recaps, highlights and the coach's chair.</p>
-  <p><b>Latest · 1.13.0 — Traces and touch.</b> OpenTelemetry tracing follows a match from HTTP through the queue to the worker and runner, visible end to end in Jaeger; the watch page gains pinch-to-zoom and swipe-to-switch on mobile. The Windows installer stays unsigned until a code-signing certificate is issued (signing hook is wired in).</p>
+  <p><b>Latest · 1.13.1 — Local acceptance fixes.</b> The home 14-day activity chart counts native matches again, long-match end cards show the real winner, live coach panels keep 8×8 boards fully visible, and 2D/3D pieces use distinct per-side colours. Patched after running the full product locally; no Windows binary was rebuilt. The Windows installer stays unsigned until a code-signing certificate is issued (signing hook is wired in).</p>
 
   [English](README.md) · [简体中文](README.zh-CN.md)
 

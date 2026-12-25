@@ -144,6 +144,8 @@ body{background:var(--bg-deep)}
 .brow{display:flex;gap:4px}
 .cell{width:44px;height:44px;display:flex;align-items:center;justify-content:center;
   background:var(--cell-hidden);border:1px solid var(--line);border-radius:6px;font-size:20px;color:var(--txt);font-weight:600;position:relative}
+.cell.piece-a{color:var(--a);font-weight:800;background:color-mix(in srgb, var(--a) 12%, var(--cell-hidden));border-color:color-mix(in srgb, var(--a) 38%, var(--line))}
+.cell.piece-b{color:var(--b);font-weight:800;background:color-mix(in srgb, var(--b) 13%, var(--cell-hidden));border-color:color-mix(in srgb, var(--b) 36%, var(--line))}
 .cell.last{background:color-mix(in srgb, var(--a) 18%, var(--cell-hidden));border-color:var(--a);box-shadow:inset 0 0 0 1px var(--a)}
 .coachbox{flex:none;border:1px solid var(--line-strong);border-radius:10px;background:linear-gradient(120deg,var(--panel-2),var(--sunken));padding:8px 12px;display:flex;flex-direction:column;gap:6px}
 .coachbox[hidden]{display:none}
@@ -242,6 +244,27 @@ body.theater .side{display:none}
 body.theater .main{grid-template-columns:1fr}
 body.theater .narration{height:72px}
 body.theater #stage{padding:24px 40px}
+
+/* 直播场带教练面板时，桌面舞台只有 620px 高：原来的纵向堆叠会把
+   棋盘区压到 177px（8×8 棋盘被裁掉 4 行）。教练面板改成左右双栏，
+   并让出与底部解说重复的“当前局面”一行，棋盘区就能完整展开。 */
+@media (min-width: 901px){
+  .coachbox{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);
+    grid-template-areas:"head head" "row text" "meta text" "feed feed";
+    gap:5px 10px;padding:7px 11px}
+  .coach-head{grid-area:head}
+  .coach-row{grid-area:row}
+  .coach-row select{max-width:100%;min-width:0}
+  .coachbox textarea{grid-area:text;min-height:44px;height:100%}
+  .coach-meta{grid-area:meta}
+  .coach-feed{grid-area:feed;max-height:18px}
+  .coach-feed:has(.empty){display:none}
+  .coach-feed > div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .coach-feed > div:not(:last-child){display:none}
+  .center:has(.coachbox:not([hidden])) .secret{display:none}
+  /* 8×8 棋盘在教练在场时略收一格，给结束卡留出稳定空间。 */
+  .center:has(.coachbox:not([hidden])) .cell{width:35px !important;height:35px !important}
+}
 
 @media (max-width: 900px){
   #topbar{height:auto;min-height:48px;max-height:none;padding:6px 10px;gap:6px;flex-wrap:wrap;align-items:center}

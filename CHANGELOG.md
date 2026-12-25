@@ -4,6 +4,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 The full history, including the early 0.x builds, lives in the [Chinese archive](docs/zh-CN/CHANGELOG.md). This file keeps the releases a reader is most likely to care about.
 
+## [1.13.1] — 2026-12-25
+
+### Fixed
+
+- **The home page's 14-day activity chart no longer stays empty for native matches.** Site matches only wrote `created_at` while the stats query required `played_at IS NOT NULL`, so every native game was filtered out (only imported episodes could ever appear). Site activity now falls back to `created_at`; imported activity still requires `played_at`, so back-dated historical imports stay out of today's chart. Covered by `test_overview_activity_counts_native_matches_without_played_at` and a browser audit check.
+- **End cards on finished long matches show the real winner instead of "No winner".** On matches longer than the initial 320-event window, `state.changed(finished=true)` reached the client before `match.ended`; the 1.2 s timer closed over the older view and displayed `winner: null`. The timer now re-reads the latest state, waits for the terminal `finalState` (so a delayed `match.ended` re-schedules instead of showing a stale draw), and `audit_ui.py` checks the ended-match card.
+- **Live watch no longer clips 8×8 boards behind the coach panel.** On a 900 px stage the stacked coach deck squeezed the board viewport to 177 px, showing only the top four rows. On desktop the coach deck is now a compact two-column strip, the duplicated "current position" headline yields while coaching, 8×8 cells shrink slightly only while the coach is open, and the latest coach line stays on one line; the full board fits with and without a sent instruction.
+- **2D boards colour each side instead of printing same-coloured letters.** Checkers `b/r`, Othello `B/W`, and `X/O` games now use the theme's teal/amber piece tints so sides are distinguishable at a glance; the last-move highlight still wins.
+- **3D arena pieces use per-game colours.** Checkers' black and red sides previously rendered in the same cyan, and Othello's black/white sides were inverted because non-chess glyphs were judged by the chess value table. Pieces now resolve per game (`b/B` dark, `r/R` red, `W` light, `X` dark, `O` light; chess unchanged) and the HUD material figure is shown only for chess (`—` for other games instead of nonsense numbers like `-39`).
+- `scripts/capture_audit_shots.py` uses the shared `launch_browser` fallback so it runs on machines with only a system Chromium installed, instead of crashing on a missing Playwright headless-shell build.
+
+### Notes
+
+- Patch release after local end-to-end acceptance. No Windows binary or installer was rebuilt for 1.13.1; the existing unsigned packaging caveat still applies.
+
 ## [1.13.0] — 2026-12-25
 
 ### Added

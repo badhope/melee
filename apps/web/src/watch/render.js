@@ -210,9 +210,17 @@ function renderBoard(shown) {
     }
   }
   const cellSize = columns === 8 ? '39px' : columns > 9 ? `${Math.max(16, Math.floor(520 / columns))}px` : '44px'
+  // 棋盘用字母区分阵营（X/O、B/W、b/r）；只换字母不换颜色，观众要
+  // 逐格读字才能分清谁是谁。给两侧各一套主题色，和左右选手卡的色调对齐。
+  const pieceClass = (cell) => {
+    const glyph = String(cell || '').trim()
+    if (/^[XxBb]$/.test(glyph)) return 'piece-a'
+    if (/^[OoWwRr]$/.test(glyph)) return 'piece-b'
+    return ''
+  }
   const grid = html`<div class="board">${board.map(
     (row, rowIndex) => html`<div class="brow">${row.map(
-      (cell, colIndex) => html`<span class="cell ${marked.has(`${rowIndex}:${colIndex}`) ? 'last' : ''}"
+      (cell, colIndex) => html`<span class="cell ${pieceClass(cell)} ${marked.has(`${rowIndex}:${colIndex}`) ? 'last' : ''}"
         style="width:${cellSize};height:${cellSize}"
         title="${square(rowIndex, colIndex)}"
         aria-label="${square(rowIndex, colIndex)} ${cell || 'empty'}">${cell || '·'}</span>`,

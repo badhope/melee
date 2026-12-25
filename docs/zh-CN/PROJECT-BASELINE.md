@@ -2,7 +2,7 @@
 
 > 这是全团队唯一的信息锚点。基线版本以远程 `main` 已发布的提交为准；工作树里的未提交改动只能标为“进行中”，不能写成已交付。
 >
-> 远端基线：tag `v1.13.0`（三平台 GitHub / Gitee / GitCode 的 `main` 已含 1.13.0 之后的规划文档提交；发布提交以 tag 为准，精确 hash 以 `git rev-parse v1.13.0` 为准）
+> 远端基线：tag `v1.13.1`（本地端到端实测后的补丁版本；发布提交以 tag 为准，精确 hash 以 `git rev-parse v1.13.1` 为准）
 > 基线日期：2026-12-25
 > 维护规则：每次发版同时更新本文件、`CHANGELOG.md` 与 `services/match/version.py`；三处版本必须一致。
 
@@ -11,12 +11,13 @@
 | 项 | 当前值 | 说明 |
 |---|---|---|
 | 产品定位 | AI 原生可视化对抗观赛平台 | 不做“谁更强”的排行榜，核心是“这一局发生了什么、为什么、教练能否改变” |
-| 已发布版本 | `1.13.0` | 三平台（GitHub / Gitee / GitCode）均已有 tag `v1.13.0`；`main` 另含 1.13.0 之后的规划文档提交，不改运行时代码。1.13.0 新增 OpenTelemetry 分布式追踪（HTTP → 队列 → worker → runner，Jaeger 实测）与移动端回放双指缩放/横滑切场；Windows 签名钩子已接入，证书未签发前安装包仍未签名 |
-| 工作树状态 | clean | 1.13.0 之后仅增加规划文档与测试 DNS 固定修正，不改运行时代码、不升版本；已发布版本仍为 1.13.0 |
+| 已发布版本 | `1.13.1` | 三平台（GitHub / Gitee / GitCode）均已有 tag `v1.13.1`。本地端到端实测补丁：首页 14 天活动恢复统计站内对局、长对局结束卡显示真实胜者、直播教练席不再裁切 8×8 棋盘、2D/3D 棋子按阵营着色；未重打 Windows 二进制，安装包仍未签名 |
+| 工作树状态 | clean | 1.13.1 发布后工作树 clean |
 | 运行时 | Python 3.12 / FastAPI / SQLite / SSE | 单进程可跑；Windows 安装包与 Linux 服务共用一套代码 |
 | 前端 | 零构建静态页 + REST/SSE | `apps/web/` 直接挂服务根路径，无 npm 运行时依赖 |
 | 事件真相 | append-only 事件日志 | 直播、回放、战报、导播、OBS、嵌入页共用同一份事件流 |
 | 1.11.1 门禁 | 1128 passed / 1 skipped | 行覆盖 93.45%、分支 85.33%；审计 39/39（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0、韧性 15/0、前端 23/23；ruff/bandit/许可证/契约/CVE/Docker 通过 |
+| 1.13.1 门禁 | 1220 passed / 1 skipped | 行覆盖 93.23%、分支 85.56%；审计 49/49（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0、韧性 15/0、前端 30/30；ruff/bandit/许可证/契约/CVE/Docker 通过 |
 | 1.13.0 门禁 | 1219 passed / 1 skipped | 行覆盖 93.23%、分支 85.56%；审计 47/47（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0、韧性 15/0、前端 30/30；新增 Jaeger 实测（单 trace 22 span）与 8 项移动端手势 CDP 检查；ruff/bandit/许可证/契约/CVE/Docker 通过 |
 | 1.12.0 门禁 | 1205 passed / 1 skipped | 行覆盖 93.45%、分支 85.52%；审计 39/39（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0、韧性 15/0、前端 23/23；ruff/bandit/许可证/契约/CVE/Docker 通过 |
 | 1.11.0 门禁 | 1109 passed / 1 skipped | 行覆盖 93.31%、分支 85.21%；审计 39/39、对比度 26/26、i18n 20/0、验收 38/0、韧性 15/0、前端 21/21；ruff/bandit/许可证/契约/CVE/Docker 通过 |
@@ -32,13 +33,13 @@
 - 3D 依赖 WebGL；无 GPU、禁用 WebGL 的环境只能进入明确的降级提示，不能宣称“所有浏览器都能开 3D”。
 - `arena3d.html` 的 import map 使用 CSP `sha256` 白名单；改 import map 必须同步改 `services/match/api.py` 的 hash，否则脚本会被 CSP 拦截。
 - 教练席只在真实直播、非导入场次开放；导入回放不允许改写历史。
-- 1.13.0 门禁的 1 个 skip 是环境条件：fakeredis 不支持 limits 的 Lua 脚本；UI 审计的 firefox / webkit 两个内核本机未安装，明确记为 SKIP（chromium 47/47）。
+- 1.13.1 门禁的 1 个 skip 是环境条件：fakeredis 不支持 limits 的 Lua 脚本；UI 审计的 firefox / webkit 两个内核本机未安装，明确记为 SKIP（chromium 49/49）。
 - OSV 扫描（`--fail-on high`）放行但留有 1 条 moderate：Pillow 13.0.0 · GHSA-rr9w-vmjp-9cg9（ImageMath 整除/取模触发硬件异常，CVSS 4.0 本地低危）。上游暂无修复版本；项目只用 `Image`/`ImageDraw`/`ImageFont`，不调用 `ImageMath`。
-- 1.10.3、1.11.0、1.11.1、1.12.0 与 1.13.0 已发布；新增提交必须先跑门禁，再移动/追加 tag 并三平台同步。原 `X33834`、`Morningstar202604` 两个 GitHub fork 已 404，不再计入同步面（README 徽章与发布链接已改指 `badhope/melee`）。
+- 1.10.3、1.11.0、1.11.1、1.12.0、1.13.0 与 1.13.1 已发布；新增提交必须先跑门禁，再移动/追加 tag 并三平台同步。原 `X33834`、`Morningstar202604` 两个 GitHub fork 已 404，不再计入同步面（README 徽章与发布链接已改指 `badhope/melee`）。
 
 ## 二、已交付功能清单
 
-以远程 `v1.13.0` 为准。
+以远程 `v1.13.1` 为准。
 
 ### 2.0 品牌与仓库门面（1.11.0）
 
@@ -98,6 +99,14 @@
 - 分布式追踪：`services/match/tracing.py` 默认关闭；`MELEE_TRACING=otlp` 时初始化 OTel SDK + OTLP HTTP exporter，FastAPI 与 httpx 插桩。`jobs.trace_parent`（迁移 6）保存 W3C `traceparent`，独立 worker 在 `Worker.__init__` 初始化自己的 provider 并恢复父上下文；span 覆盖 `POST /matches` → `melee.queue.publish` → `melee.job.process` → `melee.match.play` → `melee.match.turn` → `melee.agent.act`。响应头 `X-Trace-Id` 与 `/jobs/{id}.traceId` 一致；真实 Jaeger 实测 22 个 span 同属一条 trace，内嵌与独立 worker 进程均通过。
 - 移动端手势：`apps/web/src/watch/gestures.js` 纯函数（缩放、焦点平移、平移夹取、横滑判定、相邻场次选择）与 `touch.js` DOM 接线。双指围绕中点 1×–2.5× 缩放，放大后单指拖动、倍率按钮/双击复位，页面横滑切换相邻已结束比赛并回绕，输入框/时间轴/教练席/高光面板/结束卡不触发。用 `transform` + 夹取平移替代 CSS `zoom`，棋盘放大后仍被面板裁切且可拖动。
 - 浏览器审计新增 `check_mobile_gestures`：在 390×844 的 has_touch Chromium 上下文用 CDP 真实触摸事件验证 8 项（捏合、倍率按钮、无整页缩放、touch-action、拖动、复位、左滑、右滑）。
+
+### 2.7 本地实测修补（1.13.1）
+
+- 首页 14 天活动：`services/match/archive.py` 的站内活动改用 `created_at` 兜底（原生比赛 `played_at` 为 NULL），导入活动仍要求 `played_at`；补 `test_overview_activity_counts_native_matches_without_played_at` 与 `audit_ui.py` 活动柱断言。
+- 观战结束卡：`apps/web/src/main.js` 的 1.2 秒计时器改为读取最新 `shownState()` 并等终局 `finalState`；`audit_ui.py` 增已结束场结束卡胜者断言。
+- 直播教练席布局：`watch.css` 桌面端把教练席压成双栏、教练在场时隐藏重复标题并略收 8×8 棋格，保证棋盘完整显示。
+- 棋子着色：2D 增 `.piece-a/.piece-b` 主题色；3D `pieceLook()` 按赛制解析棋子明暗/红黑，仅国际象棋显示子力差。
+- 截图脚本 `capture_audit_shots.py` 改用 `launch_browser`，兼容仅安装系统 Chromium 的环境。
 
 ## 三、待开发任务池
 

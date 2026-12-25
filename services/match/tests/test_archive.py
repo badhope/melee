@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import sqlite3
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 from services.match import api as api_module
@@ -336,6 +337,27 @@ def test_overview_keeps_imported_wins_out_of_site_leaderboard(tmp_path):
 
     imported = overview(db_path, "en", source="import")
     assert imported["topWinners"][0]["player"] == "Imported A"
+
+
+def test_overview_activity_counts_native_matches_without_played_at(tmp_path):
+    """站内比赛只写 created_at，14 天活动图不能用 played_at IS NOT NULL 把
+    所有原生对局都过滤掉；导入场次仍只按 played_at 统计。"""
+    from services.match.archive import overview
+
+    db_path = tmp_path / "native-activity.db"
+    log = EventLog.open(db_path, "m-native")
+    try:
+        log.create_match("tic-tac-toe", 1, ["A", "B"])
+        log.append_terminal({"winner": "A", "reason": "A won", "finalState": {}})
+        log.mark_ended()
+    finally:
+        log.close()
+
+    data = overview(db_path, "en")
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    assert data["meleeMatches"] == 1
+    assert any(day["day"] == today and day["matches"] == 1 for day in data["activity"])
+    assert data["importedActivity"] == []
 
 
 def test_stats_top_winners_excludes_teams_and_non_participants(tmp_path):

@@ -157,6 +157,18 @@ These are decisions, not backlog. Re-adding them needs a new rationale.
 
 ## Released
 
+### 1.13.1 — 2026-12-25
+
+Patch after running the product locally end to end (desktop 1440×900, mobile 390×844, real Chromium against seeded matches).
+
+| Item | Acceptance | Result |
+|---|---|---|
+| Home 14-day activity | Native matches appear in the activity chart | Site activity falls back to `created_at` because `played_at` is NULL for native matches; imported activity still requires `played_at`; `test_overview_activity_counts_native_matches_without_played_at` and a browser check |
+| Finished-match end card | Long matches show the real winner, never "No winner" | The 1.2 s timer reads the latest view and waits for `match.ended`'s `finalState`; verified on a 506-event Othello match (`白子`) and a new UI audit check |
+| Live watch with coach | 8×8 boards show every row while the coach deck is open | Desktop coach deck becomes a compact two-column strip; duplicate headline yields; 35 px cells and a one-line latest instruction keep the full board visible before and after sending |
+| Piece clarity | 2D and 3D pieces of opposing sides are distinguishable | 2D cells get theme teal/amber tints; 3D pieces resolve per game (checkers red/dark, Othello light/dark); chess-only material HUD shows `—` for other games |
+| 3D coach and capture polish | 3D coach send works; capture script runs with system Chromium | 3D coach queued/executed verified live; `capture_audit_shots.py` uses `launch_browser` |
+
 ### 1.13.0 — 2026-12-25
 
 | Item | Acceptance | Result |

@@ -276,15 +276,17 @@ def test_duplicate_player_ids_rejected(client):
     assert "唯一" in response.text
 
 
-def test_state_is_200_for_registered_but_not_yet_started_match(client):
+def test_state_is_200_for_registered_but_not_yet_started_match(tmp_path, monkeypatch):
     """建场后 worker 还没写第一条事件的窗口里，/state 不能 404。
 
     实测：POST /matches 之后立刻查 /state 连续 5 次全是 404，而同一时刻
     /events 返回 200 空列表。两个端点对"已登记但未开写"的语义必须一致，
     否则观战页会闪一下"比赛不存在"。
     """
-    # 关掉内联 worker，固定住“已登记、还没开写”的窗口；否则后台可能已经
-    # 写完第一条事件，测试会偶发失败而产品语义本身没变。
+    # `client` fixture 会提前拉起内嵌 worker，跑得快时它在 /state 之前
+    # 就写完 match.created，使 pending 窗口消失（全量门禁下偶发失败）。
+    # 这里直接建一个不启动 worker 的客户端，固定住“已登记、未开写”的窗口。
+    client = make_client(tmp_path, monkeypatch, worker=False)
     data = create(client, inlineWorker=False)
     match_id = data["matchId"]
     response = client.get(f"/matches/{match_id}/state")

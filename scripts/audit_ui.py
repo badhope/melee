@@ -381,6 +381,11 @@ def run(browser_name: str, api: str, ids: dict[str, str], headed: bool) -> Audit
         game_cards = page.locator("#games .gcard").count()
         audit.check(bool(kpis) and kpis[2] == str(game_cards), "home: KPI 赛制数真实",
                     f"KPI={kpis[2] if kpis else '?'} 实际可用={game_cards}")
+        audit.check(
+            page.locator("#activity i:not(.zero)").count() > 0,
+            "home: 近 14 天活动图有站内对局",
+            page.inner_text("#activityMeta") if page.locator("#activityMeta").count() else "",
+        )
         # 搜索
         page.fill("#searchBox", "左撇子")
         # 搜索有 250ms 防抖，慢机器上 700ms 可能只够发出请求、还没画完；
@@ -457,6 +462,20 @@ def run(browser_name: str, api: str, ids: dict[str, str], headed: bool) -> Audit
         check_overflow(page, audit, "watch")
         check_a11y(page, audit, "watch")
         page.screenshot(path=".ui-audit/watch.png", full_page=True)
+
+        # ---- 观战（已结束）：结束卡必须显示真实胜者 ----
+        ended_watch = context.new_page()
+        attach(ended_watch, audit, "watch-ended")
+        ended_watch.goto(f"{api}/watch.html?match={ids['ended']}", wait_until="networkidle")
+        ended_watch.wait_for_timeout(1600)
+        end_on = ended_watch.locator("#endcard.on").count() > 0
+        end_winner = ended_watch.inner_text("#winner").strip() if end_on else ""
+        audit.check(
+            end_on and bool(end_winner) and end_winner not in {"无人获胜", "No winner"},
+            "watch-ended: 结束卡显示真实胜者",
+            f"on={end_on} winner={end_winner!r}",
+        )
+        ended_watch.close()
 
         # ---- 战报 ----
         attach(page, audit, "recap")

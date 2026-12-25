@@ -272,7 +272,11 @@ def overview(db_path: str | Path, lang: str = "en", source: str = "all") -> dict
         # Kaggle 只给每手耗时，played_at 是用导入时刻倒推的，拿它画
         # "近 14 天活动"等于把 100 场历史棋全堆到今天。需要看导入节奏时
         # 显式传 source=import；source=all 也不把两者混在一起。
-        activity_where = "played_at IS NOT NULL AND source = 'melee'"
+        # 站内比赛过去只写 created_at，played_at 一直是 NULL；旧条件要求
+        # played_at IS NOT NULL 会让首页「最近 14 天」永远为空。站内赛事
+        # 用 created_at 兜底；导入赛事仍然只认 played_at，避免把倒推的
+        # 历史棋堆到今天。
+        activity_where = "source = 'melee'"
         activity_params: tuple[Any, ...] = ()
         if source == "import":
             activity_where = "played_at IS NOT NULL AND source != 'melee'"

@@ -241,7 +241,9 @@ function setHud() {
   el('a3Events').textContent = String(events.length)
   const last = view.gameState?.lastMove
   el('a3Last').textContent = last?.from ? `${last.from} → ${last.to}` : (view.lastAction?.value || '—')
-  const material = materialOf(currentBoard())
+  // 子力差只对国际象棋有意义；跳棋/黑白棋的字母不是棋子分值，
+  // 拿 VALUES 硬算会得到 -39、+60 这类观众看不懂的数字。
+  const material = view.gameKind === 'chess' ? materialOf(currentBoard()) : null
   el('a3Material').textContent = material ? `${material.diff >= 0 ? '+' : ''}${material.diff}` : '—'
 
   const narration = view.narration.length ? view.narration[view.narration.length - 1].text : t('watch.waitingFirst')
@@ -466,9 +468,19 @@ function materialOf(board) {
   return { white, black, diff: white - black }
 }
 
-function isWhitePiece(glyph) {
-  if (WHITE_GLYPHS.has(glyph)) return true
-  return /[A-Z]/.test(glyph) && !BLACK_GLYPHS.has(glyph) && glyph.toLowerCase() in VALUES
+function pieceLook(glyph, game = '') {
+  // 不同赛制的字母含义不一样：西洋跳棋 r/n 是双方棋子、黑白棋 W/B 是黑白、
+  // 井字棋与四子棋 X/O 是双方、国际象棋只有大小写字母与 Unicode 棋子。
+  // 不能拿国际象棋的 VALUES 表去套所有棋：之前跳棋双方全是同一种青色，
+  // 黑白棋 B/W 的明暗还正好反了。
+  if (game === 'othello' || game === 'reversi') return glyph === 'W' || glyph === 'w' ? 'light' : 'dark'
+  if (game === 'checkers' || game === 'draughts') return glyph === 'r' || glyph === 'R' ? 'red' : 'dark'
+  if (WHITE_GLYPHS.has(glyph)) return 'light'
+  if (BLACK_GLYPHS.has(glyph)) return 'dark'
+  if (glyph.toLowerCase() in VALUES) return /[A-Z]/.test(glyph) ? 'light' : 'dark'
+  if (glyph === 'X' || glyph === 'x') return 'dark'
+  if (glyph === 'O' || glyph === 'o') return 'light'
+  return 'dark'
 }
 
 function setBoard(board) {
@@ -686,29 +698,31 @@ function showAbstractStage() {
 function makePiece(glyph, cell) {
   const group = new THREE.Group()
   group.userData.glyph = glyph
-  const white = isWhitePiece(glyph)
-  const accent = new THREE.Color(white ? css('--a3-white-soft') : css('--a3-cyan'))
+  const look = pieceLook(glyph, view.gameKind)
+  const baseColor = look === 'light' ? '--a3-piece-light' : look === 'red' ? '--a3-piece-red' : '--a3-piece-dark'
+  const accentColor = look === 'light' ? '--a3-white-soft' : look === 'red' ? '--a3-red' : '--a3-cyan'
+  const accent = new THREE.Color(css(accentColor))
   const base = new THREE.Mesh(
-    new THREE.CylinderGeometry(cell * 0.26, cell * 0.32, 0.14, 28),
+    new THREE.CylinderGeometry(cell * 0.26, cell * 0.34, 0.16, 28),
     new THREE.MeshStandardMaterial({
-      color: white ? css('--a3-piece-light') : css('--a3-piece-dark'),
+      color: css(baseColor),
       metalness: 0.52,
       roughness: 0.27,
       emissive: accent,
-      emissiveIntensity: white ? 0.12 : 0.28,
+      emissiveIntensity: look === 'light' ? 0.12 : look === 'red' ? 0.22 : 0.28,
     }),
   )
   base.position.y = 0.08
   base.castShadow = true
   group.add(base)
   const ring = new THREE.Mesh(
-    new THREE.TorusGeometry(cell * 0.28, 0.016, 6, 40),
-    new THREE.MeshBasicMaterial({ color: accent, transparent: true, opacity: 0.8 }),
+    new THREE.TorusGeometry(cell * 0.3, 0.022, 6, 40),
+    new THREE.MeshBasicMaterial({ color: accent, transparent: true, opacity: 0.85 }),
   )
   ring.rotation.x = Math.PI / 2
-  ring.position.y = 0.16
+  ring.position.y = 0.18
   group.add(ring)
-  const label = textSprite(glyph, { color: white ? css('--a3-white-soft') : css('--a3-cyan-soft'), height: cell * 0.52, maxWidth: cell * 0.96, font: 800 })
+  const label = textSprite(glyph, { color: look === 'dark' ? css('--a3-cyan-soft') : css('--a3-white-soft'), height: cell * 0.52, maxWidth: cell * 0.96, font: 800 })
   label.position.y = cell * 0.56
   group.add(label)
   return group

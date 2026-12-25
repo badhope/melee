@@ -162,8 +162,15 @@ function render() {
   if (shown.status === 'ended' && !player.state.dismissedEnd && player.state.mode === 'live') {
     if (!endTimer) {
       endTimer = setTimeout(() => {
-        el('winner').textContent = teamLabel(shown.winner) || t('watch.ended.noWinner')
-        el('endreason').textContent = String(shown.endReason || '')
+        endTimer = null
+        // 直播末段 state.changed(finished=true) 会先到，match.ended（带胜者）
+        // 后到；若在回调里读调度时的闭包，结束卡会永远显示「无人获胜」。
+        const latest = shownState()
+        // finalState 只由 match.ended 写入；网络卡顿导致终局事件晚到 1.2 秒
+        // 以上时先不弹卡，等 render() 在 match.ended 到达后重新计时。
+        if (latest.status !== 'ended' || player.state.dismissedEnd || latest.finalState == null) return
+        el('winner').textContent = teamLabel(latest.winner) || t('watch.ended.noWinner')
+        el('endreason').textContent = String(latest.endReason || '')
         el('endcard').classList.add('on')
         releaseEndFocus = trapFocus(el('endcard'))
       }, 1200)

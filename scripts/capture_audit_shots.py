@@ -13,7 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from _harness import get_json  # noqa: E402
+from _harness import get_json, launch_browser  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
 
 PAGES = ["index.html", "watch.html", "season.html", "recap.html", "director.html"]
@@ -43,7 +43,7 @@ def main() -> int:
     }
 
     with sync_playwright() as p:
-        browser = p.chromium.launch()
+        browser = launch_browser(p)
         for label, viewport in (("desktop", {"width": 1440, "height": 900}), ("mobile", {"width": 390, "height": 844})):
             page = browser.new_page(viewport=viewport, device_scale_factor=1)
             errors: list[str] = []
