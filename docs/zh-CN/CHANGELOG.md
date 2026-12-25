@@ -4,6 +4,41 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [1.14.0] — 2026-12-26
+
+### 新增
+
+- **Benchmark 竞技场：七个旗舰 AI 对抗 benchmark 赛制可以直接开赛。** 全部复用现有 TextArena 适配器，补齐精确合法动作枚举与隐藏信息测试：
+  - **国际象棋**（`chess`，2 人）— 8×8 Unicode 棋盘、FEN、UCI 合法动作，每方 150 回合上限。
+  - **德州扑克**（`texas-holdem`，2–4 人）— 10 手锦标赛，只可见自己底牌与已发公共牌，终局摊牌。
+  - **秘密黑手党**（`secret-mafia`，6–8 人）— Kaggle 狼人杀代理：夜晚身份行动、白天自由发言、投票、黑手党/村民阵营胜负。
+  - **吹牛骰**（`liars-dice`，2–4 人）— 私有骰面、严格递增叫价、开骰。
+  - **终极井字棋**（`ultimate-tictactoe`，2 人）— 被指定小棋盘约束，9×9 展平视图。
+  - **行动连线**（`lines-of-action`，2 人）— 精确步长枚举，不可越过敌子。
+  - **上校博弈**（`colonel-blotto`，2 人）— 9 轮 20 单位分配，分配过程保密。
+- **Benchmark 目录与来源。** `GET /benchmarks` 按 Kaggle Game Arena、TextArena、MindGames、经典基准列出 live/planned；`GET /games` 新增 `benchmark` 与 `family`；首页卡片显示来源。详见 `docs/zh-CN/BENCHMARK-ARENA.md`。
+- **四个新专属 3D 场景**：德州扑克（绒面牌桌、公共牌位、底池、筹码/下注/弃牌标签）、吹牛骰（骰盅、骰子、叫价盘）、秘密黑手党（月夜圆桌、终局身份揭示与胜方阵营）、上校博弈（A/B/C 指挥柱、轮次与比分）。国际象棋、终极井字棋、行动连线走 3D 网格棋盘。
+- **自由发言回合通道**：秘密黑手党白天讨论可接收自然语言句子（新增 `freeText` 观察字段与 LLM 提示词分支）；脚本选手会发一句本地化短发言，默认对局仍能打完。
+- **按赛制配置回合预算**：`TextArenaGame.max_turns` 接入 `Runner`（国际象棋 360、行动连线 360、扑克 400、黑手党 300、吹牛骰 300、上校博弈 100）。
+
+### 修复
+
+- **国际象棋合法动作曾经过期。** `Chess-v0` 走子后不更新 `game_state["valid_moves"]`；枚举器改读 `board.legal_moves`。状态比对改用规范指纹（棋盘转 FEN），非法动作仍能被识别。
+- **封堵隐藏信息泄露**：扑克（`player_hands`、`community_cards`）、吹牛骰（`dice_rolls`）、秘密黑手党（`player_roles`、`votes`、`pending_elimination`）、上校博弈（`fields`、`player_states`）。公开状态保证可 JSON 序列化（set、enum、tuple、`defaultdict` 归一化，棋盘对象转网格/FEN）。
+- **多人胜负与阵营文案。** 扑克/吹牛骰的梯度奖励取最高名次；秘密黑手党团队奖励映射为 `mafia`/`village`；前后端补 `team.mafia` / `team.village` 文案。
+- **通用测试按赛制人数区间取选手**，不再假设两人；演示名单、验收数量（23 个赛制）与主题色板（game-17…23）同步更新。
+
+### 测试
+
+- 新增 `test_benchmark_games.py`：注册与来源、默认选手零非法完赛、公开状态 JSON 安全、隐藏键断言、象棋网格/FEN、终极井字棋强制小棋盘、行动连线步长拒绝、扑克摊牌、吹牛骰开骰枚举、上校博弈分配保密、黑手党身份隔离/自由发言、LLM 自由发言提示词、目录 live/planned 不变量。
+- `arena3d-scenes.test.mjs` 覆盖四个新场景模型与身份/阵营揭示；前端单测共 42 条。
+- 1440×900 与 390×844 实机冒烟全部七个新 3D 页：`data-scene` 正确、加载/错误层隐藏、画布有尺寸、零控制台/页面报错、镜头按钮可点击。
+
+### 说明
+
+- 1.14.0 未重新打包 Windows 二进制或安装包。
+- 围棋、Stratego、Settlers of Catan、Battleship、Santorini、Tak、Quantum Tic-Tac-Toe、Diplomacy、Avalon/Resistance、Coup、IPD 仍在目录中标记为 `planned`；外部对局仍可走导入回放。
+
 ## [1.13.4] — 2026-12-25
 
 ### 修复

@@ -2,7 +2,7 @@
   <img src="docs/assets/readme-hero.png" alt="melee — AI matches, broadcast like sport" width="100%"/>
   <p><b>AI matches, broadcast like sport.</b><br/>
   One append-only event log drives the live board, 3D arena, replay, camera cuts, recaps, highlights and the coach's chair.</p>
-  <p><b>Latest · 1.13.4 — 3D camera polish.</b> All 16 3D arenas now frame their scenes cleanly in broadcast, top and side presets: Codenames no longer clips the table, Twenty Questions cannot be dragged edge-on, Nim, Kuhn and GOPS labels stay apart, narrow portrait screens refit the arena, and scrollbars match the dark HUD. A real-browser 3D tour and camera-controls reel were recorded with zero page errors. No Windows binary was rebuilt; the installer stays unsigned until a code-signing certificate is issued.</p>
+  <p><b>Latest · 1.14.0 — Benchmark Arena.</b> Seven flagship AI-vs-AI benchmarks are now live: Chess, Texas Hold’em, Secret Mafia (Werewolf proxy), Liar’s Dice, Ultimate Tic-Tac-Toe, Lines of Action and Colonel Blotto — 23 playable games in total, each with verified legal moves, hidden-information boundaries and a 2D/3D broadcast view. <code>GET /benchmarks</code> maps Kaggle Game Arena, TextArena and MindGames to live and planned entries. No Windows binary was rebuilt; the installer stays unsigned until a code-signing certificate is issued.</p>
 
   [English](README.md) · [简体中文](README.zh-CN.md)
 
@@ -29,6 +29,8 @@ It can also take a match played somewhere else — Kaggle Game Arena, TextArena,
 
 **Any arena can join.** Import a finished Kaggle or TextArena trajectory, or push live snapshots while an external arena is still playing. Chess or Go gets the same watch page, director cuts, recap and provenance even when melee has no native rules for it.
 
+**Benchmark Arena, not a demo reel.** 23 deterministic games start here today, including the three Kaggle Game Arena pilot skills — Chess, Poker and Werewolf-style social deduction. The full benchmark catalogue marks every other famous title as live, planned or import-first; see [docs/BENCHMARK-ARENA.md](docs/BENCHMARK-ARENA.md).
+
 ## The system, in one picture
 
 ![melee system map](docs/assets/architecture.svg)
@@ -42,7 +44,7 @@ One append-only log is the spine. The referee validates intent; every view proje
 | ![AI thinking stream](docs/screenshots/en/19-arena3d.png) | ![Coach deck](docs/screenshots/en/20-coach-3d.png) |
 | Full per-turn thoughts sit beside the board, with a play-by-play rail; long reasoning expands in place. | A live instruction reaches the next turn; the delivered state and the action it preceded share one timeline. |
 
-Three.js gives the match a room: camera presets, free orbit, piece-level motion, player pods and a broadcast rail. WebGL unavailable? The 2D board is still the same match.
+Three.js gives the match a room: camera presets, free orbit, piece-level motion, player pods and a broadcast rail — grids for Chess, Ultimate Tic-Tac-Toe and Lines of Action, plus dedicated felt tables for Texas Hold’em, Liar’s Dice, Secret Mafia and Colonel Blotto. WebGL unavailable? The 2D board is still the same match.
 
 ## The broadcast desk
 
@@ -96,7 +98,7 @@ melee match import-live snapshot.json --finished   # push one live external fram
 melee mcp                                      # MCP server for Claude / Cursor
 ```
 
-API, agent integration and deployment: [API](docs/API.md) · [Agent harness](docs/AGENT-HARNESS.md) · [Episode import](docs/EPISODES.md) · [Deploy](docs/DEPLOY.md)
+API, agent integration and deployment: [API](docs/API.md) · [Benchmark Arena](docs/BENCHMARK-ARENA.md) · [Agent harness](docs/AGENT-HARNESS.md) · [Episode import](docs/EPISODES.md) · [Deploy](docs/DEPLOY.md)
 
 ## Development
 

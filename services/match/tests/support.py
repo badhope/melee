@@ -86,3 +86,15 @@ def wait_ended(client: TestClient, match_id: str, timeout: float = 60.0) -> None
             return
         time.sleep(0.1)
     raise TimeoutError(f"{match_id} 在 {timeout}s 内没有结束")
+
+
+def game_players(game_id: str, *, count: int | None = None) -> list[str]:
+    """按赛制声明的人数区间生成合法测试选手；两赛制保持 A/B。"""
+    from services.match.engine import registry
+
+    low, high = registry.player_range(game_id)
+    if game_id == "codenames":
+        return ["r1", "b1", "r2", "b2"]
+    wanted = count if count is not None else max(2, low)
+    n = max(low, min(high, wanted))
+    return list("ABCDEFGHIJKLMNOP"[:n])

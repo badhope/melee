@@ -159,3 +159,105 @@ test('unknown games and grid boards stay on the existing board path', () => {
   assert.equal(gopsFace(13), 'K')
   assert.equal(gopsFace(7), '7')
 })
+test('poker renders community cards and seats without exposing hole cards', () => {
+  const model = buildArenaScene({
+    gameKind: 'texas-holdem',
+    seats: ['甲', '乙'],
+    status: 'ended',
+    winner: '甲',
+    gameState: {
+      round: 2,
+      betting_round: 1,
+      pot: 120,
+      current_bet: 40,
+      button: 1,
+      player_chips: { 0: 880, 1: 1120 },
+      player_bets: { 0: 40, 1: 0 },
+      folded_players: [1],
+      all_in_players: [],
+      visible_community_cards: [{ rank: 'A', suit: '♠' }, { rank: '10', suit: '♥' }],
+    },
+  }, t)
+  assert.equal(model.kind, 'poker')
+  assert.equal(model.round, 2)
+  assert.equal(model.stageKey, 'flop')
+  assert.match(model.roundLabel, /n:2/)
+  assert.match(model.potLabel, /n:120/)
+  assert.equal(model.community.filter(Boolean).length, 2)
+  assert.equal(model.community[0].label, 'A♠')
+  assert.equal(model.seats[0].winner, true)
+  assert.equal(model.seats[1].folded, true)
+  assert.equal(model.seats[1].isButton, true)
+  assert.equal('player_hands' in model, false)
+})
+
+test('liars dice shows current bid, remaining dice and the winner', () => {
+  const model = buildArenaScene({
+    gameKind: 'liars-dice',
+    seats: ['骰王', '吹牛'],
+    status: 'ended',
+    winner: '骰王',
+    gameState: {
+      current_bid: { quantity: 3, face_value: 4 },
+      remaining_dice: { 0: 2, 1: 0 },
+    },
+  }, t)
+  assert.equal(model.kind, 'liars')
+  assert.match(model.bidLabel, /q:3.*f:4/)
+  assert.equal(model.total, 2)
+  assert.equal(model.seats[0].winner, true)
+  assert.equal(model.seats[0].diceLeft, 2)
+  assert.equal(model.seats[1].eliminated, true)
+  assert.equal(model.seats[1].diceLeft, 0)
+})
+
+test('mafia hides unrevealed roles and highlights the winning team on reveal', () => {
+  const live = buildArenaScene({
+    gameKind: 'secret-mafia',
+    seats: ['A', 'B', 'C', 'D', 'E', 'F'],
+    status: 'live',
+    phase: 'DAY_DISCUSSION',
+    gameState: { alive_players: [0, 1, 2, 3, 4], day_number: 2 },
+  }, t)
+  assert.equal(live.kind, 'mafia')
+  assert.equal(live.phaseKey, 'dayDiscussion')
+  assert.equal(live.aliveCount, 5)
+  assert.equal(live.seats[0].role, '')
+  assert.equal(live.seats[0].roleLabel, 'watch.mafia.unknown')
+  assert.equal(live.seats[5].eliminated, true)
+
+  const ended = buildArenaScene({
+    gameKind: 'secret-mafia',
+    seats: ['A', 'B', 'C', 'D', 'E', 'F'],
+    status: 'ended',
+    winner: 'mafia',
+    gameState: {
+      alive_players: [0, 2, 4],
+      day_number: 3,
+      player_roles: { 0: 'Mafia', 1: 'Villager', 2: 'Mafia', 3: 'Doctor', 4: 'Villager', 5: 'Detective' },
+    },
+  }, t)
+  assert.equal(ended.winnerTeam, 'mafia')
+  assert.match(ended.endLabel, /^watch\.mafia\.winner team:team\.mafia/)
+  assert.equal(ended.seats[0].winner, true)
+  assert.equal(ended.seats[2].winner, true)
+  assert.equal(ended.seats[4].winner, false)
+  assert.equal(ended.seats[0].roleLabel, 'watch.mafia.role.mafia')
+  assert.equal(ended.seats[4].roleLabel, 'watch.mafia.role.villager')
+})
+
+test('colonel blotto shows round and scores without leaking allocations', () => {
+  const model = buildArenaScene({
+    gameKind: 'colonel-blotto',
+    seats: ['帅', '将'],
+    status: 'ended',
+    winner: '帅',
+    gameState: { current_round: 10, scores: { 0: 5, 1: 4 } },
+  }, t)
+  assert.equal(model.kind, 'blotto')
+  assert.match(model.roundLabel, /n:9.*max:9/)
+  assert.deepEqual(model.fields.map((field) => field.name), ['A', 'B', 'C'])
+  assert.equal(model.seats[0].winner, true)
+  assert.equal(model.seats[0].score, 5)
+  assert.equal(model.seats[1].score, 4)
+})

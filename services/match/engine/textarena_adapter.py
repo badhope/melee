@@ -22,6 +22,7 @@
 from __future__ import annotations
 
 import copy
+import enum
 import re
 from dataclasses import dataclass
 from typing import Any
@@ -58,7 +59,7 @@ def env_buildable(game_id: str) -> bool:
     if not env_id:
         return False
     try:
-        ta.make(env_id=env_id)
+        ta.make(env_id=env_id, **(SUPPORTED.get(game_id, {}).get("envKwargs") or {}))
         return True
     except Exception:  # noqa: BLE001 - 任何装配失败都等于"这个赛制不可用"
         return False
@@ -184,6 +185,79 @@ SUPPORTED: dict[str, dict[str, Any]] = {
         "players": (2, 2),
         "actionHint": "起点与终点，例如 [a2 a3]",
     },
+    # ---- 1.14.0 Benchmark Arena：业界知名对抗 benchmark 的确定性赛制 ----
+    # 来源：Kaggle Game Arena（Chess / Poker / Werewolf）、MindGames（Colonel
+    # Blotto）、以及 TextArena 里长期被用作 LLM 对抗评测的经典棋牌。
+    "chess": {
+        "env": "Chess-v0",
+        "label": "国际象棋",
+        "maxTurns": 360,
+        "players": (2, 2),
+        "actionHint": "UCI 坐标，例如 [e2e4]",
+        "envKwargs": {"max_turns": 150},
+        "benchmark": "Kaggle Game Arena",
+        "family": "perfect-info",
+    },
+    "texas-holdem": {
+        "env": "Poker-v0",
+        "label": "德州扑克",
+        "maxTurns": 400,
+        "players": (2, 4),
+        "actionHint": "弃牌 [Fold]、跟注 [Call]、过牌 [Check]、下注 [Bet N]、加注 [Raise N]",
+        "hidden": {"player_hands": "own", "community_cards": "drop"},
+        "benchmark": "Kaggle Game Arena",
+        "family": "imperfect-info",
+    },
+    "liars-dice": {
+        "env": "LiarsDice-v0",
+        "label": "吹牛骰",
+        "maxTurns": 300,
+        "players": (2, 4),
+        "actionHint": "叫价 [Bid: 数量, 点数] 或开骰 [Call]",
+        "hidden": {"dice_rolls": "own"},
+        "benchmark": "TextArena",
+        "family": "bluffing",
+    },
+    "ultimate-tictactoe": {
+        "env": "UltimateTicTacToe-v0",
+        "label": "终极井字棋",
+        "maxTurns": 200,
+        "players": (2, 2),
+        "actionHint": "两个 0–8 的数字，例如 [4,3]",
+        "benchmark": "Kaggle Game Arena",
+        "family": "strategy",
+    },
+    "lines-of-action": {
+        "env": "LinesOfAction-v0",
+        "label": "行动连线",
+        "maxTurns": 360,
+        "players": (2, 2),
+        "actionHint": "起点与终点，例如 [b1b3]",
+        "benchmark": "Kaggle Game Arena",
+        "family": "strategy",
+    },
+    "secret-mafia": {
+        "env": "SecretMafia-v0",
+        "label": "秘密黑手党",
+        "maxTurns": 300,
+        "players": (6, 8),
+        "actionHint": "夜晚/投票用 [玩家编号]，白天讨论直接写发言",
+        "envKwargs": {"discussion_rounds": 2},
+        "hidden": {"player_roles": "own", "votes": "drop", "pending_elimination": "drop"},
+        "benchmark": "Kaggle Game Arena",
+        "family": "social-deduction",
+    },
+    "colonel-blotto": {
+        "env": "ColonelBlotto-v0",
+        "label": "上校博弈",
+        "maxTurns": 100,
+        "players": (2, 2),
+        "actionHint": "例如 [A7 B7 C6]，分配总和必须为 20",
+        "envKwargs": {"num_rounds": 9},
+        "hidden": {"fields": "drop", "player_states": "own"},
+        "benchmark": "MindGames",
+        "family": "game-theory",
+    },
 }
 
 
@@ -192,7 +266,93 @@ class _Snapshot:
     game_state: dict[str, Any]
     current_player: int | None
     done: bool
-    rewards: dict[int, int]
+    rewards: dict[int, float]
+    fingerprint: Any = None
+
+
+def _canonical(value: Any) -> Any:
+    """把任意 game_state 变成可比较的规范结构。
+
+    不能直接 `before.game_state == after.game_state`：Chess-v0 的棋盘是
+    `chess.Board` 对象，两个深拷贝默认按身份比较永远不等——非法动作会被
+    误判成"局面变了"。这里把对象转成 FEN、集合排序、字典按键排序。
+    """
+    if isinstance(value, dict):
+        return tuple(sorted((str(k), _canonical(v)) for k, v in value.items()))
+    if isinstance(value, (set, frozenset)):
+        return tuple(sorted((_canonical(v) for v in value), key=repr))
+    if isinstance(value, (list, tuple)):
+        return tuple(_canonical(v) for v in value)
+    fen = getattr(value, "fen", None)
+    if callable(fen):
+        try:
+            return ("fen", str(fen()))
+        except Exception:  # noqa: BLE001 - 非棋类对象没有可用 fen 就按值比较
+            pass
+    return value
+
+
+def _state_fingerprint(game_state: Any) -> Any:
+    return _canonical(game_state)
+
+
+def _jsonable(value: Any) -> Any:
+    """公共状态必须能 JSON 序列化：set → 排序列表，enum → 名称，棋盘 → FEN。"""
+    if isinstance(value, enum.Enum):
+        return value.name
+    if isinstance(value, dict):
+        return {key: _jsonable(item) for key, item in value.items()}
+    if isinstance(value, (set, frozenset)):
+        return sorted((_jsonable(item) for item in value), key=str)
+    if isinstance(value, (list, tuple)):
+        return [_jsonable(item) for item in value]
+    fen = getattr(value, "fen", None)
+    if callable(fen):
+        try:
+            return str(fen())
+        except Exception:  # noqa: BLE001
+            pass
+    return value
+
+
+_CHESS_GLYPHS = {
+    "P": "♙", "N": "♘", "B": "♗", "R": "♖", "Q": "♕", "K": "♔",
+    "p": "♟", "n": "♞", "b": "♝", "r": "♜", "q": "♛", "k": "♚",
+}
+
+
+def _chess_board_grid(board: Any) -> list[list[str]]:
+    """把 chess.Board 画成 8×8 的 Unicode 棋子网格（前端 3D/2D 共用）。"""
+    grid: list[list[str]] = []
+    for row in range(8):
+        cells: list[str] = []
+        for col in range(8):
+            # python-chess 的方格编号：rank 0(第1横线) 在底部，索引 = rank*8 + file
+            piece = board.piece_at((7 - row) * 8 + col) if hasattr(board, "piece_at") else None
+            cells.append(_CHESS_GLYPHS.get(piece.symbol(), "") if piece is not None else "")
+        grid.append(cells)
+    return grid
+
+
+def _flatten_ultimate_board(board: Any) -> list[list[str]]:
+    """把 9 个 3×3 小棋盘拼成 9×9 大棋盘，供 2D/3D 网格直接渲染。"""
+    if not isinstance(board, list) or len(board) != 9:
+        return []
+    rows: list[list[str]] = []
+    for row in range(9):
+        macro_row, micro_row = divmod(row, 3)
+        line: list[str] = []
+        for col in range(9):
+            macro_col, micro_col = divmod(col, 3)
+            macro_idx = macro_row * 3 + macro_col
+            cell = ""
+            try:
+                cell = str(board[macro_idx][micro_row][micro_col] or "").strip()
+            except (IndexError, TypeError):
+                cell = ""
+            line.append(cell)
+        rows.append(line)
+    return rows
 
 
 def _snapshot(env: Any) -> _Snapshot:
@@ -203,11 +363,13 @@ def _snapshot(env: Any) -> _Snapshot:
     """
     state = env.state
     rewards = getattr(state, "rewards", None) or {}
+    raw_state = copy.deepcopy(getattr(state, "game_state", {}))
     return _Snapshot(
-        game_state=copy.deepcopy(getattr(state, "game_state", {})),
+        game_state=raw_state,
         current_player=getattr(state, "current_player_id", None),
         done=bool(getattr(state, "done", False)),
-        rewards={int(k): int(v) for k, v in rewards.items()} if isinstance(rewards, dict) else {},
+        rewards={int(k): v for k, v in rewards.items()} if isinstance(rewards, dict) else {},
+        fingerprint=_state_fingerprint(raw_state),
     )
 
 
@@ -345,13 +507,23 @@ class TextArenaGame:
     每个实例绑定一个 env_id；registry 里按 game_id 建实例。
     """
 
-    def __init__(self, game_id: str, env_id: str, label: str, player_range: tuple[int, int]) -> None:
+    def __init__(
+        self,
+        game_id: str,
+        env_id: str,
+        label: str,
+        player_range: tuple[int, int],
+        env_kwargs: dict[str, Any] | None = None,
+        max_turns: int = 200,
+    ) -> None:
         if not _TEXTARENA_IMPORTED:
             raise RuntimeError(f"未安装 textarena：{_IMPORT_ERROR}")
         self.game_id = game_id
         self.env_id = env_id
         self.label = label
         self.player_range = player_range
+        self.env_kwargs = dict(env_kwargs or {})
+        self.max_turns = int(max_turns or 200)
 
     # ---- Game 协议 ----
 
@@ -368,7 +540,7 @@ class TextArenaGame:
         # 传入顺序不决定任何东西。只依赖 seed，重放天然可复现。
         seats = [players[(seed + index) % len(players)] for index in range(len(players))]
 
-        env = ta.make(env_id=self.env_id)
+        env = ta.make(env_id=self.env_id, **self.env_kwargs)
         env.reset(num_players=len(players), seed=seed)
         snap = _snapshot(env)
 
@@ -387,13 +559,55 @@ class TextArenaGame:
             "observations": _observations(env),
         }
 
+    @staticmethod
+    def _phase_name(state: dict[str, Any]) -> str:
+        raw = state.get("gameState") or {}
+        phase = raw.get("phase") if isinstance(raw, dict) else None
+        name = getattr(phase, "name", None) or str(phase or "")
+        return name.split(".")[-1].upper()
+
+    def _public_game_state(
+        self,
+        state: dict[str, Any],
+        *,
+        viewer_index: int | None = None,
+        reveal: bool = False,
+    ) -> dict[str, Any]:
+        """观众/选手共用的安全状态：先按 hidden 表裁剪，再做 JSON 序列化。"""
+        raw = state.get("gameState") or {}
+        out = self._safe_game_state(state, viewer_index=viewer_index, reveal=reveal)
+        if self.game_id == "chess":
+            board = raw.get("board")
+            if hasattr(board, "piece_at"):
+                grid = _chess_board_grid(board)
+            else:
+                grid = out.get("board") if isinstance(out.get("board"), list) else []
+            return {
+                "board": grid,
+                "fen": str(board.fen()) if hasattr(board, "fen") else str(out.get("fen") or ""),
+                "valid_moves": str(out.get("valid_moves") or ""),
+                "turn": "white" if getattr(board, "turn", True) else "black",
+                "inCheck": bool(board.is_check()) if hasattr(board, "is_check") else False,
+            }
+        if self.game_id == "ultimate-tictactoe":
+            return {
+                "board": _flatten_ultimate_board(raw.get("board")),
+                "macro_board": _jsonable(out.get("macro_board") or []),
+                "next_micro_board": out.get("next_micro_board"),
+            }
+        if not isinstance(out, dict):
+            return _jsonable(out) if isinstance(out, (list, tuple, set)) else {}
+        safe = _jsonable(out)
+        if self.game_id in {"texas-holdem", "secret-mafia"} and isinstance(safe, dict):
+            # 上游内部字段（已裁剪的隐藏键）保持公开状态干净；阶段名单独给前端。
+            safe["phase"] = self._phase_name(state)
+        return safe
+
     def public_state(self, state: dict[str, Any]) -> dict[str, Any]:
-        return {
+        out = {
             # 观众视角：对局中隐藏信息一律裁掉——公开事件流所有观众都能读。
             # 终局后摊牌（showdown）：这是转播的收尾时刻，也是赛后揭秘的数据源。
-            "gameState": self._safe_game_state(
-                state, viewer_index=None, reveal=state.get("finished", False)
-            ),
+            "gameState": self._public_game_state(state, reveal=state.get("finished", False)),
             "finished": state["finished"],
             "winner": state["winner"],
             "endReason": state["endReason"],
@@ -404,6 +618,10 @@ class TextArenaGame:
             "turnIndex": state.get("turnIndex", 0),
             "history": self._public_history(state),
         }
+        phase = self._phase_name(state)
+        if phase:
+            out["phase"] = phase
+        return out
 
     def _public_history(self, state: dict[str, Any]) -> list[dict[str, Any]]:
         """公开历史里的动作值：秘密出牌赛制必须抹掉具体牌面。
@@ -416,6 +634,14 @@ class TextArenaGame:
         if not SUPPORTED.get(self.game_id, {}).get("hideHistoryValue"):
             return rows
         return [{**row, "value": "[hidden]"} for row in rows]
+
+    def _is_free_text(self, state: dict[str, Any], player: PlayerId) -> bool:
+        """狼人杀的白天讨论阶段没有固定动作集，允许自然语言发言。"""
+        if self.game_id != "secret-mafia":
+            return False
+        if self.current_player(state) != player:
+            return False
+        return self._phase_name(state) == "DAY_DISCUSSION"
 
     def observe(self, state: dict[str, Any], player: PlayerId) -> dict[str, Any]:
         """按当前局面重建一个玩家视角。
@@ -433,18 +659,23 @@ class TextArenaGame:
         # 席位而非身份：先手轮转之后，"我"在上游环境里的编号由 seats 决定。
         seat = self._seat_of(state, player)
         current = getattr(env.state, "current_player_id", None)
+        free_text = self._is_free_text(state, player)
 
         if current == seat:
             observations = self._cached_observations(state)
-            return {
+            out = {
                 "you": player,
                 "opponent": [p for p in players if p != player],
                 "isYourTurn": True,
                 "observations": observations,
                 # 选手视角：只保留自己的隐藏信息。这堵死了"自定义选手读
                 # gameState 偷看对手手牌"这条作弊通道（Kuhn/GOPS 实测可复现）。
-                "gameState": self._safe_game_state(state, viewer_index=seat),
+                "gameState": self._public_game_state(state, viewer_index=seat),
+                "phase": self._phase_name(state),
             }
+            if free_text:
+                out["freeText"] = True
+            return out
 
         return {
             "you": player,
@@ -453,7 +684,8 @@ class TextArenaGame:
             "observations": [],
             # 非当前玩家同样只看自己的：GOPS 里轮空一方的手牌属于他自己，
             # 不该因为"还没轮到他"就消失，也绝不能看到别人的。
-            "gameState": self._safe_game_state(state, viewer_index=seat),
+            "gameState": self._public_game_state(state, viewer_index=seat),
+            "phase": self._phase_name(state),
         }
 
     @staticmethod
@@ -495,7 +727,12 @@ class TextArenaGame:
                 continue
             if mode == "own" and viewer_index is not None:
                 value = out[key]
-                out[key] = {viewer_index: value[viewer_index]} if isinstance(value, dict) and viewer_index in value else {}
+                if isinstance(value, dict) and viewer_index in value:
+                    out[key] = {viewer_index: value[viewer_index]}
+                elif isinstance(value, dict) and str(viewer_index) in value:
+                    out[key] = {str(viewer_index): value[str(viewer_index)]}
+                else:
+                    out[key] = {}
             else:
                 out.pop(key, None)
         return out
@@ -577,7 +814,13 @@ class TextArenaGame:
                 [AppliedEffect(kind="forfeit", detail={"by": player})],
             )
 
-        action = normalize_action(move.value)
+        free_text = self._is_free_text(state, player)
+        if free_text:
+            action = str(move.value or "").strip()[:1200]
+            if not action:
+                return MoveResult(legal=False, reason="白天讨论需要先说一句话", retryable=True)
+        else:
+            action = normalize_action(move.value)
         if action is None:
             hint = SUPPORTED.get(self.game_id, {}).get("actionHint", "例如 [4]")
             return MoveResult(legal=False, reason=f"动作格式不对：{hint}", retryable=True)
@@ -610,7 +853,7 @@ class TextArenaGame:
         # 判非法的唯一可靠依据：局面和当前玩家都没动（上游会静默忽略非法动作）。
         # 例外：`[pass]` 的语义就是"跳过一手"，棋盘必然不变——此时只看
         # 当前玩家是否发生了轮转，轮转了就算成功。
-        unchanged = after.game_state == before.game_state and after.current_player == before.current_player
+        unchanged = after.fingerprint == before.fingerprint and after.current_player == before.current_player
         if unchanged:
             reason = "当前没有可跳过的回合" if action == "[pass]" else "这个位置不合法"
             return MoveResult(legal=False, reason=reason, retryable=True)
@@ -622,7 +865,9 @@ class TextArenaGame:
         finished = after.done
         # 结算按席位给奖励，先手轮转后必须用 seats 翻译回选手身份。
         seats = state.get("seats") or state["players"]
-        winner, end_reason = _outcome(after, seats) if finished else (None, "")
+        winner, end_reason = _outcome(
+            after, seats, game_id=self.game_id, game_state=after.game_state
+        ) if finished else (None, "")
 
         next_state = {
             **state,
@@ -705,12 +950,62 @@ class TextArenaGame:
         return {**state, "finished": True, "winner": winner, "endReason": "弃权"}
 
 
-def _outcome(after: Any, players: list[str]) -> tuple[str | None, str]:
-    """从上游结算里读出胜者与结束原因。"""
+def _outcome(
+    after: Any,
+    players: list[str],
+    *,
+    game_id: str = "",
+    game_state: dict[str, Any] | None = None,
+) -> tuple[str | None, str]:
+    """从上游结算里读出胜者与结束原因。
+
+    注意几类不同的奖励结构：
+    - 普通胜负：胜者 +1、败者 -1、平局全 0；
+    - 多人排名（LiarsDice / Poker）：线性奖励，最高分就是第一名；
+    - 团队赛（SecretMafia）：胜方整队 +1 / 败方 -1，必须按阵营报 winner，
+      不能把多个获胜席位当成"没有胜者"。
+    """
     rewards = after.rewards or {}
-    winners = [pid for pid, reward in rewards.items() if reward > 0]
-    if len(winners) == 1 and 0 <= winners[0] < len(players):
-        return players[winners[0]], f"{players[winners[0]]} 获胜"
+    if not rewards:
+        return (None, "对局结束") if after.done else (None, "")
+
+    def seat_player(seat: int) -> str | None:
+        return players[seat] if 0 <= seat < len(players) else None
+
+    if game_id == "secret-mafia":
+        winners = [seat for seat, reward in rewards.items() if reward > 0]
+        if winners:
+            roles = (game_state or {}).get("player_roles") or {}
+            role = roles.get(winners[0], roles.get(str(winners[0]), ""))
+            team = "mafia" if str(role).lower() == "mafia" else "village"
+            label = "黑手党阵营获胜" if team == "mafia" else "村民阵营获胜"
+            return team, label
+        return None, "平局"
+
+    if game_id in {"liars-dice", "texas-holdem"}:
+        best = max(rewards.values())
+        if best <= 0:
+            return None, "平局"
+        winners = [seat for seat, reward in rewards.items() if reward == best]
+        if len(winners) == 1:
+            name = seat_player(winners[0])
+            if name is not None:
+                return name, f"{name} 获胜"
+        return None, "对局结束"
+
+    winners = [seat for seat, reward in rewards.items() if reward > 0]
+    if len(winners) == 1:
+        name = seat_player(winners[0])
+        if name is not None:
+            return name, f"{name} 获胜"
+    if len(winners) > 1:
+        top = max(rewards[seat] for seat in winners)
+        best = [seat for seat in winners if rewards[seat] == top]
+        if len(best) == 1:
+            name = seat_player(best[0])
+            if name is not None:
+                return name, f"{name} 获胜"
+        return None, "对局结束"
     if rewards and all(reward == 0 for reward in rewards.values()):
         return None, "平局"
     return None, "对局结束"
@@ -718,7 +1013,14 @@ def _outcome(after: Any, players: list[str]) -> tuple[str | None, str]:
 
 def build(game_id: str) -> TextArenaGame:
     spec = SUPPORTED[game_id]
-    return TextArenaGame(game_id, spec["env"], spec["label"], spec["players"])
+    return TextArenaGame(
+        game_id,
+        spec["env"],
+        spec["label"],
+        spec["players"],
+        env_kwargs=spec.get("envKwargs") or {},
+        max_turns=spec.get("maxTurns") or 200,
+    )
 
 
 def catalog() -> list[dict[str, Any]]:
@@ -726,6 +1028,13 @@ def catalog() -> list[dict[str, Any]]:
     if not is_available():
         return []
     return [
-        {"gameId": gid, "label": spec["label"], "players": list(spec["players"]), "source": "textarena"}
+        {
+            "gameId": gid,
+            "label": spec["label"],
+            "players": list(spec["players"]),
+            "source": "textarena",
+            "benchmark": spec.get("benchmark") or "TextArena",
+            "family": spec.get("family") or "board",
+        }
         for gid, spec in SUPPORTED.items()
     ]

@@ -16,10 +16,21 @@ from services.match.narrator import RuleNarrator
 from services.match.recap import build_recap, verify_summary
 from services.match.render import build_context, draw_frame
 from services.match.runner import Runner
+from services.match.tests.support import game_players
+
+_PLAY_CACHE: dict[tuple[str, int, bool], list[dict]] = {}
 
 
 def play(game_id: str, seed: int = 5, with_director: bool = True) -> list[dict]:
-    players = ["A", "B", "C", "D"] if game_id == "codenames" else ["A", "B"]
+    """跑一场并缓存事件流：本文件的 7 组参数化测试只读同一份结果。
+
+    每个测试都重跑一场完整对局会让门禁把同一局算 7 遍；带 coverage 时
+    国际象棋/行动连线的几百步会被放慢一个数量级。事件流只读，缓存安全。
+    """
+    key = (game_id, seed, with_director)
+    if key in _PLAY_CACHE:
+        return _PLAY_CACHE[key]
+    players = game_players(game_id)
     game = registry.get(game_id)
     state = game.init(seed=seed, players=players, config={})
     log = EventLog.open(Path(tempfile.mkdtemp()) / "m.db", "m")
@@ -39,6 +50,7 @@ def play(game_id: str, seed: int = 5, with_director: bool = True) -> list[dict]:
     ).play(state)
     events = log.read()
     log.close()
+    _PLAY_CACHE[key] = events
     return events
 
 

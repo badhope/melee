@@ -4,6 +4,41 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 The full history, including the early 0.x builds, lives in the [Chinese archive](docs/zh-CN/CHANGELOG.md). This file keeps the releases a reader is most likely to care about.
 
+## [1.14.0] — 2026-12-26
+
+### Added
+
+- **Benchmark Arena: seven flagship AI-vs-AI benchmark games are playable live.** All are deterministic TextArena environments wrapped by the existing adapter, with exhaustive legal-move enumerators and hidden-information tests:
+  - **Chess** (`chess`, 2p) — 8×8 Unicode board, FEN, UCI legal moves, 150-turn cap per side.
+  - **Texas Hold'em** (`texas-holdem`, 2–4p) — 10-hand tournament, own hole cards only, visible community cards only, showdown reveal.
+  - **Secret Mafia** (`secret-mafia`, 6–8p) — Kaggle Werewolf proxy with night roles, day free-text discussion, voting, mafia/village team winner.
+  - **Liar's Dice** (`liars-dice`, 2–4p) — private rolls, strictly increasing bids, call.
+  - **Ultimate Tic-Tac-Toe** (`ultimate-tictactoe`, 2p) — forced micro-board rules and flattened 9×9 view.
+  - **Lines of Action** (`lines-of-action`, 2p) — exact move-distance enumerator, no enemy jumping.
+  - **Colonel Blotto** (`colonel-blotto`, 2p) — nine-round 20-unit allocations, allocation privacy.
+- **Benchmark catalogue and provenance.** `GET /benchmarks` lists Kaggle Game Arena, TextArena, MindGames and classic benchmarks with live/planned status; `GET /games` now carries `benchmark` and `family`; home cards show the benchmark source. See `docs/BENCHMARK-ARENA.md`.
+- **Dedicated 3D scenes** for Texas Hold'em (felt table, community card slots, pot, stack/bet/fold labels), Liar's Dice (cups, dice pips, bid plate), Secret Mafia (moonlit round table, revealed roles and winning team) and Colonel Blotto (A/B/C command pillars, round and score). Chess, Ultimate Tic-Tac-Toe and Lines of Action use the 3D grid board.
+- **Free-text turn channel.** Secret Mafia's day discussion accepts a natural sentence (new `freeText` observation flag and LLM prompt branch); scripted agents emit a localized short speech so default matches still finish.
+- **Per-game turn budgets.** `TextArenaGame.max_turns` feeds `Runner` (Chess 360, LOA 360, Poker 400, Secret Mafia 300, Liar's Dice 300, Blotto 100).
+
+### Fixed
+
+- **Chess legal moves were stale.** `Chess-v0` never updates `game_state["valid_moves"]` after a move; the enumerator reads `board.legal_moves` instead. State comparison uses a canonical fingerprint (FEN for chess boards) so illegal moves are still detected.
+- **Hidden-state leaks closed** for Poker (`player_hands`, `community_cards`), Liar's Dice (`dice_rolls`), Secret Mafia (`player_roles`, `votes`, `pending_elimination`) and Colonel Blotto (`fields`, `player_states`). Public state is JSON-safe (sets, enums, tuples and `defaultdict` normalised; board object replaced by grid/FEN).
+- **Multiplayer outcomes and labels.** Graded multi-rank rewards (Poker, Liar's Dice) map to the highest-ranked seat; Secret Mafia's team rewards map to `mafia`/`village`; `team.mafia` / `team.village` localised labels added server and frontend.
+- **Universal tests now use per-game player ranges** instead of assuming two players; scripts' demo rosters, acceptance count (23 games) and theme palette (game-17…23) updated.
+
+### Tests
+
+- New `test_benchmark_games.py`: registration/provenance, default-agent completion with zero illegal moves, JSON-safe public state, hidden-key checks, chess grid/FEN, UTTT forced micro-board, LOA distance rejection, Poker showdown reveal, Liar's Dice call enumeration, Blotto allocation privacy, Secret Mafia own-role/free-text, LLM free-text prompt, catalogue live/planned invariant.
+- `arena3d-scenes.test.mjs` covers the four new scene models and hidden-role/team reveal; total frontend tests 42.
+- Live browser smoke at 1440×900 and 390×844 for all seven new 3D pages: correct `data-scene`, loading/error hidden, canvas sized, zero console/page errors, camera buttons clickable.
+
+### Notes
+
+- No Windows binary or installer was rebuilt for 1.14.0.
+- Go, Stratego, Settlers of Catan, Battleship, Santorini, Tak, Quantum Tic-Tac-Toe, Diplomacy, Avalon/Resistance, Coup and IPD remain in the catalogue as `planned`; external episodes can still be imported.
+
 ## [1.13.4] — 2026-12-25
 
 ### Fixed

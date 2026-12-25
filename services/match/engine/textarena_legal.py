@@ -211,11 +211,284 @@ def alquerque_moves(game_state: dict[str, Any], seat: int) -> list[str]:
     return moves
 
 
+
+# ---------------------------------------------------------------------------
+# 国际象棋（Chess-v0）
+#   观察里直接有 `Valid moves: [e2e4], ...`；优先读它，缺失时读棋盘的
+#   legal_moves。棋盘对象不能进 JSON，序列化在适配器里单独做。
+# ---------------------------------------------------------------------------
+
+_CHESS_MOVE = __import__("re").compile(r"\[([a-h][1-8][a-h][1-8][qrbn]?)\]", __import__("re").IGNORECASE)
+
+
+def chess_moves(game_state: dict[str, Any], seat: int) -> list[str]:
+    # 注意：Chess-v0 的 game_state["valid_moves"] 是 reset 时的快照，走子后
+    # 不会更新（上游只把新的合法列表写进观察文本）。必须直接读棋盘对象，
+    # 否则第二步就会给出上一回合的合法动作。
+    board = game_state.get("board")
+    legal = getattr(board, "legal_moves", None)
+    if legal is None:
+        return []
+    return [f"[{move.uci()}]" for move in legal]
+
+# ---------------------------------------------------------------------------
+# 终极井字棋（UltimateTicTacToe-v0）
+#   9 个小棋盘 × 9 格；[macro,micro] 两个 0–8 的数字。0 号位执 O、1 号位执 X。
+#   next_micro_board 非空时只能下指定小棋盘；小棋盘已分胜负或下满后改为任意。
+# ---------------------------------------------------------------------------
+
+def ultimate_tictactoe_moves(game_state: dict[str, Any], seat: int) -> list[str]:
+    board = game_state.get("board")
+    macro = game_state.get("macro_board")
+    if not isinstance(board, list) or len(board) != 9 or not isinstance(macro, list) or len(macro) != 3:
+        return []
+    forced = game_state.get("next_micro_board")
+    if forced is not None:
+        try:
+            candidates = [int(forced)]
+        except (TypeError, ValueError):
+            return []
+    else:
+        candidates = list(range(9))
+    moves: list[str] = []
+    for macro_idx in candidates:
+        if not (0 <= macro_idx < 9):
+            continue
+        mr, mc = divmod(macro_idx, 3)
+        if macro[mr][mc] != " ":
+            continue
+        micro_board = board[macro_idx]
+        if not isinstance(micro_board, list) or len(micro_board) != 3:
+            continue
+        for micro_idx in range(9):
+            r, c = divmod(micro_idx, 3)
+            row = micro_board[r]
+            if isinstance(row, list) and c < len(row) and row[c] == " ":
+                moves.append(f"[{macro_idx},{micro_idx}]")
+    return moves
+
+
+# ---------------------------------------------------------------------------
+# 行动连线（LinesOfAction-v0）
+#   8×8 棋盘，O 先手、X 后手。走子距离等于出发格所在直线（横/竖/斜）上
+#   双方棋子总数；可越过己方棋子，不能越过敌子；落点可以是空格或敌子
+#   （吃子），不能是己子。坐标 a1 在左下，行号越大越靠上。
+# ---------------------------------------------------------------------------
+
+_LOA_FILES = "abcdefgh"
+_LOA_DIRECTIONS = tuple(
+    (dr, dc) for dr in (-1, 0, 1) for dc in (-1, 0, 1) if (dr, dc) != (0, 0)
+)
+
+
+def lines_of_action_moves(game_state: dict[str, Any], seat: int) -> list[str]:
+    board = game_state.get("board")
+    if not isinstance(board, list) or len(board) != 8:
+        return []
+    side, enemy = ("O", "X") if seat == 0 else ("X", "O")
+    out: list[str] = []
+
+    def coord(r: int, c: int) -> str:
+        return f"{_LOA_FILES[c]}{8 - r}"
+
+    for r in range(8):
+        row = board[r]
+        if not isinstance(row, list) or len(row) != 8:
+            continue
+        for c in range(8):
+            if row[c] != side:
+                continue
+            for dr, dc in _LOA_DIRECTIONS:
+                count = 1
+                nr, nc = r + dr, c + dc
+                while 0 <= nr < 8 and 0 <= nc < 8:
+                    if board[nr][nc]:
+                        count += 1
+                    nr += dr
+                    nc += dc
+                nr, nc = r - dr, c - dc
+                while 0 <= nr < 8 and 0 <= nc < 8:
+                    if board[nr][nc]:
+                        count += 1
+                    nr -= dr
+                    nc -= dc
+                tr, tc = r + dr * count, c + dc * count
+                if not (0 <= tr < 8 and 0 <= tc < 8):
+                    continue
+                if board[tr][tc] == side:
+                    continue
+                blocked = False
+                for step in range(1, count):
+                    mr, mc = r + dr * step, c + dc * step
+                    if board[mr][mc] == enemy:
+                        blocked = True
+                        break
+                if not blocked:
+                    out.append(f"[{coord(r, c)}{coord(tr, tc)}]")
+    return list(dict.fromkeys(out))
+
+
+# ---------------------------------------------------------------------------
+# 吹牛骰（LiarsDice-v0）
+#   每轮所有存活玩家摇骰；当前叫价 {quantity, face_value}；动作是 `[Call]`
+#   或严格更高的 `[Bid: 数量, 点数]`。数量上限取所有存活玩家剩余骰子总数。
+# ---------------------------------------------------------------------------
+
+def _int_key_get(mapping: Any, key: int, default: Any = None) -> Any:
+    if not isinstance(mapping, dict):
+        return default
+    if key in mapping:
+        return mapping[key]
+    return mapping.get(str(key), default)
+
+
+def liars_dice_moves(game_state: dict[str, Any], seat: int) -> list[str]:
+    remaining = game_state.get("remaining_dice") or {}
+    if not isinstance(remaining, dict):
+        return []
+    total = sum(int(v or 0) for v in remaining.values())
+    if total <= 0:
+        return []
+    bid = game_state.get("current_bid") or {}
+    q = int(bid.get("quantity") or 0) if isinstance(bid, dict) else 0
+    f = int(bid.get("face_value") or 0) if isinstance(bid, dict) else 0
+    moves: list[str] = []
+    if q > 0:
+        moves.append("[Call]")
+    for nq in range(max(1, q), total + 1):
+        for nf in range(1, 7):
+            if nq < q or nf < f or (nq == q and nf == f):
+                continue
+            if nq == 0 and nf == 0:
+                continue
+            moves.append(f"[Bid: {nq}, {nf}]")
+    return moves
+
+
+# ---------------------------------------------------------------------------
+# 德州扑克（Poker-v0）
+#   动作 token：`[Fold]`、`[Check]`、`[Call]`、`[Bet N]`、`[Raise N]`。
+#   合法加注额上游只校验“必须超过当前下注”，这里给几个有代表性的尺度：
+#   一个盲注、底池、全下。真正合法性仍由上游判定。
+# ---------------------------------------------------------------------------
+
+def poker_moves(game_state: dict[str, Any], seat: int) -> list[str]:
+    chips_map = game_state.get("player_chips") or {}
+    bets_map = game_state.get("player_bets") or {}
+    if not isinstance(chips_map, dict) or not isinstance(bets_map, dict):
+        return []
+    chips = int(_int_key_get(chips_map, seat, 0) or 0)
+    my_bet = int(_int_key_get(bets_map, seat, 0) or 0)
+    current = int(game_state.get("current_bet") or 0)
+    pot = int(game_state.get("pot") or 0)
+    folded = {int(x) for x in (game_state.get("folded_players") or []) if str(x).lstrip("-").isdigit()}
+    all_in = {int(x) for x in (game_state.get("all_in_players") or []) if str(x).lstrip("-").isdigit()}
+    if chips <= 0 or seat in folded or seat in all_in:
+        return []
+    due = max(0, current - my_bet)
+    moves = ["[Fold]"]
+    if due > 0:
+        moves.append("[Call]")
+    else:
+        moves.append("[Check]")
+    if due == 0 and current == 0:
+        for amount in sorted({20, max(20, pot), chips}):
+            if 20 <= amount <= chips:
+                moves.append(f"[Bet {amount}]")
+    elif chips > due and current > 0:
+        for inc in sorted({20, max(20, pot), chips - due}):
+            if inc >= 1 and due + inc <= chips:
+                moves.append(f"[Raise {inc}]")
+    return list(dict.fromkeys(moves))
+
+
+# ---------------------------------------------------------------------------
+# 上校博弈（ColonelBlotto-v0）
+#   每轮把 total 单位分到 A/B/C 三个战场，和必须恰好等于 total。
+#   全部分配组合很多，这里只列均衡/极限/对半等代表动作；模型仍可自行
+#   输出任意合法分配（上游会校验），脚本选手从代表动作里选。
+# ---------------------------------------------------------------------------
+
+def colonel_blotto_moves(game_state: dict[str, Any], seat: int) -> list[str]:
+    fields = game_state.get("fields")
+    if not isinstance(fields, list) or not fields:
+        return []
+    names = [str(f.get("name")) for f in fields if isinstance(f, dict) and f.get("name")]
+    if len(names) < 2:
+        return []
+    states = game_state.get("player_states") or {}
+    own = _int_key_get(states, seat, {}) if isinstance(states, dict) else {}
+    total = int((own or {}).get("units_remaining") or 20)
+    n = len(names)
+    allocations: list[list[int]] = []
+    base, rem = divmod(total, n)
+    allocations.append([base + (1 if i < rem else 0) for i in range(n)])
+    for i in range(n):
+        arr = [0] * n
+        arr[i] = total
+        allocations.append(arr)
+    for i in range(n):
+        for j in range(i + 1, n):
+            arr = [0] * n
+            arr[i] = total // 2
+            arr[j] = total - arr[i]
+            allocations.append(arr)
+    seen: set[tuple[int, ...]] = set()
+    out: list[str] = []
+    for arr in allocations:
+        key = tuple(arr)
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append("[" + " ".join(f"{name}{value}" for name, value in zip(names, arr, strict=True)) + "]")
+    return out
+
+
+# ---------------------------------------------------------------------------
+# 秘密黑手党 / 狼人杀（SecretMafia-v0）
+#   夜晚与投票阶段是从存活玩家中选目标；白天讨论阶段是自由发言，没有
+#   固定动作集（返回空列表，由适配器的 freeText 分支放行自然语言）。
+# ---------------------------------------------------------------------------
+
+def _mafia_phase(game_state: dict[str, Any]) -> str:
+    phase = game_state.get("phase")
+    name = getattr(phase, "name", None) or str(phase or "")
+    return name.split(".")[-1].upper()
+
+
+def secret_mafia_moves(game_state: dict[str, Any], seat: int) -> list[str]:
+    phase = _mafia_phase(game_state)
+    if phase == "DAY_DISCUSSION":
+        return []
+    alive = []
+    for p in game_state.get("alive_players") or []:
+        try:
+            alive.append(int(p))
+        except (TypeError, ValueError):
+            continue
+    roles = game_state.get("player_roles") or {}
+    role = lambda pid: _int_key_get(roles, pid, "")  # noqa: E731
+    if phase == "NIGHT_MAFIA":
+        targets = [p for p in alive if role(p) != "Mafia"]
+    elif phase in {"DAY_VOTING", "NIGHT_DOCTOR", "NIGHT_DETECTIVE"}:
+        targets = [p for p in alive if p != seat]
+    else:
+        targets = []
+    return [f"[{p}]" for p in targets]
+
+
 GENERATORS: dict[str, Callable[[dict[str, Any], int], list[str]]] = {
     "checkers": checkers_moves,
     "breakthrough": breakthrough_moves,
     "chopsticks": chopsticks_moves,
     "alquerque": alquerque_moves,
+    "chess": chess_moves,
+    "ultimate-tictactoe": ultimate_tictactoe_moves,
+    "lines-of-action": lines_of_action_moves,
+    "liars-dice": liars_dice_moves,
+    "texas-holdem": poker_moves,
+    "colonel-blotto": colonel_blotto_moves,
+    "secret-mafia": secret_mafia_moves,
 }
 
 # 这两家上游在“轮到走的一方无子可走”时不会结束对局（Checkers 还查错了对象，

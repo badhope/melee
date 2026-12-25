@@ -210,6 +210,8 @@ MESSAGES: dict[str, dict[str, str]] = {
     "team.blue": {"en": "Blue", "zh": "蓝队"},
     "team.neutral": {"en": "Neutral", "zh": "中立"},
     "team.assassin": {"en": "Assassin", "zh": "刺客"},
+    "team.mafia": {"en": "Mafia", "zh": "黑手党"},
+    "team.village": {"en": "Village", "zh": "村民阵营"},
     "team.indexed": {"en": "Team {n}", "zh": "第 {n} 队"},
 
     # ---- 分享落地页 ----
@@ -288,6 +290,10 @@ MESSAGES: dict[str, dict[str, str]] = {
         "en": "{count} legal moves; picking number {index}.",
         "zh": "可用动作 {count} 个，选第 {index} 个。",
     },
+    "speech.mafia.pass": {
+        "en": "I have nothing further to add for now.",
+        "zh": "我暂时没有更多信息。",
+    },
     "thought.captain": {
         "en": "{count} words left on our side; hinting at {base}.",
         "zh": "队里还有 {count} 个词要猜，先提示「{base}」。",
@@ -321,6 +327,13 @@ MESSAGES: dict[str, dict[str, str]] = {
     "game.breakthrough": {"en": "Breakthrough", "zh": "突破棋"},
     "game.chopsticks": {"en": "Chopsticks", "zh": "手指棋"},
     "game.alquerque": {"en": "Alquerque", "zh": "阿尔克棋"},
+    "game.chess": {"en": "Chess", "zh": "国际象棋"},
+    "game.texas-holdem": {"en": "Texas Hold'em", "zh": "德州扑克"},
+    "game.liars-dice": {"en": "Liar's Dice", "zh": "吹牛骰"},
+    "game.ultimate-tictactoe": {"en": "Ultimate Tic-Tac-Toe", "zh": "终极井字棋"},
+    "game.lines-of-action": {"en": "Lines of Action", "zh": "行动连线"},
+    "game.secret-mafia": {"en": "Secret Mafia", "zh": "秘密黑手党"},
+    "game.colonel-blotto": {"en": "Colonel Blotto", "zh": "上校博弈"},
 }
 
 

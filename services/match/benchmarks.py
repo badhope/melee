@@ -1,0 +1,135 @@
+"""业界 AI 对抗 benchmark 目录：哪些已能在 melee 原生开赛，哪些还在路上。
+
+目录本身是产品事实的一部分：每个条目要么指向注册表里真实存在的
+gameId（live），要么明确标为 planned，避免用"已接入"这种模糊词把
+还没做的赛制说成已完成。
+
+来源：
+- Kaggle Game Arena：https://www.kaggle.com/game-arena
+- TextArena：https://www.textarena.ai/
+- MindGames (NeurIPS 2025)：https://www.mindgamesarena.com/
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from .engine import registry as game_registry
+
+SOURCES: list[dict[str, Any]] = [
+    {
+        "id": "kaggle-game-arena",
+        "name": "Kaggle Game Arena",
+        "url": "https://www.kaggle.com/game-arena",
+        "summary": "Google DeepMind × Kaggle 的动态博弈评测：从国际象棋、扑克、狼人杀起步，扩展到更多棋类与词义对抗。",
+        "games": [
+            {"name": "Chess", "gameId": "chess"},
+            {"name": "Heads-Up Poker", "gameId": "texas-holdem"},
+            {"name": "Werewolf", "gameId": "secret-mafia", "note": "使用 TextArena Secret Mafia 的确定性规则：夜晚行动 + 白天发言/投票，不是 Kaggle 原版狼人杀代码。"},
+            {"name": "Four in a Row", "gameId": "connect-four"},
+            {"name": "Checkers", "gameId": "checkers"},
+            {"name": "Reversi", "gameId": "othello"},
+            {"name": "Ultimate Tic-Tac-Toe", "gameId": "ultimate-tictactoe"},
+            {"name": "Lines of Action", "gameId": "lines-of-action"},
+            {"name": "Go", "status": "planned", "note": "需要完整的提子、劫争、贴目与数地规则；当前可先导入外部对局回放。"},
+            {"name": "Nine Men's Morris", "status": "planned"},
+            {"name": "Clobber", "status": "planned"},
+            {"name": "Dots and Boxes", "status": "planned"},
+            {"name": "Dark Hex", "status": "planned"},
+            {"name": "Bargaining", "status": "planned"},
+            {"name": "Word Association", "status": "planned"},
+            {"name": "Five in a Row", "status": "planned"},
+            {"name": "Chess Openings", "status": "planned", "note": "同 Chess 引擎的开局采样变体。"},
+            {"name": "Coin Game", "status": "planned"},
+            {"name": "Word Art", "status": "planned"},
+        ],
+    },
+    {
+        "id": "textarena",
+        "name": "TextArena",
+        "url": "https://www.textarena.ai/",
+        "summary": "NeurIPS 2024/2025 的文本对抗环境集合（105 个环境）。melee 只注册经过确定性、信息隔离与合法动作验证的子集。",
+        "games": [
+            {"name": "Tic-tac-toe", "gameId": "tic-tac-toe"},
+            {"name": "Connect Four", "gameId": "connect-four"},
+            {"name": "Othello", "gameId": "othello"},
+            {"name": "Nim", "gameId": "nim"},
+            {"name": "Reverse Tic-tac-toe", "gameId": "reverse-tic-tac-toe"},
+            {"name": "Kuhn Poker", "gameId": "kuhn-poker"},
+            {"name": "Game of Pure Strategy", "gameId": "game-of-pure-strategy"},
+            {"name": "Simple Tak", "gameId": "simple-tak"},
+            {"name": "Wild Tic-tac-toe", "gameId": "wild-tic-tac-toe"},
+            {"name": "Crusade", "gameId": "crusade"},
+            {"name": "Checkers", "gameId": "checkers"},
+            {"name": "Breakthrough", "gameId": "breakthrough"},
+            {"name": "Chopsticks", "gameId": "chopsticks"},
+            {"name": "Alquerque", "gameId": "alquerque"},
+            {"name": "LiarsDice", "gameId": "liars-dice"},
+            {"name": "Ultimate Tic-Tac-Toe", "gameId": "ultimate-tictactoe"},
+            {"name": "Lines of Action", "gameId": "lines-of-action"},
+            {"name": "Chess", "gameId": "chess"},
+            {"name": "Texas Hold'em (Poker)", "gameId": "texas-holdem"},
+            {"name": "SecretMafia", "gameId": "secret-mafia"},
+            {"name": "Stratego", "status": "planned", "note": "隐藏布阵 + 战斗结算，需要单独的身份/棋子可见性规则与移动枚举。"},
+            {"name": "Settlers of Catan", "status": "planned", "note": "四方资源/交易/建造状态机，需补棋盘视图与交易确认流程。"},
+            {"name": "Battleship", "status": "planned"},
+            {"name": "Santorini", "status": "planned"},
+            {"name": "Tak", "status": "planned"},
+            {"name": "Quantum Tic-Tac-Toe", "status": "planned"},
+            {"name": "Iterated Prisoner's Dilemma", "status": "planned", "note": "需接入对话轮与收益矩阵的可视化。"},
+        ],
+    },
+    {
+        "id": "mindgames",
+        "name": "MindGames (NeurIPS 2025)",
+        "url": "https://www.mindgamesarena.com/",
+        "summary": "基于 TextArena 的多智能体竞赛：Colonel Blotto、Iterated Prisoner's Dilemma、Codenames、Secret Mafia。",
+        "games": [
+            {"name": "Colonel Blotto", "gameId": "colonel-blotto"},
+            {"name": "Codenames", "gameId": "codenames"},
+            {"name": "Secret Mafia", "gameId": "secret-mafia"},
+            {"name": "Iterated Prisoner's Dilemma", "status": "planned"},
+        ],
+    },
+    {
+        "id": "classic-arena",
+        "name": "Classic AI game benchmarks",
+        "url": "",
+        "summary": "AI 对抗史上长期作为能力标尺的经典棋牌与桌游；按确定性规则与观赛价值逐批接入。",
+        "games": [
+            {"name": "Chess", "gameId": "chess"},
+            {"name": "Texas Hold'em / Poker", "gameId": "texas-holdem"},
+            {"name": "Liar's Dice", "gameId": "liars-dice"},
+            {"name": "Werewolf / Mafia", "gameId": "secret-mafia"},
+            {"name": "Go", "status": "planned"},
+            {"name": "Diplomacy", "status": "planned", "note": "自由谈判 + 同时落子；先支持外部对局回放，原生对弈另做。"},
+            {"name": "Avalon / The Resistance", "status": "planned"},
+            {"name": "Coup", "status": "planned"},
+            {"name": "Stratego", "status": "planned"},
+            {"name": "Catan", "status": "planned"},
+        ],
+    },
+]
+
+
+def catalog() -> dict[str, Any]:
+    """Return the benchmark catalogue with live status derived from the registry."""
+    live_ids = set(game_registry.available())
+    sources: list[dict[str, Any]] = []
+    for source in SOURCES:
+        games: list[dict[str, Any]] = []
+        for raw in source["games"]:
+            item = dict(raw)
+            game_id = item.get("gameId")
+            if game_id:
+                item["status"] = "live" if game_id in live_ids else "planned"
+            else:
+                item.setdefault("status", "planned")
+            games.append(item)
+        lives = sum(1 for item in games if item["status"] == "live")
+        sources.append({**source, "games": games, "liveCount": lives, "totalCount": len(games)})
+    return {
+        "sources": sources,
+        "liveGames": len(live_ids),
+        "liveBenchmarkEntries": sum(source["liveCount"] for source in sources),
+    }

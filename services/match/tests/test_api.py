@@ -17,7 +17,7 @@ def test_create_returns_match_id_and_players(client):
 def test_rejects_unsupported_game(client):
     response = client.post(
         "/matches",
-        json={"game": "chess", "players": [{"id": "A"}, {"id": "B"}]},
+        json={"game": "not-a-real-game", "players": [{"id": "A"}, {"id": "B"}]},
     )
     assert response.status_code == 400
 

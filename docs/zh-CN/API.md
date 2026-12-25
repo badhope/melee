@@ -424,6 +424,11 @@ SSE 与回放都能看到。
 ### `GET /games`
 
 返回当前安装环境实际注册的赛制清单。内置赛制始终可用；TextArena 赛制只有安装可选依赖后才会出现。
+`/games` 每项含 `source`（builtin/textarena）、`benchmark`（Kaggle Game Arena/TextArena/MindGames）与 `family`。
+
+### `GET /benchmarks`
+
+按来源分组的 AI 对抗 benchmark 目录；条目的 `status` 仅在对应 `gameId` 真实注册时为 `live`，否则为 `planned`。参见 [BENCHMARK-ARENA](BENCHMARK-ARENA.md)。
 
 ### `POST /matches/{matchId}/media-ticket`
 

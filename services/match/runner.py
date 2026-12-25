@@ -113,7 +113,7 @@ class Runner:
         narrator: Any | None = None,
         director: Any | None = None,
         max_attempts_per_turn: int = 2,
-        max_turns: int = 200,
+        max_turns: int | None = None,
         deadline_ms: int = 30_000,
         max_thought_chars: int = 4000,
         resume: bool = False,
@@ -127,7 +127,7 @@ class Runner:
         self.narrator = narrator
         self.director = director
         self.max_attempts_per_turn = max_attempts_per_turn
-        self.max_turns = max_turns
+        self.max_turns = int(max_turns) if max_turns is not None else int(getattr(game, "max_turns", 200))
         self.deadline_ms = deadline_ms
         self.max_thought_chars = max_thought_chars
         # resume=True 表示日志里已有前半段：不再补写 match.created / match.started。

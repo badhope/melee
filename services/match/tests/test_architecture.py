@@ -25,6 +25,7 @@ EXPECTED_ROUTES = {
     ("GET", "/director/matches"),
     ("GET", "/director/{match_id}"),
     ("POST", "/director/{match_id}/cue"),
+    ("GET", "/benchmarks"),
     ("GET", "/games"),
     ("GET", "/health"),
     ("GET", "/jobs"),

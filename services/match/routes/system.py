@@ -123,6 +123,15 @@ async def games(request: Request) -> dict[str, Any]:
     return {"games": items, "count": len(game_registry.available())}
 
 
+@router.get("/benchmarks")
+async def benchmarks(request: Request) -> dict[str, Any]:
+    """业界 AI 对抗 benchmark 目录：已可开赛（live）与计划中（planned）。"""
+    guard(request, "read")
+    from ..benchmarks import catalog
+
+    return catalog()
+
+
 @router.get("/jobs/{job_id}")
 async def job_status(job_id: str, request: Request) -> dict[str, Any]:
     guard(request, "read")

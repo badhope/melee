@@ -216,9 +216,12 @@ const GAME_TONES = {
   chopsticks: 15,
   alquerque: 16,
   chess: 17,
-  go: 18,
-  poker: 19,
-  werewolf: 20,
+  'ultimate-tictactoe': 18,
+  'lines-of-action': 19,
+  'texas-holdem': 20,
+  'liars-dice': 21,
+  'secret-mafia': 22,
+  'colonel-blotto': 23,
 }
 
 const GAME_GLYPHS = {
@@ -239,9 +242,12 @@ const GAME_GLYPHS = {
   chopsticks: '✌',
   alquerque: '⊞',
   chess: '♚',
-  go: '●',
-  poker: '♠',
-  werewolf: '☾',
+  'ultimate-tictactoe': '⌗',
+  'lines-of-action': '⇄',
+  'texas-holdem': '♠',
+  'liars-dice': '⚄',
+  'secret-mafia': '☾',
+  'colonel-blotto': '⚑',
 }
 
 export function gameMeta(gameId, fallbackLabel = '') {

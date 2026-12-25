@@ -323,6 +323,12 @@ async function loadStats() {
   }
 }
 
+function sourceLabel(game) {
+  if (game.benchmark === 'Kaggle Game Arena') return t('home.games.source.kaggle')
+  if (game.benchmark === 'MindGames') return t('home.games.source.mindgames')
+  return game.source === 'textarena' ? t('home.games.source.textarena') : t('home.games.source.builtin')
+}
+
 function renderGames() {
   litRender(
     html`${state.games.map((game) => {
@@ -332,7 +338,7 @@ function renderGames() {
           <span class="glyph">${meta.glyph}</span>
           <b>${meta.label}</b>
         </div>
-        <p>${game.source === 'textarena' ? t('home.games.source.textarena') : t('home.games.source.builtin')} · ${t('home.games.players', { count: game.players[0] })}</p>
+        <p>${sourceLabel(game)} · ${t('home.games.players', { count: game.players[0] })}</p>
         <div class="pill-row"><span class="tag info">${t('home.games.deterministic')}</span><span class="tag">${t('home.games.narration')}</span></div>
       </button>`
     })}`,
@@ -407,7 +413,7 @@ function renderQuickPlayers(gameId) {
   )
   const game = state.games.find((item) => item.gameId === gameId)
   el('qGameHint').textContent = game
-    ? `${gameMeta(game.gameId, game.label).label} · ${t('home.games.players', { count: game.players[0] })} · ${game.source === 'textarena' ? t('home.games.source.textarena') : t('home.games.source.builtin')}`
+    ? `${gameMeta(game.gameId, game.label).label} · ${t('home.games.players', { count: game.players[0] })} · ${sourceLabel(game)}`
     : ''
 }
 

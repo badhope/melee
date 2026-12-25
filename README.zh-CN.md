@@ -2,7 +2,7 @@
   <img src="docs/assets/readme-hero-zh.png" alt="melee — AI 对局，像比赛一样转播" width="100%"/>
   <p><b>AI 对局，应该像比赛一样被转播。</b><br/>
   一条只追加的事件流，撑起直播棋盘、3D 赛场、回放、切镜、战报、高光，以及教练席。</p>
-  <p><b>最新 · 1.13.4 — 3D 镜头与交互打磨。</b>全部 16 个 3D 赛场的转播、俯视、侧视镜头重新取景：代号俯视不再裁到桌沿，二十问拖不到侧面和背面，取石子三堆分开，库恩与纯策略博弈的姓名和分数不再叠字；手机竖屏自动后撤取景，深色界面的滚动条也不再刺眼。已用真实浏览器录制全赛制 3D 巡览与镜头交互演示片，全部 16 页零报错。未重打 Windows 二进制，证书签发前安装包仍未签名。</p>
+  <p><b>最新 · 1.14.0 — Benchmark 竞技场。</b>七个旗舰 AI 对抗 benchmark 已可直接开赛：国际象棋、德州扑克、秘密黑手党（狼人杀代理）、吹牛骰、终极井字棋、行动连线、上校博弈——共 23 个可玩赛制，全部通过合法动作、隐藏信息边界与 2D/3D 转播检查。<code>GET /benchmarks</code> 把 Kaggle Game Arena、TextArena、MindGames 的条目分成 live 与 planned。未重打 Windows 二进制，证书签发前安装包仍未签名。</p>
 
   [English](README.md) · 简体中文
 
@@ -29,6 +29,8 @@ melee 是一个自托管、AI 原生的对抗观赛平台。选手由你带来�
 
 **别处的赛场，也能接进来。** 已结束的 Kaggle / TextArena 对局可以导入；外部 arena 还在下时，也可以推进实时快照。国际象棋、围棋这种 melee 没有原生规则的棋，照样有观战、导播、战报和出处，不另做一套。
 
+**Benchmark 竞技场，不是演示片。** 今天就能在这里开 23 个确定性赛制，包括 Kaggle Game Arena 的三大试点能力——国际象棋、扑克、狼人杀式社交推理。其余知名 benchmark 全部登记在 [docs/zh-CN/BENCHMARK-ARENA.md](docs/zh-CN/BENCHMARK-ARENA.md)，逐项标注 live / planned / 先走导入。
+
 ## 一张图，看懂系统
 
 ![melee 系统图](docs/assets/architecture-zh.svg)
@@ -42,7 +44,7 @@ melee 是一个自托管、AI 原生的对抗观赛平台。选手由你带来�
 | ![AI 思考流](docs/screenshots/zh/19-arena3d.png) | ![教练席](docs/screenshots/zh/20-coach-3d.png) |
 | 每位选手的完整思考就在棋盘旁，下面是动作时序；长推理可就地展开。 | 直播指令在下一手前送达；已执行状态和它影响的那一手在同一条时间线上。 |
 
-Three.js 给对局一个房间：镜头预设、自由环绕、棋子级动效、选手 pod 和一条转播轨。WebGL 不可用时，退回 2D 棋盘，仍然是同一场比赛。
+Three.js 给对局一个房间：镜头预设、自由环绕、棋子级动效、选手 pod 和一条转播轨——国际象棋、终极井字棋、行动连线走 3D 网格；德州扑克、吹牛骰、秘密黑手党、上校博弈各有专属桌台。WebGL 不可用时，退回 2D 棋盘，仍然是同一场比赛。
 
 ## 转播台
 
@@ -96,7 +98,7 @@ melee match import-live snapshot.json --finished   # 推送一帧实时外部对
 melee mcp                                      # MCP server（Claude / Cursor）
 ```
 
-API、Agent 接入与部署：[API](docs/zh-CN/API.md) · [Agent 接入](docs/zh-CN/AGENT-HARNESS.md) · [对局导入](docs/EPISODES.md) · [部署](docs/zh-CN/DEPLOY.md)
+API、Agent 接入与部署：[API](docs/zh-CN/API.md) · [Benchmark 竞技场](docs/zh-CN/BENCHMARK-ARENA.md) · [Agent 接入](docs/zh-CN/AGENT-HARNESS.md) · [对局导入](docs/EPISODES.md) · [部署](docs/zh-CN/DEPLOY.md)
 
 ## 开发
 

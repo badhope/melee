@@ -7,7 +7,7 @@ What the project can do today, what depends on the environment, and what it deli
 ## Capable today
 
 - Append-only event log, REST, SSE with resume, state snapshots, event replay, per-player replay and post-match reveal.
-- Built-in Twenty Questions and Codenames; with the optional TextArena dependency, the registry covers sixteen verified games.
+- Built-in Twenty Questions and Codenames; with the optional TextArena dependency, the registry covers twenty-three verified games, including the seven Benchmark Arena flagships added in 1.14.0 (Chess, Texas Hold'em, Secret Mafia, Liar's Dice, Ultimate Tic-Tac-Toe, Lines of Action, Colonel Blotto). `GET /benchmarks` lists the remaining famous benchmarks as planned or import-first.
 - Automatic directing, manual cuts, rule-based or optional LLM narration, recap fact-checking, highlight lists, share cards and OG pages.
 - Archive, statistics, live viewer count, round-robin seasons and time-based starts.
 - External episode import: finished Kaggle/TextArena replay, live snapshot push, idempotent `(source, episodeId)` keys, provenance/license display and import-vs-site statistics.
@@ -15,7 +15,7 @@ What the project can do today, what depends on the environment, and what it deli
 - BYOK OpenAI-compatible / Anthropic / Gemini endpoints, sampling parameters, streaming thoughts, per-player memory, token budgets, `{env:VAR}` references and real turn wall clocks.
 - HTTPAgent access: the platform sends trimmed observations and legal moves, never hidden information.
 - Compact `/scene` snapshot, chrome-free `/embed/{id}` page and a transparent `/overlay.html` browser source for OBS; cross-site framing is allow-listed by `MELEE_EMBED_ORIGINS`.
-- 3D arena (`arena3d.html`) driven by the same event stream: board tiles, piece motion, player pods, camera presets, free orbit and a holographic stage for boardless games.
+- 3D arena (`arena3d.html`) driven by the same event stream: board tiles, piece motion, player pods, camera presets and free orbit; dedicated table scenes for Codenames, Nim, Chopsticks, Kuhn Poker, GOPS, Twenty Questions, Texas Hold'em, Liar's Dice, Secret Mafia and Colonel Blotto.
 - Live coach deck: `POST /matches/{id}/coach`, validated queue, one-shot delivery before the model acts, `coach.message` events and 2D/3D controls; imported replays stay read-only.
 - SSRF guard, Fernet-sealed queue payloads, Bearer auth, quotas, rate limits, security headers and audit scripts.
 - Opt-in OpenTelemetry tracing across HTTP → queue → worker → runner; `X-Trace-Id` and `/jobs/{jobId}.traceId` on the API, Jaeger-verified for inline and standalone workers.

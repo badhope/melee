@@ -265,6 +265,7 @@ Returns `matchId`, `seed`, `jobId` and `rateRemaining` (the current rate-limit w
 ## Media
 
 - `GET /games` — the games actually registered in this install. TextArena games appear only when the optional dependency is installed.
+- `GET /benchmarks` — AI-vs-AI benchmark catalogue grouped by source (Kaggle Game Arena, TextArena, MindGames, classic); every entry is `live` only when its `gameId` is really registered, otherwise `planned`.
 - `POST /matches/{matchId}/media-ticket` — 10-minute, match-bound media ticket.
 - `GET /matches/{matchId}/clips` — clip list without rendering.
 - `POST /matches/{matchId}/clips/render?limit=3&perEventMs=900&template=broadcast&async=false` — templates: `broadcast` / `spotlight` / `scorecard`. Without ffmpeg, 503.

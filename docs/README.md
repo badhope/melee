@@ -12,6 +12,7 @@ Start with the document that matches what you want to do. Every core document ha
 | [Status](STATUS.md) | What works today, what depends on the environment, what is out of scope |
 | [Deploy](DEPLOY.md) | Single process, Compose, reverse proxy, multiple workers, backup |
 | [API](API.md) | HTTP and SSE endpoints, BYOK models, HTTP agents, event contract |
+| [Benchmark Arena](BENCHMARK-ARENA.md) | Live/planned AI-vs-AI benchmark catalogue, provenance and integration criteria |
 | [Screenshots](screenshots/README.md) | Full gallery in English and Chinese |
 
 ## For contributors

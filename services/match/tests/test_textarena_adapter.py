@@ -5,6 +5,7 @@ import pytest
 from services.match.engine import registry
 from services.match.engine import textarena_adapter as adapter
 from services.match.engine.base import Move
+from services.match.tests.support import game_players
 
 requires_textarena = pytest.mark.skipif(
     not adapter.is_available(), reason="未安装 textarena"
@@ -195,9 +196,10 @@ def test_unknown_player_observation_raises():
 @pytest.mark.parametrize("game_id", list(adapter.SUPPORTED))
 def test_each_supported_game_can_start(game_id):
     game = registry.get(game_id)
-    state = game.init(seed=7, players=["A", "B"], config={})
+    players = game_players(game_id)
+    state = game.init(seed=7, players=players, config={})
     # 先手由各环境自己决定（库恩扑克按轮次轮换），这里只要求是登记过的选手。
-    assert game.current_player(state) in {"A", "B"}
+    assert game.current_player(state) in set(players)
     assert game.public_state(state)["finished"] is False
 
 
@@ -255,7 +257,8 @@ def test_legal_moves_are_actually_legal(game_id):
     from services.match.agents.scripted import BoardAgent
 
     game = registry.get(game_id)
-    state = game.init(seed=3, players=["A", "B"], config={})
+    players = game_players(game_id)
+    state = game.init(seed=3, players=players, config={})
     player = game.current_player(state)
     moves = game.legal_moves(state, player)
     assert moves, f"{game_id} 没枚举出动作"
@@ -264,7 +267,7 @@ def test_legal_moves_are_actually_legal(game_id):
         assert result.legal, f"{game_id} 的合法列表里混进了非法动作 {value}：{result.reason}"
 
     # 对手回合不该看到动作列表
-    other = "B" if player == "A" else "A"
+    other = next(p for p in players if p != player)
     assert game.legal_moves(state, other) == []
 
 

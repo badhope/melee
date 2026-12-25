@@ -34,8 +34,10 @@ PLAYERS = ["A", "B"]
 
 
 def players_for(game_id: str) -> list[str]:
-    """按赛制给合法人数：代号 4 人，其余 2 人。"""
-    return ["r1", "b1", "r2", "b2"] if game_id == "codenames" else PLAYERS
+    """按赛制声明的人数区间生成合法选手：代号 4 人，黑手党 6 人，其余 2 人。"""
+    from services.match.tests.support import game_players
+
+    return game_players(game_id)
 
 
 def init_state(game_id: str, seed: int = 3):

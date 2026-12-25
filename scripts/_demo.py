@@ -25,6 +25,13 @@ ROSTERS: dict[str, dict[str, list[str]]] = {
         "breakthrough": ["先锋", "压境"],
         "chopsticks": ["手快", "眼疾"],
         "alquerque": ["守垒", "破阵"],
+        "chess": ["白塔", "黑马"],
+        "texas-holdem": ["同花", "顺子"],
+        "liars-dice": ["唬人", "算骰"],
+        "ultimate-tictactoe": ["九宫", "连环"],
+        "lines-of-action": ["聚线", "截断"],
+        "secret-mafia": ["夜枭", "白鸽", "药师", "探长", "铁匠", "听风"],
+        "colonel-blotto": ["奇兵", "稳阵"],
     },
     "en": {
         "twenty-questions": ["Grey Falcon", "Inkstone"],
@@ -43,6 +50,13 @@ ROSTERS: dict[str, dict[str, list[str]]] = {
         "breakthrough": ["Vanguard", "Bulwark"],
         "chopsticks": ["Quick Hand", "Sharp Eye"],
         "alquerque": ["Warden", "Breaker"],
+        "chess": ["White Tower", "Black Knight"],
+        "texas-holdem": ["Flush", "Straight"],
+        "liars-dice": ["Bluffer", "Counter"],
+        "ultimate-tictactoe": ["Nine Gates", "Chain"],
+        "lines-of-action": ["Gather", "Sever"],
+        "secret-mafia": ["Owl", "Dove", "Healer", "Sleuth", "Smith", "Listener"],
+        "colonel-blotto": ["Gambit", "Bulwark"],
     },
 }
 

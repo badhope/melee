@@ -12,6 +12,7 @@
 | [项目状态](STATUS.md) | 现在能做什么、哪些依赖环境、哪些明确不做 |
 | [部署](DEPLOY.md) | 单进程、Compose、反代、多 worker、备份 |
 | [API](API.md) | HTTP 与 SSE 端点、BYOK 模型、HTTP agent、事件契约 |
+| [Benchmark 竞技场](BENCHMARK-ARENA.md) | 已接入/计划中的 AI 对抗 benchmark 目录、来源与接入标准 |
 | [截图](../screenshots/README.md) | 中英文完整画廊 |
 
 ## 给贡献者

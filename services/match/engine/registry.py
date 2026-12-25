@@ -75,6 +75,8 @@ def catalog() -> list[dict[str, Any]]:
                     "label": spec["label"],
                     "players": list(spec["players"]),
                     "source": "textarena",
+                    "benchmark": spec.get("benchmark") or "TextArena",
+                    "family": spec.get("family") or "board",
                 }
             )
         elif game_id == "codenames":
@@ -84,6 +86,8 @@ def catalog() -> list[dict[str, Any]]:
                     "label": "代号",
                     "players": [4, 4],
                     "source": "builtin",
+                    "benchmark": "MindGames",
+                    "family": "social",
                 }
             )
         else:
@@ -93,6 +97,8 @@ def catalog() -> list[dict[str, Any]]:
                     "label": "二十问",
                     "players": [2, 2],
                     "source": "builtin",
+                    "benchmark": "TextArena",
+                    "family": "deduction",
                     "maxQuestions": TQ_OPTIONS["maxQuestions"],
                 }
             )

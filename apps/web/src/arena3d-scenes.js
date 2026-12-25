@@ -203,6 +203,186 @@ function buildQuiz(view, t) {
   }
 }
 
+function buildPoker(view, t) {
+  const gs = view.gameState || {}
+  const chips = gs.player_chips && typeof gs.player_chips === 'object' ? gs.player_chips : null
+  if (!chips) return null
+  const seats = unionKeys(chips, gs.player_bets || {})
+  if (!seats.length) return null
+  const folded = new Set((gs.folded_players || []).map(Number))
+  const allIn = new Set((gs.all_in_players || []).map(Number))
+  const round = Math.max(1, Number(gs.round) || 1)
+  const betting = Math.min(3, Math.max(0, Number(gs.betting_round) || 0))
+  const stageKey = ['preflop', 'flop', 'turn', 'river'][betting] || 'preflop'
+  const communityRaw = Array.isArray(gs.visible_community_cards) ? gs.visible_community_cards : []
+  const community = Array.from({ length: 5 }, (_, index) => {
+    const card = communityRaw[index]
+    if (!card || typeof card !== 'object') return null
+    const rank = String(card.rank ?? '')
+    const suit = String(card.suit ?? '')
+    return { rank, suit, label: `${rank}${suit}` }
+  })
+  const pot = Math.max(0, Math.round(Number(gs.pot) || 0))
+  return {
+    kind: 'poker',
+    round,
+    roundLabel: t('watch.poker.round', { n: round }),
+    stageKey,
+    stageLabel: t(`watch.poker.stage.${stageKey}`),
+    pot,
+    potLabel: t('watch.poker.pot', { n: pot }),
+    currentBetLabel: t('watch.poker.currentBet', { n: Math.round(Number(gs.current_bet) || 0) }),
+    community,
+    communityLabel: t('watch.poker.community'),
+    items: seats.length,
+    seats: seats.map((seat) => {
+      const name = seatName(view, seat)
+      const chipsValue = Math.round(Number(chips[seat] ?? 0))
+      const betValue = Math.round(Number((gs.player_bets || {})[seat] ?? 0))
+      const isFolded = folded.has(Number(seat))
+      const isAllIn = allIn.has(Number(seat))
+      return {
+        seat: Number(seat),
+        name,
+        winner: won(view, name),
+        chipsValue,
+        chipsLabel: t('watch.poker.stack', { n: chipsValue }),
+        betValue,
+        betLabel: betValue > 0 ? t('watch.poker.bet', { n: betValue }) : '',
+        folded: isFolded,
+        allIn: isAllIn,
+        statusLabel: isFolded ? t('watch.poker.folded') : isAllIn ? t('watch.poker.allIn') : '',
+        isButton: Number(gs.button) === Number(seat),
+      }
+    }),
+  }
+}
+
+function buildLiars(view, t) {
+  const gs = view.gameState || {}
+  const remaining = gs.remaining_dice && typeof gs.remaining_dice === 'object' ? gs.remaining_dice : null
+  if (!remaining) return null
+  const seats = seatKeys(remaining)
+  if (!seats.length) return null
+  const total = seats.reduce((sum, seat) => sum + Math.max(0, Number(remaining[seat]) || 0), 0)
+  const bid = gs.current_bid && typeof gs.current_bid === 'object' ? gs.current_bid : {}
+  const quantity = Number(bid.quantity) || 0
+  const face = Number(bid.face_value) || 0
+  const hasBid = quantity > 0 && face > 0
+  const bidLabel = hasBid ? t('watch.liars.bid', { q: quantity, f: face }) : t('watch.liars.noBid')
+  return {
+    kind: 'liars',
+    bidLabel,
+    hasBid,
+    total,
+    totalLabel: t('watch.liars.total', { n: total }),
+    items: seats.length,
+    seats: seats.map((seat) => {
+      const name = seatName(view, seat)
+      const diceLeft = Math.max(0, Number(remaining[seat]) || 0)
+      return {
+        seat: Number(seat),
+        name,
+        winner: won(view, name),
+        diceLeft,
+        eliminated: diceLeft <= 0,
+        diceLabel: t('watch.liars.dice', { n: diceLeft }),
+      }
+    }),
+  }
+}
+
+function buildMafia(view, t) {
+  const gs = view.gameState || {}
+  const names = Array.isArray(view.seats) && view.seats.length
+    ? view.seats
+    : Array.isArray(view.players) ? view.players : []
+  if (!names.length) return null
+  const aliveRaw = Array.isArray(gs.alive_players) ? gs.alive_players : []
+  const aliveSet = new Set(aliveRaw.map(Number))
+  const aliveCount = aliveSet.size || names.length
+  const rolesRaw = gs.player_roles && typeof gs.player_roles === 'object' ? gs.player_roles : {}
+  const phaseRaw = String(gs.phase || view.phase || '').toUpperCase()
+  const phaseKey = {
+    NIGHT_MAFIA: 'nightMafia',
+    NIGHT_DOCTOR: 'nightDoctor',
+    NIGHT_DETECTIVE: 'nightDetective',
+    DAY_DISCUSSION: 'dayDiscussion',
+    DAY_VOTING: 'dayVoting',
+  }[phaseRaw] || 'unknown'
+  const winnerTeam = view.status === 'ended' && (view.winner === 'mafia' || view.winner === 'village')
+    ? view.winner
+    : ''
+  const day = Math.max(1, Number(gs.day_number) || 1)
+  const phaseLabel = t(`watch.mafia.phase.${phaseKey}`)
+  const aliveLabel = t('watch.mafia.alive', { n: aliveCount })
+  return {
+    kind: 'mafia',
+    phase: phaseRaw,
+    phaseKey,
+    phaseLabel,
+    headline: phaseLabel,
+    day,
+    dayLabel: t('watch.mafia.day', { n: day }),
+    aliveCount,
+    aliveLabel,
+    subline: aliveLabel,
+    winnerTeam,
+    endLabel: winnerTeam ? t('watch.mafia.winner', { team: t(`team.${winnerTeam}`) }) : '',
+    items: names.length,
+    seats: names.map((_, seat) => {
+      const name = String(names[seat] ?? seatName(view, seat))
+      const role = String(rolesRaw[seat] ?? rolesRaw[String(seat)] ?? '')
+      const team = role === 'Mafia' ? 'mafia' : role ? 'village' : ''
+      const alive = aliveSet.size ? aliveSet.has(seat) : true
+      const roleKey = role ? role.toLowerCase() : 'unknown'
+      return {
+        seat,
+        name,
+        alive,
+        eliminated: !alive,
+        role,
+        roleLabel: role ? t(`watch.mafia.role.${roleKey}`) : t('watch.mafia.unknown'),
+        team,
+        winner: winnerTeam ? team === winnerTeam : won(view, name),
+      }
+    }),
+  }
+}
+
+function buildBlotto(view, t) {
+  const gs = view.gameState || {}
+  const scores = gs.scores && typeof gs.scores === 'object' ? gs.scores : null
+  if (!scores) return null
+  const seats = seatKeys(scores)
+  if (!seats.length) return null
+  // 上游在结算完一轮后先把 current_round 加 1 再检查提前获胜；
+  // 终局时 current_round 是"下一轮"，展示时减回去并封顶 9。
+  const rawRound = Number(gs.current_round) || 1
+  const round = Math.min(9, Math.max(1, rawRound - (view.status === 'ended' ? 1 : 0)))
+  const roundLabel = t('watch.blotto.round', { n: round, max: 9 })
+  return {
+    kind: 'blotto',
+    round,
+    roundLabel,
+    headline: roundLabel,
+    subline: t('watch.blotto.sub'),
+    fields: ['A', 'B', 'C'].map((name) => ({ name })),
+    items: seats.length,
+    seats: seats.map((seat) => {
+      const name = seatName(view, seat)
+      const score = Math.max(0, Number(scores[seat]) || 0)
+      return {
+        seat: Number(seat),
+        name,
+        winner: won(view, name),
+        score,
+        scoreLabel: t('watch.blotto.score', { n: score }),
+      }
+    }),
+  }
+}
+
 /** @returns 专用 3D 场景模型；网格棋盘或未知状态返回 null，由调用方走原路径。 */
 export function buildArenaScene(view, t) {
   if (!view || typeof view !== 'object') return null
@@ -219,6 +399,14 @@ export function buildArenaScene(view, t) {
       return buildGops(view, t)
     case 'twenty-questions':
       return buildQuiz(view, t)
+    case 'texas-holdem':
+      return buildPoker(view, t)
+    case 'liars-dice':
+      return buildLiars(view, t)
+    case 'secret-mafia':
+      return buildMafia(view, t)
+    case 'colonel-blotto':
+      return buildBlotto(view, t)
     default:
       return null
   }

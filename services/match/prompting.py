@@ -138,6 +138,55 @@ PROFILES: dict[str, PromptProfile] = {
         "只走己方棋子：沿八个方向前进一步到空格，或任意方向跳过相邻敌子"
         "落到紧后的空格吃子；不要伪造坐标，优先能直接吃子的走法。",
     ),
+    "chess": PromptProfile(
+        "chess",
+        "perfect-info",
+        "将死对方国王",
+        "只走合法列表里的 UCI 着法（如 [e2e4]）；优先将军、吃子与保护国王，"
+        "不要假设对手会失误，不要输出 SAN 或自然语言。",
+    ),
+    "texas-holdem": PromptProfile(
+        "texas-holdem",
+        "imperfect-info",
+        "在有限手数内赢下最多筹码",
+        "只使用自己的底牌、公共牌与公开下注信息；不得声称知道对手底牌或未来公共牌；"
+        "只选合法动作 token，下注不要超过自己的筹码。",
+    ),
+    "liars-dice": PromptProfile(
+        "liars-dice",
+        "bluffing",
+        "成为最后存活的玩家",
+        "只知道自己摇出的骰子；新叫价必须严格高于当前叫价（数量或点数不能降低），"
+        "没有把握时开骰 [Call]，不要编造对手骰子。",
+    ),
+    "ultimate-tictactoe": PromptProfile(
+        "ultimate-tictactoe",
+        "strategy",
+        "赢下更多小棋盘并连线三个小棋盘",
+        "若 next_micro_board 指定了小棋盘，必须在该小棋盘内落子；"
+        "动作用 [macro,micro]（两个 0–8 数字），优先争夺能锁定胜局的小棋盘。",
+    ),
+    "lines-of-action": PromptProfile(
+        "lines-of-action",
+        "territory",
+        "把己方所有棋子连成八邻接的一体",
+        "走子距离必须等于出发格所在直线上的棋子总数；可越过己子、不可越过敌子；"
+        "落点不能是己子，优先能收拢己方或吃子的走法。",
+    ),
+    "secret-mafia": PromptProfile(
+        "secret-mafia",
+        "social-deduction",
+        "帮助自己的阵营获胜（村民淘汰全部黑手党，或黑手党达到人数均势）",
+        "只使用自己的身份、队友与公开对话；夜晚与投票必须选合法存活目标，"
+        "白天讨论用一句自然语言发言，可以陈述、质疑或辩护，但不得声称读取他人隐藏身份。",
+    ),
+    "colonel-blotto": PromptProfile(
+        "colonel-blotto",
+        "game-theory",
+        "在 9 轮资源分配中赢下更多战场",
+        "每轮把恰好 20 个单位分配到 A/B/C 三个战场，总和必须为 20；"
+        "不要重复固定套路，可根据前几轮对手分配调整。",
+    ),
 }
 
 _FALLBACK = PromptProfile(

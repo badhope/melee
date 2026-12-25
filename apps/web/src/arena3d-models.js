@@ -18,6 +18,10 @@ export const SPECIAL_SCENE_SIZES = {
   gops: 7.6,
   nim: 6.9,
   quiz: 8.6,
+  poker: 7.4,
+  liars: 7.2,
+  mafia: 7.9,
+  blotto: 7.4,
 }
 
 export const SPECIAL_FOCUS_Y = {
@@ -27,6 +31,10 @@ export const SPECIAL_FOCUS_Y = {
   gops: 0.3,
   nim: 0.35,
   quiz: 2.15,
+  poker: 0.35,
+  liars: 0.25,
+  mafia: 0.4,
+  blotto: 0.35,
 }
 
 function rr(ctx, x, y, w, h, r) {
@@ -891,6 +899,388 @@ function buildQuiz(group, model, { css }) {
   group.add(ring)
 }
 
+function seatRing(count, rx, rz) {
+  if (count <= 1) return [{ x: 0, z: 1.2 }]
+  if (count === 2) return [{ x: -rx, z: 1.1 }, { x: rx, z: 1.1 }]
+  if (count === 3) return [{ x: -rx, z: 1.0 }, { x: rx, z: 1.0 }, { x: 0, z: -rz }]
+  if (count === 4) return [{ x: -rx, z: 1.1 }, { x: rx, z: 1.1 }, { x: -rx, z: -rz }, { x: rx, z: -rz }]
+  // 偶数人数时错开半步，避免一张椅子正对镜头挡住桌心。
+  const offset = count % 2 === 0 ? Math.PI / count : 0
+  return Array.from({ length: count }, (_, index) => {
+    const angle = HALF_PI + offset + (index / count) * Math.PI * 2
+    return { x: Math.cos(angle) * rx, z: Math.sin(angle) * rz }
+  })
+}
+
+function addSeatBase(group, { x, z, team, winner, dim, css }) {
+  const cushion = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.8, 0.9, 0.09, 48),
+    new THREE.MeshStandardMaterial({
+      color: css('--a3-pod'),
+      metalness: 0.46,
+      roughness: 0.5,
+      transparent: Boolean(dim),
+      opacity: dim ? 0.32 : 1,
+      emissive: new THREE.Color(team),
+      emissiveIntensity: dim ? 0.02 : 0.14,
+    }),
+  )
+  cushion.position.set(x, -0.02, z)
+  cushion.receiveShadow = true
+  group.add(cushion)
+  const rim = new THREE.Mesh(
+    new THREE.TorusGeometry(0.82, 0.032, 8, 48),
+    new THREE.MeshBasicMaterial({ color: team, transparent: true, opacity: dim ? 0.25 : 0.72 }),
+  )
+  rim.rotation.x = HALF_PI
+  rim.position.set(x, 0.03, z)
+  group.add(rim)
+  if (winner) {
+    const halo = new THREE.Mesh(
+      new THREE.TorusGeometry(0.98, 0.036, 8, 56),
+      new THREE.MeshBasicMaterial({ color: css('--a3-gold'), transparent: true, opacity: 0.92 }),
+    )
+    halo.rotation.x = HALF_PI
+    halo.position.set(x, 0.04, z)
+    group.add(halo)
+  }
+}
+
+function buildPoker(group, model, { css, teamColors }) {
+  const root = new THREE.Group()
+  root.rotation.y = CAMERA_YAW
+  group.add(root)
+  addStageDisc(root, 4.9, css)
+  addTable(root, 4.15, css)
+  addSprite(root, model.roundLabel, { x: 0, y: 2.72, z: -2.85, color: css('--a3-cyan-soft'), height: 0.34, maxWidth: 3.2, font: 700 })
+  addSprite(root, model.stageLabel, { x: 0, y: 2.22, z: -2.85, color: css('--a3-gold'), height: 0.48, maxWidth: 3.6, font: 800 })
+
+  const cardZ = -1.18
+  model.community.forEach((card, index) => {
+    const x = spreadX(index, 5, 1.02)
+    const slot = new THREE.Mesh(
+      new THREE.BoxGeometry(0.86, 0.05, 1.2),
+      new THREE.MeshStandardMaterial({ color: css('--a3-pod'), metalness: 0.35, roughness: 0.55, transparent: true, opacity: 0.85 }),
+    )
+    slot.position.set(x, 0.03, cardZ)
+    slot.receiveShadow = true
+    root.add(slot)
+    const edges = new THREE.LineSegments(
+      new THREE.EdgesGeometry(slot.geometry),
+      new THREE.LineBasicMaterial({ color: css('--a3-gold'), transparent: true, opacity: card ? 0.5 : 0.2 }),
+    )
+    edges.position.copy(slot.position)
+    root.add(edges)
+    if (card) {
+      const red = card.suit === '♥' || card.suit === '♦'
+      const face = makeFaceCard(card.label, red ? css('--a3-chip-red') : css('--a3-gold'), css, 0.78, 1.1)
+      face.position.set(x, 0.12, cardZ)
+      face.rotation.set(-HALF_PI, 0, 0)
+      root.add(face)
+    }
+  })
+
+  const potZ = 0.35
+  const potPlate = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.72, 0.8, 0.05, 40),
+    new THREE.MeshStandardMaterial({ color: css('--a3-stage'), metalness: 0.45, roughness: 0.5 }),
+  )
+  potPlate.position.set(0, -0.02, potZ)
+  potPlate.receiveShadow = true
+  root.add(potPlate)
+  const potRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.71, 0.03, 8, 48),
+    new THREE.MeshBasicMaterial({ color: css('--a3-gold'), transparent: true, opacity: 0.72 }),
+  )
+  potRing.rotation.x = HALF_PI
+  potRing.position.set(0, 0.01, potZ)
+  root.add(potRing)
+  const potChips = Math.min(10, Math.max(1, Math.floor(model.pot / 30)))
+  for (let i = 0; i < potChips; i += 1) {
+    const chip = makeChip(i % 2 ? css('--a3-chip-red') : css('--a3-chip-gold'), css, 0.3, 0.055)
+    chip.position.set(0, 0.02 + i * 0.052, potZ)
+    root.add(chip)
+  }
+  addSprite(root, model.potLabel, { x: 0, y: 0.9, z: potZ + 0.15, color: css('--a3-gold'), height: 0.32, maxWidth: 2.4, font: 800 })
+
+  const slots = seatRing(model.seats.length, 3.05, 1.9)
+  model.seats.forEach((seat, index) => {
+    const { x, z } = slots[index]
+    const team = teamColors[index % teamColors.length]
+    addSeatBase(root, { x, z, team, winner: seat.winner, dim: seat.folded, css })
+    if (seat.isButton) {
+      const button = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.18, 0.18, 0.06, 24),
+        new THREE.MeshStandardMaterial({ color: css('--a3-gold'), metalness: 0.5, roughness: 0.35 }),
+      )
+      button.position.set(x + (x < 0 ? 0.9 : -0.9), 0.05, z + 0.3)
+      root.add(button)
+    }
+    const stacks = Math.min(7, Math.max(1, Math.floor(seat.chipsValue / 180)))
+    for (let c = 0; c < stacks; c += 1) {
+      const chip = makeChip(c % 2 ? css('--a3-cyan') : css('--a3-gold'), css, 0.18, 0.05)
+      chip.position.set(x + (x < 0 ? -0.48 : 0.48), 0.01 + c * 0.05, z + 0.2)
+      root.add(chip)
+    }
+    addSprite(root, seat.name, {
+      x,
+      y: 1.86,
+      z: z + 0.05,
+      color: seat.winner ? css('--a3-gold') : seat.folded ? css('--a3-faint') : css('--a3-white'),
+      height: 0.4,
+      maxWidth: 2.4,
+      font: 800,
+    })
+    addSprite(root, seat.chipsLabel, {
+      x,
+      y: 1.44,
+      z: z + 0.18,
+      color: seat.folded ? css('--a3-faint') : css('--a3-dim'),
+      height: 0.25,
+      maxWidth: 2.1,
+      font: 600,
+    })
+    const note = seat.statusLabel || seat.betLabel
+    if (note) {
+      addSprite(root, note, {
+        x,
+        y: 1.04,
+        z: z + 0.32,
+        color: seat.folded ? css('--a3-faint') : css('--a3-cyan-soft'),
+        height: 0.24,
+        maxWidth: 2.0,
+        font: 700,
+      })
+    }
+  })
+}
+
+function buildLiars(group, model, { css, teamColors }) {
+  const root = new THREE.Group()
+  root.rotation.y = CAMERA_YAW
+  group.add(root)
+  addStageDisc(root, 4.85, css)
+  addTable(root, 4.15, css)
+  const plate = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.28, 1.42, 0.08, 56),
+    new THREE.MeshStandardMaterial({ color: css('--a3-pod'), metalness: 0.48, roughness: 0.44 }),
+  )
+  plate.position.set(0, 0.0, 0)
+  plate.receiveShadow = true
+  root.add(plate)
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(1.25, 0.04, 8, 64),
+    new THREE.MeshBasicMaterial({ color: css('--a3-gold'), transparent: true, opacity: model.hasBid ? 0.9 : 0.42 }),
+  )
+  ring.rotation.x = HALF_PI
+  ring.position.set(0, 0.07, 0)
+  root.add(ring)
+  addSprite(root, model.bidLabel, {
+    x: 0,
+    y: 1.55,
+    z: -0.75,
+    color: model.hasBid ? css('--a3-gold') : css('--a3-dim'),
+    height: 0.5,
+    maxWidth: 3.2,
+    font: 800,
+  })
+  addSprite(root, model.totalLabel, { x: 0, y: 1.1, z: -0.75, color: css('--a3-cyan-soft'), height: 0.3, maxWidth: 2.8, font: 600 })
+
+  const slots = seatRing(model.seats.length, 3.15, 1.95)
+  model.seats.forEach((seat, index) => {
+    const { x, z } = slots[index]
+    const team = teamColors[index % teamColors.length]
+    addSeatBase(root, { x, z, team, winner: seat.winner, dim: seat.eliminated, css })
+    const cup = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.3, 0.38, 0.48, 28),
+      new THREE.MeshStandardMaterial({
+        color: seat.eliminated ? css('--a3-line') : css('--a3-pod'),
+        metalness: 0.5,
+        roughness: 0.42,
+        emissive: new THREE.Color(team),
+        emissiveIntensity: seat.eliminated ? 0 : 0.12,
+      }),
+    )
+    cup.position.set(x, 0.25, z - 0.1)
+    cup.castShadow = true
+    root.add(cup)
+    const cupRim = new THREE.Mesh(
+      new THREE.TorusGeometry(0.3, 0.03, 8, 32),
+      new THREE.MeshBasicMaterial({ color: seat.eliminated ? css('--a3-line') : team, transparent: true, opacity: seat.eliminated ? 0.5 : 0.9 }),
+    )
+    cupRim.rotation.x = HALF_PI
+    cupRim.position.set(x, 0.5, z - 0.1)
+    root.add(cupRim)
+    const pips = Math.min(seat.diceLeft, 5)
+    for (let d = 0; d < pips; d += 1) {
+      const die = new THREE.Mesh(
+        new THREE.BoxGeometry(0.12, 0.12, 0.12),
+        new THREE.MeshStandardMaterial({ color: css('--a3-white'), metalness: 0.25, roughness: 0.4, emissive: new THREE.Color(team), emissiveIntensity: 0.2 }),
+      )
+      die.position.set(x + spreadX(d, pips, 0.18), 0.16, z + 0.48)
+      die.rotation.y = d * 0.5
+      root.add(die)
+    }
+    addSprite(root, seat.name, {
+      x,
+      y: 1.72,
+      z: z + 0.1,
+      color: seat.winner ? css('--a3-gold') : seat.eliminated ? css('--a3-faint') : css('--a3-white'),
+      height: 0.4,
+      maxWidth: 2.4,
+      font: 800,
+    })
+    addSprite(root, seat.diceLabel, {
+      x,
+      y: 1.28,
+      z: z + 0.1,
+      color: seat.eliminated ? css('--a3-faint') : css('--a3-dim'),
+      height: 0.26,
+      maxWidth: 2.0,
+      font: 600,
+    })
+  })
+}
+
+function buildMafia(group, model, { css, teamColors }) {
+  const root = new THREE.Group()
+  root.rotation.y = CAMERA_YAW
+  group.add(root)
+  addStageDisc(root, 5.25, css)
+  addTable(root, 4.4, css)
+  addSprite(root, model.dayLabel, { x: 0, y: 4.0, z: -1.9, color: css('--a3-cyan-soft'), height: 0.3, maxWidth: 2.6, font: 700 })
+  addSprite(root, model.headline, { x: 0, y: 3.48, z: -1.9, color: css('--a3-gold'), height: 0.46, maxWidth: 4.6, font: 800 })
+  addSprite(root, model.subline, { x: 0, y: 3.05, z: -1.9, color: css('--a3-white'), height: 0.27, maxWidth: 2.8, font: 600 })
+  if (model.endLabel) {
+    addSprite(root, model.endLabel, { x: 0, y: 2.64, z: -1.9, color: css('--a3-gold'), height: 0.32, maxWidth: 3.6, font: 800 })
+  }
+
+  const moon = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.02, 1.08, 0.07, 56),
+    new THREE.MeshStandardMaterial({
+      color: css('--a3-stage'),
+      metalness: 0.5,
+      roughness: 0.45,
+      emissive: new THREE.Color(model.phaseKey.startsWith('night') ? css('--a3-cyan') : css('--a3-gold')),
+      emissiveIntensity: 0.18,
+    }),
+  )
+  moon.position.set(0, 0.02, 0)
+  moon.receiveShadow = true
+  root.add(moon)
+  const moonRing = new THREE.Mesh(
+    new THREE.TorusGeometry(1.0, 0.04, 8, 64),
+    new THREE.MeshBasicMaterial({ color: model.phaseKey.startsWith('night') ? css('--a3-cyan') : css('--a3-gold'), transparent: true, opacity: 0.75 }),
+  )
+  moonRing.rotation.x = HALF_PI
+  moonRing.position.set(0, 0.08, 0)
+  root.add(moonRing)
+
+  const slots = seatRing(model.seats.length, 3.6, 2.25)
+  model.seats.forEach((seat, index) => {
+    const { x, z } = slots[index]
+    const team = teamColors[index % teamColors.length]
+    addSeatBase(root, { x, z, team, winner: seat.winner, dim: seat.eliminated, css })
+    if (!seat.alive) {
+      const cross = new THREE.Mesh(
+        new THREE.BoxGeometry(1.0, 0.05, 0.07),
+        new THREE.MeshBasicMaterial({ color: css('--a3-chip-red'), transparent: true, opacity: 0.72 }),
+      )
+      cross.position.set(x, 0.11, z)
+      cross.rotation.y = Math.PI / 4
+      root.add(cross)
+    }
+    addSprite(root, seat.name, {
+      x,
+      y: 1.68,
+      z: z + 0.08,
+      color: seat.winner ? css('--a3-gold') : seat.alive ? css('--a3-white') : css('--a3-faint'),
+      height: 0.38,
+      maxWidth: 2.2,
+      font: 800,
+    })
+    if (seat.role) {
+      addSprite(root, seat.roleLabel, {
+        x,
+        y: 1.24,
+        z: z + 0.18,
+        color: seat.team === 'mafia' ? css('--a3-chip-red') : css('--a3-cyan-soft'),
+        height: 0.26,
+        maxWidth: 2.0,
+        font: 700,
+      })
+    }
+  })
+}
+
+function buildBlotto(group, model, { css, teamColors }) {
+  const root = new THREE.Group()
+  root.rotation.y = CAMERA_YAW
+  group.add(root)
+  addStageDisc(root, 4.9, css)
+  addTable(root, 4.15, css)
+  addSprite(root, model.headline, { x: 0, y: 2.65, z: -2.65, color: css('--a3-gold'), height: 0.44, maxWidth: 4.0, font: 800 })
+  addSprite(root, model.subline, { x: 0, y: 2.18, z: -2.65, color: css('--a3-cyan-soft'), height: 0.28, maxWidth: 4.4, font: 600 })
+
+  model.fields.forEach((field, index) => {
+    const x = spreadX(index, model.fields.length, 1.45)
+    const height = 1.05 + index * 0.08
+    const pillar = new THREE.Mesh(
+      new THREE.BoxGeometry(0.78, height, 0.78),
+      new THREE.MeshStandardMaterial({
+        color: css('--a3-pod'),
+        metalness: 0.52,
+        roughness: 0.4,
+        emissive: new THREE.Color(css('--a3-gold')),
+        emissiveIntensity: 0.08,
+      }),
+    )
+    pillar.position.set(x, height / 2 - 0.05, -0.55)
+    pillar.castShadow = true
+    pillar.receiveShadow = true
+    root.add(pillar)
+    const edges = new THREE.LineSegments(
+      new THREE.EdgesGeometry(pillar.geometry),
+      new THREE.LineBasicMaterial({ color: css('--a3-gold'), transparent: true, opacity: 0.52 }),
+    )
+    edges.position.copy(pillar.position)
+    root.add(edges)
+    const top = new THREE.Mesh(
+      new THREE.TorusGeometry(0.4, 0.035, 8, 40),
+      new THREE.MeshBasicMaterial({ color: css('--a3-cyan'), transparent: true, opacity: 0.72 }),
+    )
+    top.rotation.x = HALF_PI
+    top.position.set(x, height - 0.03, -0.55)
+    root.add(top)
+    addSprite(root, field.name, { x, y: height + 0.45, z: -0.55, color: css('--a3-white'), height: 0.55, maxWidth: 0.9, font: 800 })
+  })
+
+  const slots = seatRing(model.seats.length, 3.0, 1.8)
+  model.seats.forEach((seat, index) => {
+    const { x, z } = slots[index]
+    const team = teamColors[index % teamColors.length]
+    addSeatBase(root, { x, z, team, winner: seat.winner, dim: false, css })
+    addSprite(root, seat.name, {
+      x,
+      y: 1.52,
+      z: z + 0.12,
+      color: seat.winner ? css('--a3-gold') : css('--a3-white'),
+      height: 0.4,
+      maxWidth: 2.4,
+      font: 800,
+    })
+    addSprite(root, seat.scoreLabel, {
+      x,
+      y: 1.06,
+      z: z + 0.26,
+      color: css('--a3-dim'),
+      height: 0.27,
+      maxWidth: 2.0,
+      font: 600,
+    })
+  })
+}
+
 export function buildSpecialScene(group, model, ctx) {
   switch (model.kind) {
     case 'codenames':
@@ -910,6 +1300,18 @@ export function buildSpecialScene(group, model, ctx) {
       break
     case 'quiz':
       buildQuiz(group, model, ctx)
+      break
+    case 'poker':
+      buildPoker(group, model, ctx)
+      break
+    case 'liars':
+      buildLiars(group, model, ctx)
+      break
+    case 'mafia':
+      buildMafia(group, model, ctx)
+      break
+    case 'blotto':
+      buildBlotto(group, model, ctx)
       break
     default:
       break

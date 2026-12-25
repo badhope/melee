@@ -261,7 +261,7 @@ def test_quota_exhausted_returns_429(client, monkeypatch):
     assert "配额" in second.text
 
 def test_invalid_game_and_player_count(client):
-    bad_game = client.post("/matches", json={"game": "chess", "players": [{"id": "A"}, {"id": "B"}]})
+    bad_game = client.post("/matches", json={"game": "not-a-real-game", "players": [{"id": "A"}, {"id": "B"}]})
     assert bad_game.status_code == 400
     assert "暂不支持" in bad_game.text
 

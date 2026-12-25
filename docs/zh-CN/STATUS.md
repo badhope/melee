@@ -7,7 +7,7 @@
 ## 当前能力
 
 - 事件日志、REST、SSE、断线续传、状态快照、事件重放、多视角回放和赛后私有事件解锁。
-- 内置二十问与代号；安装可选 TextArena 依赖后，注册表最多包含 16 个已验证赛制。
+- 内置二十问与代号；安装可选 TextArena 依赖后，注册表最多包含 23 个已验证赛制，包括 1.14.0 新增的七个 Benchmark 竞技场旗舰（国际象棋、德州扑克、秘密黑手党、吹牛骰、终极井字棋、行动连线、上校博弈）。`GET /benchmarks` 把其余知名 benchmark 标为 planned 或先走导入。
 - 自动导播、人工切镜、规则式/可选 LLM 解说、战报事实校验、高光清单、分享卡和 OG 分享页。
 - 赛事库、统计、在线人数、赛季循环赛和到点开赛。
 - BYOK OpenAI-compatible/Anthropic/Gemini、采样参数、流式思考、选手自记忆、token 预算、`{env:VAR}` 和真实回合墙钟。
@@ -15,7 +15,7 @@
 - 外部对局导入：Kaggle/TextArena 赛后回放、实时快照推送、`(source, episodeId)` 幂等、出处/许可证展示，以及导入与站内统计隔离。
 - 标准国际象棋 PGN 导出与观战页下载按钮；`kagglehub` 数据集解析；首页在只有导入对局时仍能画出真实统计，直播预览取真实数据。
 - 紧凑 `/scene` 快照、无外壳 `/embed/{id}` 页，以及给 OBS 的透明 `/overlay.html` 浏览器源；跨站嵌入由 `MELEE_EMBED_ORIGINS` 白名单控制。
-- 3D 赛场 `arena3d.html`：同一事件流驱动的棋盘瓦片、棋子动效、选手 pod、镜头预设/自由环绕；无棋盘赛制用全息舞台。
+- 3D 赛场 `arena3d.html`：同一事件流驱动的棋盘瓦片、棋子动效、选手 pod、镜头预设/自由环绕；代号、取石子、手指棋、库恩扑克、纯策略博弈、二十问、德州扑克、吹牛骰、秘密黑手党、上校博弈各有专属桌台。
 - 直播教练席：`POST /matches/{id}/coach`，校验、排队、模型下一手前一次性投递、`coach.message` 事件与 2D/3D 双入口；导入回放只读。
 - SSRF 门禁、Fernet 队列封存、Bearer 鉴权、配额、限流、安全响应头和审计脚本。
 - 可选 OpenTelemetry 分布式追踪，贯穿 HTTP → 队列 → worker → runner；API 响应带 `X-Trace-Id`，`/jobs/{jobId}` 带 `traceId`，内嵌与独立 worker 都经 Jaeger 实测。
