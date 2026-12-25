@@ -38,12 +38,22 @@ def test_non_http_schemes_are_rejected(url):
 
 
 def test_public_endpoint_is_allowed(monkeypatch):
-    # 用真实公网域名解析；CI 无网时跳过而不是假通过
-    try:
-        result = check_base_url("https://api.openai.com/v1")
-    except OutboundAddressError as exc:
-        pytest.skip(f"无法解析公网域名：{exc}")
+    # 不依赖真实 DNS：fake-IP / Teredo 隧道会把公网域名解析到
+    # ipaddress 判为非公网的网段，让这条放行用例随机跳过或变红。
+    import socket
+
+    from services.match import outbound
+
+    seen: list[str] = []
+
+    def _resolve(host, port, *args, **kwargs):
+        seen.append(host)
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", port))]
+
+    monkeypatch.setattr(outbound.socket, "getaddrinfo", _resolve)
+    result = check_base_url("https://api.openai.com/v1")
     assert result == "https://api.openai.com/v1"
+    assert seen == ["api.openai.com"]
 
 
 def test_private_endpoints_can_be_enabled_explicitly(monkeypatch):

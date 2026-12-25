@@ -17,6 +17,30 @@ from services.match.settings import reset_settings, settings
 from .support import create, wait_ended
 
 
+@pytest.fixture(autouse=True)
+def _deterministic_dns(monkeypatch):
+    """把公网域名的解析钉成确定地址，本机回环地址照常解析。
+
+    本机网络可能把 api.openai.com 解析进 fake-IP（198.18.0.0/15）
+    或 Teredo（2001::/32）等 ipaddress 视为非公网的网段，SSRF 校验
+    随之拒绝合法 baseUrl，这些不测 DNS 的用例就会随机红。
+    SSRF 语义本身由 test_outbound 与 test_resilience 专项覆盖。
+    """
+    import socket as _socket
+
+    from services.match import outbound as _outbound
+
+    _real = _socket.getaddrinfo
+
+    def _public(host, *args, **kwargs):
+        text = str(host)
+        if text in {"127.0.0.1", "::1", "localhost"} or text.startswith("127."):
+            return _real(host, *args, **kwargs)
+        return _real("93.184.216.34", *args, **kwargs)
+
+    monkeypatch.setattr(_outbound.socket, "getaddrinfo", _public)
+
+
 class _Receiver(http.server.BaseHTTPRequestHandler):
     received: list = []
     fail_first = 0
