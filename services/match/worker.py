@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
-from . import workqueue
+from . import tracing, workqueue
 from .agents.scripted import GreedyAgent
 from .clips import build_clips
 from .db import connect
@@ -419,6 +419,11 @@ class Worker:
     def __init__(self, db_path: str | Path, config: WorkerConfig | None = None) -> None:
         self.db_path = db_path
         self.config = config or WorkerConfig()
+        # 独立 worker 进程（python -m services.match.worker）不经过 API 进程的
+        # create_app，必须在这里自己初始化 OTLP exporter；否则 trace_parent
+        # 虽然从队列恢复出来了，span 全是空实现，Jaeger 里看不到 runner 段。
+        # 已初始化过（内嵌 worker / 测试注入 exporter）时 configure_tracing 幂等复用。
+        tracing.configure_tracing()
         self.owner = owner_id()
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
@@ -506,10 +511,33 @@ class Worker:
         renewer.start()
 
         handler = HANDLERS.get(job.kind)
+        # 任务 span 是 HTTP 建场请求（经 queue.publish）的子 span：
+        # traceparent 从数据库列恢复，跨进程也能接上同一条 trace。
+        span_attributes: dict[str, Any] = {
+            "messaging.system": "melee-sqlite",
+            "messaging.operation": "process",
+            "melee.job.id": job.job_id,
+            "melee.job.kind": job.kind,
+            "melee.job.attempt": job.attempts,
+            "melee.worker.owner": self.owner,
+        }
+        match_id = job.payload.get("matchId")
+        if isinstance(match_id, str) and match_id:
+            span_attributes["melee.match.id"] = match_id
+        parent_context = tracing.context_from_traceparent(job.trace_parent)
         try:
-            if handler is None:
-                raise RuntimeError(f"未知任务类型：{job.kind}")
-            handler(self.db_path, job.payload)
+            with tracing.span(
+                tracing.SPAN_JOB_PROCESS, context=parent_context, kind="consumer", **span_attributes
+            ) as job_span:
+                try:
+                    if handler is None:
+                        raise RuntimeError(f"未知任务类型：{job.kind}")
+                    handler(self.db_path, job.payload)
+                except Exception as exc:
+                    tracing.mark_error(job_span, exc)
+                    raise
+                else:
+                    job_span.set_attribute("melee.job.outcome", "done")
         # aqg: top-level boundary
         except Exception as exc:  # noqa: BLE001 - 任务失败要落库，不能杀死轮询
             self.failed += 1

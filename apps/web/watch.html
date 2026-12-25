@@ -73,8 +73,12 @@
             <span class="t" id="panelTitle" data-i18n="watch.history.title">Public questions</span>
             <span class="n" id="panelMeta"></span>
             <div class="bar"><i id="bar" style="width:100%"></i></div>
+            <button class="zoomReset" id="zoomReset" type="button" hidden
+              data-i18n-attr="aria-label:watch.board.zoomReset|title:watch.board.zoomReset">1.0×</button>
           </div>
-          <div class="history" id="historyList"></div>
+          <div class="history" id="historyList">
+            <div class="zoomContent" id="zoomContent"></div>
+          </div>
         </div>
         <div class="coachbox" id="coachPanel" hidden>
           <div class="coach-head">
@@ -122,6 +126,7 @@
     <div class="tlmeta">
       <span id="tlClock" class="mono">00:00 / 00:00</span>
       <span class="muted" data-i18n="watch.timelineHint">The timeline is scaled to real match time; orange dots are director cuts — click one to jump there</span>
+      <span class="muted gestureHint" data-i18n="watch.gestureHint">Pinch the board to zoom · swipe left/right to switch match</span>
     </div>
 
     <div class="ctrl">

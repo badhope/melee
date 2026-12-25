@@ -6,15 +6,13 @@ Every item here has a **checkable acceptance criterion**. If you cannot test it,
 
 Versioning is [semantic](https://semver.org/): the current release line is **1.x**. A minor bump adds capability without breaking the event contract; a major bump would change the event schema or the API in a way existing clients cannot follow.
 
-## Next (1.13)
+## Next (1.14)
 
-The 1.10–1.12 lines shipped the coach deck, the 3D arena, prompt protocols, the broadcast identity and four more games (see [CHANGELOG](../CHANGELOG.md)); the items below carried over unchanged.
+The 1.10–1.13 lines shipped the coach deck, the 3D arena, prompt protocols, the broadcast identity, four more games, distributed tracing and mobile replay gestures (see [CHANGELOG](../CHANGELOG.md)). One item remains open: its code-side hook is ready, but issuing a code-signing certificate is outside the repository.
 
 | Item | Why | Acceptance |
 |---|---|---|
-| Distributed tracing | Only request-level metrics exist; slow requests across worker/queue cannot be located | An OpenTelemetry trace_id follows HTTP → queue → runner and a single match's full path is visible in Jaeger |
-| Mobile replay gestures | Only timeline dragging today | Pinch to zoom the board, swipe left/right to change match |
-| Signed installer | Installer exists but is unsigned; Windows SmartScreen still warns | SignPath or equivalent certificate on `melee-setup.exe`; download runs without a warning |
+| Signed installer | Installer exists but is still unsigned, so Windows SmartScreen warns. `scripts/sign_windows.py` is wired into both Windows builds and signs + verifies when `MELEE_SIGN_CERT` / `MELEE_SIGN_PASSWORD` are present; no certificate is available yet | SignPath Foundation or an equivalent certificate on `melee-setup.exe`; download runs without a warning |
 
 ## Explicitly out of scope
 
@@ -26,6 +24,13 @@ These are decisions, not backlog. Re-adding them needs a new rationale.
 - Season points for multi-team formats — the standings model assumes two sides.
 
 ## Released
+
+### 1.13.0 — 2026-12-25
+
+| Item | Acceptance | Result |
+|---|---|---|
+| Distributed tracing | An OpenTelemetry trace_id follows HTTP → queue → runner and a single match's full path is visible in Jaeger | Opt-in `MELEE_TRACING=otlp`; `X-Trace-Id` on HTTP, `traceId` on `/jobs/{id}`, `traceparent` in `jobs.trace_parent` (migration 6); spans from HTTP through `melee.queue.publish`, `melee.job.process`, `melee.match.play`, `melee.match.turn`, `melee.agent.act`; verified in Jaeger with 22 spans on one trace for both the inline and a standalone worker (`test_tracing.py`) |
+| Mobile replay gestures | Pinch to zoom the board, swipe left/right to change match | Pinch 1×–2.5× around the focal point, one-finger pan while zoomed, reset button/double-tap reset, left/right swipe switches adjacent ended matches with wrap-around; `gestures.test.mjs` (7 tests) and eight CDP touch checks in `audit_ui.py` at 390×844 |
 
 ### 1.12.0 — 2026-12-25
 

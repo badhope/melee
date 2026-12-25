@@ -114,7 +114,7 @@ sqlite3 /data/match.db ".backup '/backup/match-$(date +%F).db'"
 
 建议 cron 每日一次，保留 7 天。
 
-## 健康检查与指标
+## 健康检查、指标与追踪
 
 | 端点 | 用途 | 典型用法 |
 |---|---|---|
@@ -131,6 +131,25 @@ sqlite3 /data/match.db ".backup '/backup/match-$(date +%F).db'"
 | 任务积压 | `melee_jobs_total{status="pending"} > 20` 持续 10 分钟 | 加 worker 或查卡住的任务 |
 | 任务失败 | `melee_jobs_total{status="failed"} > 0` | `GET /jobs?status=failed` 看 `lastError` |
 | 延迟劣化 | p95 `http_request_duration_highr_seconds` > 2s | 看慢查询 / 磁盘 |
+
+分布式追踪默认关闭；配置 OTLP HTTP 端点即可开启：
+
+```bash
+MELEE_TRACING=otlp \
+MELEE_TRACING_ENDPOINT=http://127.0.0.1:4318/v1/traces \
+python scripts/serve.py --host 0.0.0.0 --port 8099
+```
+
+开启后每个 `POST /matches` 响应带 `X-Trace-Id`，`GET /jobs/{jobId}` 返回同一个 `traceId`。W3C `traceparent` 存在 `jobs.trace_parent`，独立进程的 worker 会据此恢复父上下文、继续同一条 trace，因此独立 worker 也要配相同的 `MELEE_TRACING` / `MELEE_TRACING_ENDPOINT`。一场比赛会依次出现 `POST /matches` → `melee.queue.publish` → `melee.job.process` → `melee.match.play` → `melee.match.turn` → `melee.agent.act`；失败置 ERROR 并记录异常。API 与 worker 想在 Jaeger 里分开显示时，用 `MELEE_TRACING_SERVICE_NAME` 区分。
+
+Compose 里可用可选 profile 启动 Jaeger（UI 端口 16686，OTLP HTTP 端口 4318）：
+
+```bash
+MELEE_TRACING=otlp docker compose --profile tracing up --build
+# 打开 http://127.0.0.1:16686，按 trace id 搜索
+```
+
+`/metrics`、`/metrics/business`、`/health`、`/ops/health` 默认不建 server span（可用 `MELEE_TRACING_EXCLUDED_URLS` 调整）。collector 挂掉时只记警告，不阻断比赛。
 
 ## 回滚
 

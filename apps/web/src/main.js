@@ -12,6 +12,8 @@ import {
   renderArena, renderSides, renderStatus, renderTimeline, currentCue, onSeek, resetTimelineCache,
 } from './watch/render.js'
 import { createPlayer } from './watch/player.js'
+import { pickAdjacent } from './watch/gestures.js'
+import { createTouchControls } from './watch/touch.js'
 import { appendToTimeline, buildTimeline, cursorAt, elapsedAt, formatClock, marksOf, ratioAt } from './watch/timeline.js'
 import { trapFocus } from './a11y.js'
 import { applyI18n, getLang, resolveLang, setLang, t } from './i18n.js'
@@ -63,6 +65,41 @@ const player = createPlayer({
   getEvents: () => events,
   render: () => render(),
 })
+
+// 移动端回放手势：棋盘双指捏合缩放、页面左右横滑切场。
+// 触控逻辑在 watch/touch.js（纯计算在 gestures.js），这里只接业务回调。
+let switchingMatch = false
+const touchControls = createTouchControls({
+  viewport: el('historyList'),
+  content: el('zoomContent'),
+  resetButton: el('zoomReset'),
+  swipeRoot: el('frame'),
+  onSwipe: (direction) => changeMatchByDirection(direction),
+  canSwipe: () =>
+    Boolean(currentMatchId) &&
+    !switchingMatch &&
+    !el('endcard').classList.contains('on') &&
+    !el('clipPanel').classList.contains('on'),
+})
+
+async function changeMatchByDirection(direction) {
+  if (!currentMatchId || switchingMatch) return
+  switchingMatch = true
+  try {
+    const data = await api.archive({ limit: 40, status: 'ended' })
+    const nextId = pickAdjacent(data.items, currentMatchId, direction)
+    if (!nextId) {
+      toast(t('watch.next.none'))
+      return
+    }
+    toast(t(direction === 'next' ? 'watch.swipe.next' : 'watch.swipe.prev', { id: nextId }))
+    await attach(nextId)
+  } catch (error) {
+    toast(String(error.message || error), 'bad')
+  } finally {
+    switchingMatch = false
+  }
+}
 
 const shownState = () => (player.state.mode === 'live' ? view : replayView(events, player.state.cursor))
 
@@ -263,6 +300,7 @@ async function attach(matchId) {
   events = snapshot.events
   timeline = buildTimeline(events)
   resetTimelineCache()
+  touchControls.reset()
   view = replayView(events)
   player.attach(events.length)
   el('btnPgn').style.display = view.gameKind === 'chess' ? '' : 'none'

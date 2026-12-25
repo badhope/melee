@@ -29,3 +29,10 @@ prometheus-fastapi-instrumentator==8.1.0
 prometheus-client==0.26.0
 apscheduler==3.11.3
 pydantic-settings==2.16.0
+# 可观测性：MELEE_TRACING=otlp 时把 HTTP → 队列 → worker → Runner 串进一条 OTel trace。
+# 默认关闭，未配置 collector 时不导入 SDK、零网络开销。
+opentelemetry-api==1.45.2
+opentelemetry-sdk==1.45.2
+opentelemetry-exporter-otlp-proto-http==1.45.2
+opentelemetry-instrumentation-fastapi==0.66b2
+opentelemetry-instrumentation-httpx==0.66b2

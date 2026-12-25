@@ -27,6 +27,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.gzip import GZipMiddleware
 
+from . import tracing
 from .auth import AuthError, authenticate
 from .observability import install_metrics
 from .routes import ROUTERS
@@ -141,6 +142,10 @@ def _apply_security_headers(app: FastAPI) -> None:
         # 逐个端点写会漏（33 个端点，新增一个就漏一个）。
         for name, value in getattr(request.state, "rate_limit", {}).items():
             response.headers.setdefault(name, value)
+        # 把当前 traceId 回给客户端：报障时贴上它，运维能在 Jaeger 直接定位整条链路。
+        trace_id = tracing.current_trace_id()
+        if trace_id:
+            response.headers.setdefault("X-Trace-Id", trace_id)
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "no-referrer")
@@ -228,6 +233,9 @@ def create_app(db_path: Path | None = None) -> FastAPI:
     _apply_security_headers(app)
     install_metrics(app, resolved)
     _apply_metrics_auth(app)
+    # 必须最后挂：Starlette 后添加的中间件在外层，OpenTelemetry 的 server span
+    # 才能包住安全头中间件，`X-Trace-Id` 响应头也才有活跃 span 可读。
+    tracing.configure_tracing(app)
 
     for router in ROUTERS:
         app.include_router(router)

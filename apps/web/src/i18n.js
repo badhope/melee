@@ -383,6 +383,10 @@ export const DICT = {
     'watch.loadFailed.detail': 'Failed to fetch: {error}',
     'watch.loadFailed.retry': 'Retry',
     'watch.next.none': 'No other finished match',
+    'watch.gestureHint': 'Pinch the board to zoom · swipe left/right to switch match',
+    'watch.board.zoomReset': 'Reset board zoom',
+    'watch.swipe.next': 'Next match: {id}',
+    'watch.swipe.prev': 'Previous match: {id}',
 
     // ---- 战报 ----
     'recap.title': 'Recap · melee broadcast',
@@ -961,6 +965,10 @@ export const DICT = {
     'watch.loadFailed.detail': '拉取失败：{error}',
     'watch.loadFailed.retry': '重试',
     'watch.next.none': '没有其它已结束的比赛',
+    'watch.gestureHint': '双指捏合棋盘可缩放 · 左右滑动切换比赛',
+    'watch.board.zoomReset': '恢复棋盘原始大小',
+    'watch.swipe.next': '下一场：{id}',
+    'watch.swipe.prev': '上一场：{id}',
 
     'recap.title': '战报 · melee 转播台',
     'recap.kicker': '比赛战报',

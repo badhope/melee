@@ -6,15 +6,13 @@
 
 版本遵循[语义化](https://semver.org/)：当前是 **1.x**。minor 增加能力但不破坏事件契约；只有改事件 schema 或让现有客户端无法跟随的 API 变更才升 major。
 
-## 下一步（1.13）
+## 下一步（1.14）
 
-1.10 至 1.12 几条版本线交付了教练席、3D 赛场、提示词协议、转播身份与四个新赛制（见 [CHANGELOG](CHANGELOG.md)），下表各项原样顺延。
+1.10 至 1.13 几条版本线交付了教练席、3D 赛场、提示词协议、转播身份、四个新赛制、分布式追踪与移动端回放手势（见 [CHANGELOG](CHANGELOG.md)）。只剩安装包签名一项：代码侧的签名钩子已经就绪，签发证书本身在仓库之外。
 
 | 项 | 为什么 | 验收标准 |
 |---|---|---|
-| 分布式追踪 | 现在只有请求级指标；跨 worker/队列的慢请求定位不到 | OpenTelemetry 的 trace_id 贯穿 HTTP → 队列 → runner，在 Jaeger 里能看到一场比赛的完整路径 |
-| 移动端回放手势 | 目前只能拖时间轴 | 双指缩放棋盘，左右滑动切换比赛 |
-| 安装包签名 | 安装包已经存在，但未签名，SmartScreen 仍会警告 | `melee-setup.exe` 使用 SignPath 或等效证书签名；下载运行不再弹警告 |
+| 安装包签名 | 安装包仍未签名，Windows SmartScreen 会警告。`scripts/sign_windows.py` 已接入两个 Windows 构建脚本，配置 `MELEE_SIGN_CERT` / `MELEE_SIGN_PASSWORD` 后会自动签名并验签；目前还没有可用证书 | `melee-setup.exe` 使用 SignPath Foundation 或等效证书签名；下载运行不再弹警告 |
 
 ## 明确不做
 
@@ -26,6 +24,13 @@
 - 多队赛制的赛季积分——现有排名模型默认两边。
 
 ## 已发布
+
+### 1.13.0 — 2026-12-25
+
+| 项 | 验收 | 结果 |
+|---|---|---|
+| 分布式追踪 | OpenTelemetry 的 trace_id 贯穿 HTTP → 队列 → runner，在 Jaeger 里能看到一场比赛的完整路径 | 可选开启 `MELEE_TRACING=otlp`；HTTP 响应带 `X-Trace-Id`，`/jobs/{id}` 带 `traceId`，`traceparent` 存在 `jobs.trace_parent`（第 6 号迁移）；span 覆盖 HTTP → `melee.queue.publish` → `melee.job.process` → `melee.match.play` → `melee.match.turn` → `melee.agent.act`；在 Jaeger 实测一场 22 个 span 同属一条 trace，内嵌 worker 与独立 worker 都通过（`test_tracing.py`） |
+| 移动端回放手势 | 双指缩放棋盘，左右滑动切换比赛 | 双指围绕焦点 1×–2.5× 缩放，放大后单指拖动，倍率按钮/双击复位，左右横滑切换相邻已结束比赛并首尾回绕；`gestures.test.mjs`（7 条）与 `audit_ui.py` 在 390×844 下的 8 项 CDP 触摸检查 |
 
 ### 1.12.0 — 2026-12-25
 

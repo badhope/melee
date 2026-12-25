@@ -98,10 +98,18 @@ body{background:var(--bg-deep)}
 .field .head .t{font-size:9.5px;letter-spacing:.16em;color:var(--faint);text-transform:uppercase}
 .field .head .n{font-size:12px;color:var(--dim)}
 .field .head .n b{color:var(--txt);font-size:14px;font-variant-numeric:tabular-nums}
+.zoomReset{flex:none;height:24px;padding:0 9px;border-radius:999px;border:1px solid var(--line-strong);
+  background:var(--panel-2);color:var(--dim);font-size:10.5px;font-weight:650;cursor:pointer;font-variant-numeric:tabular-nums}
+.zoomReset:hover,.zoomReset:focus-visible{color:var(--txt);border-color:var(--a)}
+.zoomReset[hidden]{display:none}
 .bar{flex:1;height:3px;background:var(--track);border-radius:2px;overflow:hidden;margin-left:6px}
 .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--a),var(--a-hover));transition:width .5s}
 .history{flex:1;overflow:auto;min-height:0;display:flex;flex-direction:column}
+.zoomContent{flex:1;display:flex;flex-direction:column;min-height:0;min-width:0;
+  transform-origin:center center;touch-action:pan-y}
+.history.zoomed{overflow:hidden}
 .history .board,.history .boardWrap,.history .cnGrid,.history .piles{margin-top:auto;margin-bottom:auto}
+.history .hrow,.history .qrow,.history .empty{flex:none}
 .hrow{display:flex;align-items:center;gap:9px;padding:6px 7px;border-bottom:1px solid var(--line-soft);font-size:12px;color:var(--dim)}
 .hrow:last-child{border-bottom:none}
 .hrow b{font-size:10.5px;white-space:nowrap;max-width:72px;overflow:hidden;text-overflow:ellipsis;flex:none}
@@ -177,6 +185,7 @@ border:0;padding:0;transform:translateX(-4px);pointer-events:auto;cursor:pointer
 .tlmeta{display:flex;justify-content:space-between;gap:12px;align-items:center;flex:none;
 margin-top:-4px;font-size:10.5px;color:var(--faint);font-variant-numeric:tabular-nums}
 .tlmeta .muted{color:var(--ghost)}
+.gestureHint{display:none}
 .tlcount{font-size:10.5px;color:var(--ghost);font-variant-numeric:tabular-nums;flex:none}
 .badge{font-size:9.5px;letter-spacing:.12em;color:var(--b);border:1px solid var(--warn-line);background:var(--warn-bg);padding:2px 7px;border-radius:999px;display:none;flex:none}
 
@@ -283,6 +292,8 @@ body.theater #stage{padding:24px 40px}
   .big .n{font-size:34px}
   .narration{height:auto;padding:10px 14px;margin-top:8px}
   .narration .text{font-size:14px;white-space:normal;line-height:1.5}
+  .tlmeta{flex-wrap:wrap;row-gap:2px}
+  .tlmeta .gestureHint{display:inline;flex-basis:100%;line-height:1.45}
   .tlrow{margin-top:10px}
   .ctrl{height:auto;flex-wrap:wrap;gap:6px;padding:10px 0}
   .btn{height:34px;padding:0 12px;font-size:12px}

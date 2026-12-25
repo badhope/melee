@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
 
 from _version import read_version  # noqa: E402
+from sign_windows import SigningError, sign_file, signing_configured  # noqa: E402
 
 APP_VERSION = read_version()
 
@@ -143,7 +144,19 @@ def compile_installer() -> int:
     if not setup.exists():
         print("FAIL 编译成功但没找到输出文件", file=sys.stderr)
         return 1
-    print(f"OK: {setup.name} ({setup.stat().st_size / 1_000_000:.0f} MB)")
+    if signing_configured():
+        try:
+            sign_file(setup)
+        except SigningError as exc:
+            print(f"FAIL {exc}", file=sys.stderr)
+            return 1
+        print(f"OK: {setup.name} ({setup.stat().st_size / 1_000_000:.0f} MB, signed)")
+    else:
+        print(f"OK: {setup.name} ({setup.stat().st_size / 1_000_000:.0f} MB)")
+        print(
+            "NOTE: 未配置 MELEE_SIGN_CERT / MELEE_SIGN_PASSWORD，安装包未签名；"
+            "SmartScreen 仍会提示。证书就绪后重跑本脚本即可自动签名。"
+        )
     return 0
 
 

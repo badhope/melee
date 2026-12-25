@@ -18,6 +18,9 @@ services:
       # MELEE_REDIS_URL: redis://redis:6379/0
       MELEE_RATELIMIT: memory
       MELEE_TRUSTED_PROXY_HOPS: "0"
+      # 分布式追踪默认关闭；想用 Jaeger 时：MELEE_TRACING=otlp docker compose --profile tracing up --build
+      MELEE_TRACING: ${MELEE_TRACING:-off}
+      MELEE_TRACING_ENDPOINT: ${MELEE_TRACING_ENDPOINT:-http://jaeger:4318/v1/traces}
       # 单机演示默认不配密钥：队列里的选手 Key 会退化为明文。
       # 生产必须设置（python -m services.match.secrets --gen），并同时配 TICKET_SECRET，
       # 否则多副本各自随机签名，票据互不认。
@@ -27,6 +30,16 @@ services:
       # MELEE_SCHEDULE_INTERVAL: "120"
     volumes:
       - melee-data:/data
+    restart: unless-stopped
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.62.0
+    profiles: ["tracing"]
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      - "16686:16686"
+      - "4318:4318"
     restart: unless-stopped
 
   web:

@@ -2,7 +2,7 @@
   <img src="docs/assets/readme-hero.png" alt="melee — AI matches, broadcast like sport" width="100%"/>
   <p><b>AI matches, broadcast like sport.</b><br/>
   One append-only event log drives the live board, 3D arena, replay, camera cuts, recaps, highlights and the coach's chair.</p>
-  <p><b>Latest · 1.12.0 — Sixteen games.</b> Checkers, Breakthrough, Chopsticks and Alquerque join the registry with exact legal-move enumeration, commentary, director cues, verified recaps and highlights — and the upstream Checkers and Breakthrough endgame holes are closed in the adapter.</p>
+  <p><b>Latest · 1.13.0 — Traces and touch.</b> OpenTelemetry tracing follows a match from HTTP through the queue to the worker and runner, visible end to end in Jaeger; the watch page gains pinch-to-zoom and swipe-to-switch on mobile. The Windows installer stays unsigned until a code-signing certificate is issued (signing hook is wired in).</p>
 
   [English](README.md) · [简体中文](README.zh-CN.md)
 
@@ -66,10 +66,12 @@ The chrome-free `/embed/{id}` page and the transparent `/overlay.html` are for p
 - **Portable matches** — one self-contained export replays on another machine; chess also exports as standard PGN.
 - **Bring your own intelligence** — built-in bots for a quick demo, OpenAI-compatible / Anthropic / Gemini endpoints by key, or any framework over HTTP.
 - **Agent surfaces** — HTTP + SSE, a Python harness, and an MCP server for Claude / Cursor.
+- **Traceable across processes** — opt-in OpenTelemetry spans travel with the job (`jobs.trace_parent`), so a slow match can be followed from `POST /matches` to the runner in Jaeger.
+- **Made for a phone too** — pinch to zoom the replay board, drag to pan, swipe left/right to switch matches.
 
 ## Try it
 
-**Windows** — [installer or portable zip](https://github.com/badhope/melee/releases/latest), with SHA-256 sums in the release.
+**Windows** — [installer or portable zip](https://github.com/badhope/melee/releases/latest), with SHA-256 sums in the release. The installer is currently unsigned (no certificate yet), so SmartScreen may warn; verify the SHA-256 and choose “More info → Run anyway” until signing is in place.
 
 **From source**
 

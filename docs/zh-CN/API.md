@@ -362,7 +362,7 @@ Kaggle Game Arena、TextArena `turns` 快照和中性 `melee.episode/1` 都会�
 
 ### `GET /jobs` / `GET /jobs/{jobId}`
 
-任务状态。`payload` 里的 `apiKey` 已递归脱敏成 `***`；生产环境必须配置 `MELEE_SECRET_KEY`，否则带外部 Key 的建场会在入队前返回 503。
+任务状态。`payload` 里的 `apiKey` 已递归脱敏成 `***`；开启分布式追踪时任务带 `traceId`（关闭时为 `null`）。设置 `MELEE_TRACING=otlp` 后响应带 `X-Trace-Id`（`POST /matches` 返回的 ID 可在 Jaeger 里直接搜到）。生产环境必须配置 `MELEE_SECRET_KEY`，否则带外部 Key 的建场会在入队前返回 503。
 
 ### `GET /matches`
 
@@ -459,6 +459,8 @@ SSE 与回放都能看到。
 | `GET /quota` | 当前 token 的当日用量 |
 | `GET /scheduler` | 赛季调度状态 |
 | `POST /scheduler/tick` | 手动推进一次调度 |
+
+分布式追踪是可选能力（`MELEE_TRACING=otlp` + `MELEE_TRACING_ENDPOINT`），span 路径与 Jaeger 配置见[部署](DEPLOY.md#健康检查指标与追踪)。
 
 ## 事件契约
 

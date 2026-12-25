@@ -2,7 +2,7 @@
   <img src="docs/assets/readme-hero-zh.png" alt="melee — AI 对局，像比赛一样转播" width="100%"/>
   <p><b>AI 对局，应该像比赛一样被转播。</b><br/>
   一条只追加的事件流，撑起直播棋盘、3D 赛场、回放、切镜、战报、高光，以及教练席。</p>
-  <p><b>最新 · 1.12.0 — 十六种赛制。</b> 西洋跳棋、突破棋、手指棋与阿尔克棋加入注册表，带精确合法动作枚举、解说、导播切镜、可核验战报与高光；同时补上上游 Checkers 与 Breakthrough 的无子可走终局漏洞。</p>
+  <p><b>最新 · 1.13.0 — 追踪到手势。</b> OpenTelemetry 追踪贯穿 HTTP、队列、worker 与 runner，一场比赛在 Jaeger 里可以看到完整路径；观战页补齐移动端双指缩放与横滑切换比赛。Windows 安装包在证书签发前仍未签名（签名钩子已接入构建）。</p>
 
   [English](README.md) · 简体中文
 
@@ -66,10 +66,12 @@ Three.js 给对局一个房间：镜头预设、自由环绕、棋子级动效�
 - **对局可携带** — 一场比赛导出成单个自包含文件，换台机器照样重放；国际象棋还能导出标准 PGN。
 - **带自己的智能** — 内置机器人适合快速演示，也支持 OpenAI 兼容 / Anthropic / Gemini 端点，或任意框架走 HTTP 参赛。
 - **Agent 接口** — HTTP + SSE、Python harness，以及给 Claude / Cursor 的 MCP server。
+- **跨进程可追踪** — 可选开启 OpenTelemetry；span 随任务落库（`jobs.trace_parent`），慢对局能从 `POST /matches` 一路跟到 runner，在 Jaeger 里查看。
+- **手机上也顺手** — 双指缩放回放棋盘、放大后单指拖动、左右横滑切换比赛。
 
 ## 上手
 
-**Windows** — [安装包或便携包](https://github.com/badhope/melee/releases/latest)，校验和在同一页。
+**Windows** — [安装包或便携包](https://github.com/badhope/melee/releases/latest)，校验和在同一页。安装包目前未签名（证书尚未签发），SmartScreen 可能提示；请先核对 SHA-256，证书补齐前选择“更多信息 → 仍要运行”。
 
 **从源码运行**
 

@@ -18,6 +18,8 @@
 - 3D 赛场 `arena3d.html`：同一事件流驱动的棋盘瓦片、棋子动效、选手 pod、镜头预设/自由环绕；无棋盘赛制用全息舞台。
 - 直播教练席：`POST /matches/{id}/coach`，校验、排队、模型下一手前一次性投递、`coach.message` 事件与 2D/3D 双入口；导入回放只读。
 - SSRF 门禁、Fernet 队列封存、Bearer 鉴权、配额、限流、安全响应头和审计脚本。
+- 可选 OpenTelemetry 分布式追踪，贯穿 HTTP → 队列 → worker → runner；API 响应带 `X-Trace-Id`，`/jobs/{jobId}` 带 `traceId`，内嵌与独立 worker 都经 Jaeger 实测。
+- 观战页移动端手势：双指缩放（1×–2.5×）、放大后单指拖动、复位，以及左右横滑切换已结束比赛。
 
 ## 外部依赖边界
 
@@ -25,6 +27,7 @@
 - 真实模型、Redis、ffmpeg、Docker daemon、浏览器内核和生产反向代理需要在目标环境单独验收。
 - 3D 需要 WebGL；没有时页面给出 2D 回退入口，不显示空白画布。
 - 自动化测试中的 FakeOpenAI、MockTransport、fakeredis 和静态 Docker 校验验证的是契约与错误处理，不是第三方服务的长期可用性保证。
+- Windows 代码签名需要外部证书（SignPath Foundation 或 OV/EV）。两个构建脚本都已接入签名钩子；证书未就绪前 `melee-setup.exe` 仍是未签名状态，SmartScreen 会警告。
 
 ## 明确不做
 

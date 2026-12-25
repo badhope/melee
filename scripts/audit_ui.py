@@ -10,6 +10,7 @@
 - 横向溢出（桌面 1440×900 与移动 390×844）
 - 无障碍基础：h1 存在、图片有 alt、按钮有可读文本、焦点可见
 - 交互：观战页拖动时间轴、导播台切镜、首页筛选与搜索
+- 移动端手势：双指捏合放大棋盘、放大后拖动、重置、左右横滑切场
 
 需要服务已启动（默认 http://127.0.0.1:8099）。
 """
@@ -153,6 +154,195 @@ def _channel_for(browser_name: str) -> str | None:
     if browser_name == "chromium":
         return "msedge" if sys.platform == "win32" else None
     return None
+
+
+def _wait_ended(api: str, match_id: str, timeout: float = 8.0) -> None:
+    """等一场速战速决的井字棋走完，避免拿还在直播的场次当相邻赛事。"""
+    import json
+    import time
+    import urllib.request
+
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        with urllib.request.urlopen(f"{api}/matches/{match_id}/state") as resp:
+            data = json.load(resp)
+        if data.get("finished"):
+            return
+        time.sleep(0.15)
+    raise RuntimeError(f"match {match_id} did not finish in {timeout}s")
+
+
+def check_mobile_gestures(browser, audit: Audit, api: str, ids: dict[str, str]) -> None:
+    """实测移动端双指捏合缩放棋盘、放大后拖动、重置，以及左右横滑切场。
+
+    需要 has_touch + is_mobile 的 Chromium 上下文；手势通过 CDP 触摸事件发出，
+    和真实触屏走同一条浏览器输入链路，不用合成 DOM 事件自欺欺人。
+    """
+    context = browser.new_context(
+        viewport=MOBILE, has_touch=True, is_mobile=True, locale="zh-CN"
+    )
+    page = context.new_page()
+    try:
+        attach(page, audit, "mobile-gestures")
+        # 有第二场已结束的比赛，横滑才有“下一场”可切。
+        neighbor = api_post(
+            api,
+            "/matches",
+            {"game": "tic-tac-toe", "seed": 12, "players": [{"id": n} for n in names("zh", "tic-tac-toe")]},
+            lang="zh",
+        )
+        _wait_ended(api, neighbor["matchId"])
+        page.goto(f"{api}/watch.html?match={ids['ended']}", wait_until="networkidle")
+        page.wait_for_timeout(1200)
+        if page.locator("#btnEndClose").is_visible():
+            page.click("#btnEndClose")
+            page.wait_for_timeout(250)
+
+        def snap() -> dict:
+            return page.evaluate(
+                """() => {
+                  const zc = document.getElementById('zoomContent');
+                  const cell = document.querySelector('#historyList .cell');
+                  const rect = cell ? cell.getBoundingClientRect() : null;
+                  return {
+                    zoom: zc.dataset.zoom,
+                    transform: zc.style.transform,
+                    touchAction: zc.style.touchAction,
+                    zoomed: document.getElementById('historyList').classList.contains('zoomed'),
+                    cellW: rect ? rect.width : 0,
+                    resetHidden: document.getElementById('zoomReset').hidden,
+                    resetText: document.getElementById('zoomReset').textContent,
+                    visualScale: visualViewport.scale,
+                    matchId: document.getElementById('matchId').textContent.trim(),
+                  };
+                }"""
+            )
+
+        def touch(kind: str, points: list[tuple[float, float]]) -> None:
+            cdp.send(
+                "Input.dispatchTouchEvent",
+                {
+                    "type": kind,
+                    "touchPoints": [
+                        {"x": x, "y": y, "id": index + 1}
+                        for index, (x, y) in enumerate(points)
+                    ],
+                },
+            )
+
+        cdp = context.new_cdp_session(page)
+        before = snap()
+        board = page.evaluate(
+            """() => {
+              const rect = document.querySelector('#historyList .board').getBoundingClientRect();
+              return {x: rect.x + rect.width / 2, y: rect.y + rect.height / 2};
+            }"""
+        )
+        cx, cy = board["x"], board["y"]
+        touch("touchStart", [(cx - 30, cy), (cx + 30, cy)])
+        for offset in (40, 50, 60, 70, 80):
+            touch("touchMove", [(cx - offset, cy), (cx + offset, cy)])
+            page.wait_for_timeout(30)
+        touch("touchEnd", [])
+        page.wait_for_timeout(250)
+        zoomed = snap()
+        audit.check(
+            float(zoomed["zoom"]) >= 2.0 and zoomed["cellW"] >= before["cellW"] * 2.0,
+            "mobile-gestures: 双指捏合放大棋盘",
+            f"zoom={zoomed['zoom']} cell={zoomed['cellW']:.1f} before={before['cellW']:.1f}",
+        )
+        audit.check(
+            not zoomed["resetHidden"] and zoomed["resetText"] == zoomed["zoom"] + "×",
+            "mobile-gestures: 显示缩放倍率与重置按钮",
+            f"{zoomed['resetText']} hidden={zoomed['resetHidden']}",
+        )
+        audit.check(
+            zoomed["zoomed"] and abs(zoomed["visualScale"] - 1) < 0.01,
+            "mobile-gestures: 应用内缩放而非整页缩放",
+            f"visualViewport.scale={zoomed['visualScale']}",
+        )
+        audit.check(
+            zoomed["touchAction"] == "none",
+            "mobile-gestures: 放大后由应用接管单指拖动",
+            zoomed["touchAction"],
+        )
+
+        touch("touchStart", [(cx + 60, cy)])
+        for dx in (-20, -40, -60, -80, -100):
+            touch("touchMove", [(cx + 60 + dx, cy)])
+            page.wait_for_timeout(25)
+        touch("touchEnd", [])
+        page.wait_for_timeout(200)
+        panned = snap()
+        audit.check(
+            "translate(-" in panned["transform"] and panned["matchId"] == before["matchId"],
+            "mobile-gestures: 放大后单指拖动棋盘且不切场",
+            f"{panned['transform']} match={panned['matchId']}",
+        )
+
+        page.click("#zoomReset")
+        page.wait_for_timeout(200)
+        reset = snap()
+        audit.check(
+            reset["zoom"] == "1"
+            and not reset["transform"]
+            and reset["resetHidden"]
+            and abs(reset["cellW"] - before["cellW"]) < 0.5,
+            "mobile-gestures: 重置恢复 1× 并收起按钮",
+            f"zoom={reset['zoom']} transform={reset['transform']!r} cell={reset['cellW']:.1f}",
+        )
+
+        # 在可见的解说文字上横滑，避免落在按钮/时间轴等忽略区域。
+        page.locator("#narration").scroll_into_view_if_needed()
+        page.wait_for_timeout(250)
+        narration = page.evaluate(
+            """() => {
+              const rect = document.getElementById('narration').getBoundingClientRect();
+              return {x: rect.x + rect.width / 2, y: rect.y + rect.height / 2};
+            }"""
+        )
+        nx, ny = narration["x"], narration["y"]
+
+        def swipe(start_x: float, delta: float) -> None:
+            touch("touchStart", [(start_x, ny)])
+            steps = 7
+            for step in range(1, steps + 1):
+                touch("touchMove", [(start_x + delta * step / steps, ny)])
+                page.wait_for_timeout(20)
+            touch("touchEnd", [])
+            page.wait_for_timeout(900)
+
+        swipe(nx + 70, -140)
+        switched = snap()
+        toast_text = " ".join(page.locator(".toast").all_inner_texts()) if page.locator(".toast").count() else ""
+        audit.check(
+            switched["matchId"] != before["matchId"]
+            and switched["matchId"] in toast_text,
+            "mobile-gestures: 左滑切到下一场",
+            f"{before['matchId']} → {switched['matchId']} toast={toast_text!r}",
+        )
+        page.wait_for_timeout(500)  # 等结束卡片弹出后再关掉，避免遮挡右滑
+        if page.locator("#btnEndClose").is_visible():
+            page.click("#btnEndClose")
+            page.wait_for_timeout(250)
+        page.locator("#narration").scroll_into_view_if_needed()
+        page.wait_for_timeout(250)
+        narration = page.evaluate(
+            """() => {
+              const rect = document.getElementById('narration').getBoundingClientRect();
+              return {x: rect.x + rect.width / 2, y: rect.y + rect.height / 2};
+            }"""
+        )
+        nx, ny = narration["x"], narration["y"]
+        swipe(nx - 70, 140)
+        returned = snap()
+        audit.check(
+            returned["matchId"] == before["matchId"],
+            "mobile-gestures: 右滑回到上一场",
+            f"{switched['matchId']} → {returned['matchId']}（期望 {before['matchId']}）",
+        )
+    finally:
+        context.close()
 
 
 def run(browser_name: str, api: str, ids: dict[str, str], headed: bool) -> Audit:
@@ -361,6 +551,9 @@ def run(browser_name: str, api: str, ids: dict[str, str], headed: bool) -> Audit
                     f"{box['height']:.0f}px" if box else "",
                 )
             mobile.screenshot(path=f".ui-audit/mobile-{name}.png", full_page=True)
+
+        if browser_name == "chromium":
+            check_mobile_gestures(browser, audit, api, ids)
 
         browser.close()
     return audit

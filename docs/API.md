@@ -244,7 +244,7 @@ dashboard.
 
 Returns `matchId`, `seed`, `jobId` and `rateRemaining` (the current rate-limit window, not the daily quota). `script` players accept up to 200 lines, each ≤200 characters.
 
-`GET /jobs` and `GET /jobs/{jobId}` expose job state; keys in `payload` are redacted to `***`.
+`GET /jobs` and `GET /jobs/{jobId}` expose job state; keys in `payload` are redacted to `***`. Each job carries `traceId` when distributed tracing is enabled (`null` otherwise). With `MELEE_TRACING=otlp`, responses include `X-Trace-Id` (`POST /matches` returns the id that also appears in Jaeger).
 
 `POST /auth/ticket` exchanges a Bearer token for a 60-second SSE ticket.
 
@@ -281,6 +281,8 @@ Returns `matchId`, `seed`, `jobId` and `rateRemaining` (the current rate-limit w
 | `GET /metrics/business` | Business metrics JSON |
 | `GET /quota` | Today's usage for the current token |
 | `GET /scheduler`, `POST /scheduler/tick` | Season scheduler state and a manual tick |
+
+Tracing is opt-in (`MELEE_TRACING=otlp` + `MELEE_TRACING_ENDPOINT`); see [Deploy](DEPLOY.md#health-metrics-and-tracing) for the span path and Jaeger setup.
 
 ## Event contract
 

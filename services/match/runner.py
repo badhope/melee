@@ -12,6 +12,7 @@ import time
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from . import tracing
 from .engine.base import Game, Move, PlayerId
 
 try:  # 避免 runner 反向依赖具体选手实现：测试里的轻量日志/选手不需要 llm 模块
@@ -153,6 +154,18 @@ class Runner:
         if not self.resume:
             self._record_start(state, players)
 
+        attributes = {
+            "melee.game.id": self.game.game_id,
+            "melee.players.count": len(players),
+            "melee.match.resume": bool(self.resume),
+        }
+        with tracing.span(tracing.SPAN_MATCH_PLAY, **attributes) as match_span:
+            result = self._play_loop(state, players)
+            match_span.set_attribute("melee.match.turns", result.turns)
+            match_span.set_attribute("melee.match.winner", "" if result.winner is None else str(result.winner))
+            return result
+
+    def _play_loop(self, state: dict[str, Any], players: list[PlayerId]) -> RunnerResult:
         turns = 0
         round_no = 1
         while not state["finished"]:
@@ -171,7 +184,14 @@ class Runner:
             self.log.append("turn.started", turn_payload, player=player)
             self._announce_deadline(player)
 
-            outcome = self._take_turn(state, player)
+            turn_attributes = {
+                "melee.game.id": self.game.game_id,
+                "melee.turn.index": turns + 1,
+                "melee.player": str(player),
+            }
+            with tracing.span(tracing.SPAN_MATCH_TURN, **turn_attributes) as turn_span:
+                outcome = self._take_turn(state, player)
+                turn_span.set_attribute("melee.turn.forfeited", bool(outcome.forfeited))
             if outcome.forfeited:
                 return self._finish(outcome.state, outcome.reason, outcome.state["winner"], turns)
 
@@ -333,10 +353,21 @@ class Runner:
                 # 否则每次犯规重试都会继续向同一端点要 token。
                 try:
                     started = time.monotonic()
-                    output = _act_with_deadline(
-                        self.agents[player], observation, legal, on_thought,
-                        self.deadline_ms if self.enforce_deadline else None,
-                    )
+                    act_attributes = {
+                        "melee.player": str(player),
+                        "melee.turn.attempt": _attempt + 1,
+                        "melee.agent.type": type(self.agents[player]).__name__,
+                    }
+                    with tracing.span(tracing.SPAN_AGENT_ACT, **act_attributes) as act_span:
+                        try:
+                            output = _act_with_deadline(
+                                self.agents[player], observation, legal, on_thought,
+                                self.deadline_ms if self.enforce_deadline else None,
+                            )
+                        except Exception as exc:
+                            tracing.mark_error(act_span, exc)
+                            raise
+                        act_span.set_attribute("melee.agent.outcome", "ok")
                     # 优先用选手自己报的耗时（含其内部重试）；没有就量外圈。
                     reported = getattr(output, "elapsed_ms", None)
                     self._turn_elapsed_ms += (

@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable
 
+from . import tracing
 from .db import connect as db_connect
 
 SCHEMA = """
@@ -34,6 +35,7 @@ CREATE TABLE IF NOT EXISTS jobs (
   lease_owner TEXT,
   lease_until REAL,
   last_error  TEXT,
+  trace_parent TEXT,
   created_at  REAL NOT NULL,
   updated_at  REAL NOT NULL
 );
@@ -56,6 +58,7 @@ class Job:
     attempts: int
     max_attempts: int
     last_error: str | None = None
+    trace_parent: str | None = None
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -65,6 +68,7 @@ class Job:
             "attempts": self.attempts,
             "maxAttempts": self.max_attempts,
             "lastError": self.last_error,
+            "traceId": tracing.trace_id_of(self.trace_parent),
             "payload": _redact(self.payload),
         }
 
@@ -82,10 +86,14 @@ def _redact(value: Any, key: str = "") -> Any:
 
 def connect(db_path: str | Path) -> sqlite3.Connection:
     from .db import ensure_schema
+    from .migrations import migrate
 
     Path(db_path).parent.mkdir(parents=True, exist_ok=True)
     conn = db_connect(db_path, timeout=10.0, rows=True)
     ensure_schema(conn, db_path, SCHEMA, "workqueue")
+    # 旧库的 jobs 表没有 trace_parent（迁移 6）。所有对队列的读写都从这里走，
+    # 在这里推进迁移，worker / 独立脚本不经过 API 启动流程也能拿到新列。
+    migrate(conn)
     return conn
 
 
@@ -96,19 +104,37 @@ def enqueue(
     *,
     max_attempts: int = 3,
     job_id: str | None = None,
+    trace_parent: str | None = None,
 ) -> str:
     job_id = job_id or f"job_{uuid.uuid4().hex[:12]}"
     now = time.time()
-    conn = connect(db_path)
-    try:
-        conn.execute(
-            "INSERT OR IGNORE INTO jobs (job_id, kind, payload, status, attempts, max_attempts, created_at, updated_at) "
-            "VALUES (?,?,?,?,0,?,?,?)",
-            (job_id, kind, json.dumps(payload, ensure_ascii=False), PENDING, max_attempts, now, now),
-        )
-        conn.commit()
-    finally:
-        conn.close()
+    attributes: dict[str, Any] = {
+        "messaging.system": "melee-sqlite",
+        "messaging.operation": "publish",
+        "melee.job.id": job_id,
+        "melee.job.kind": kind,
+    }
+    match_id = payload.get("matchId")
+    if isinstance(match_id, str) and match_id:
+        attributes["melee.match.id"] = match_id
+    with tracing.span(tracing.SPAN_QUEUE_PUBLISH, kind="producer", **attributes) as publish_span:
+        # trace_parent=None 表示"从当前 HTTP/业务上下文自动取"（取到的是本 publish
+        # span 的父级上下文）；显式传空串可强制不关联。worker 会把它当作 job span 的父级。
+        if trace_parent is None:
+            trace_parent = tracing.current_traceparent()
+        conn = connect(db_path)
+        try:
+            conn.execute(
+                "INSERT OR IGNORE INTO jobs "
+                "(job_id, kind, payload, status, attempts, max_attempts, trace_parent, created_at, updated_at) "
+                "VALUES (?,?,?,?,0,?,?,?,?)",
+                (job_id, kind, json.dumps(payload, ensure_ascii=False), PENDING, max_attempts, trace_parent or None, now, now),
+            )
+            conn.commit()
+            if isinstance(trace_parent, str) and trace_parent:
+                publish_span.set_attribute("melee.trace.parent", trace_parent)
+        finally:
+            conn.close()
     return job_id
 
 
@@ -236,6 +262,7 @@ def list_jobs(db_path: str | Path, *, status: str | None = None, limit: int = 50
 
 
 def _row_to_job(row: sqlite3.Row) -> Job:
+    keys = set(row.keys())
     return Job(
         job_id=row["job_id"],
         kind=row["kind"],
@@ -244,6 +271,7 @@ def _row_to_job(row: sqlite3.Row) -> Job:
         attempts=row["attempts"],
         max_attempts=row["max_attempts"],
         last_error=row["last_error"],
+        trace_parent=(row["trace_parent"] or None) if "trace_parent" in keys else None,
     )
 
 

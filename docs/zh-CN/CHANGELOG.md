@@ -4,6 +4,19 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [1.13.0] — 2026-12-25
+
+### 新增
+
+- **HTTP → 队列 → worker → runner 的分布式追踪。** 用 `MELEE_TRACING=otlp` 与 `MELEE_TRACING_ENDPOINT` 显式开启；FastAPI 与 httpx 自动插桩，`POST /matches` 响应带 `X-Trace-Id`，`/jobs/{id}` 返回同一个 `traceId`。W3C `traceparent` 存进新列 `jobs.trace_parent`（第 6 号迁移；旧库启动时自动补列），独立的 worker 进程据此恢复父上下文。span 包括 `melee.queue.publish`、`melee.job.process`（consumer）、`melee.match.play`、`melee.match.turn`、`melee.agent.act`；失败会记异常并置 ERROR。独立 worker 在 `Worker.__init__` 里初始化自己的 OTLP provider。已在真实 Jaeger 上验证：一场井字棋产生同一条 trace 下的 22 个 span，父子关系正确，内嵌 worker 与独立 worker 进程都跑通（`test_tracing.py`，1.13 验收包附真实 Jaeger 证据）。
+- **移动端回放手势。** 观战页棋盘支持双指捏合在 1×–2.5× 间围绕双指中点缩放；放大后单指拖动查看，点标题旁的倍率按钮或双击棋盘复位。页面空白处左右横滑可切换到相邻的已结束比赛并弹出提示；列表首尾回绕，输入框、时间轴、教练席、高光面板与结束卡片不触发。缩放改用 `transform` 加夹取平移，不用 CSS `zoom`，所以放大后仍被面板裁切且能拖动查看。纯计算在 `gestures.js`，DOM 接线在 `touch.js`；`scripts/audit_ui.py` 在 390×844 下用 CDP 真实触摸事件断言捏合、倍率显示、不触发整页缩放、拖动、复位与左右横滑（新增 8 项）。
+- **可选的 Windows Authenticode 签名钩子。** `scripts/sign_windows.py` 调用 `signtool sign /fd SHA256 /tr … /td SHA256` 后再 `signtool verify /pa /v`，日志与报错里会隐藏证书密码。设置 `MELEE_SIGN_CERT` 与 `MELEE_SIGN_PASSWORD` 后，`scripts/build_exe.py` 会签 `dist/melee/melee.exe`，`scripts/build_installer.py` 会签安装包；没配时构建照常继续并打印未签名提示。仓库里不含证书：在 SignPath Foundation 或 OV/EV 证书签发之前，`melee-setup.exe` 仍是未签名的，SmartScreen 仍会警告。
+
+### 调整
+
+- `docker-compose.yml` 增加 `tracing` profile 下的可选 `jaeger` 服务（`docker compose --profile tracing up`），`.env.example` 与 `docs/DEPLOY.md` 补上追踪变量说明。
+- 质量门禁的 Chromium UI 审计变为 47 项；新增的 8 项是移动端手势检查。
+
 ## [1.12.0] — 2026-12-25
 
 ### 新增

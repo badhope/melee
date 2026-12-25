@@ -144,12 +144,19 @@ def _m005_coach_messages(conn: sqlite3.Connection) -> None:
     )
 
 
+def _m006_job_trace(conn: sqlite3.Connection) -> None:
+    """1.13：任务队列保存 W3C traceparent，让 worker 接上 HTTP 请求的 trace。"""
+    if "jobs" in _tables(conn):
+        _add_column(conn, "jobs", "trace_parent", "TEXT")
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(1, "events.visibility", _m001_visibility),
     Migration(2, "seasons.game/status", _m002_season_game_status),
     Migration(3, "index events(type, seq)", _m003_leaderboard_index),
     Migration(4, "matches source/source_id/played_at", _m004_match_source),
     Migration(5, "coach_messages queue", _m005_coach_messages),
+    Migration(6, "jobs.trace_parent", _m006_job_trace),
 )
 
 TARGET_VERSION = MIGRATIONS[-1].version

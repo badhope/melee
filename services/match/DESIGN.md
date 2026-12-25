@@ -29,6 +29,7 @@ services/match/
 ├─ control.py                人工切镜
 ├─ workqueue.py              租约队列（owner 校验 + 回收）
 ├─ worker.py                 任务执行器（轮询自愈 + 续租）
+├─ tracing.py                可选 OpenTelemetry 追踪（HTTP → 队列 → runner）
 ├─ schedule.py / scheduler.py 赛季推进与定时
 ├─ api.py                    FastAPI：建场 / 事件 / SSE / 归档 / 分享 / 赛季
 ├─ demo.py                   命令行跑一局，打印时间线

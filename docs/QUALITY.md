@@ -21,10 +21,14 @@ It runs, in order:
 7. JSON Schema codegen parity.
 8. OSV dependency scanning.
 9. Dockerfile / Compose static checks.
-10. Installer template check.
-11. Playwright browser audit.
+9b. Installer template check (renders the `.iss`, checks the version and required directives).
+10. Playwright browser audit, including eight CDP touch checks for mobile pinch/pan/reset/swipe.
+10b. Theme contrast gate (light and dark, WCAG AA).
+11. Bilingual i18n audit.
+12. External acceptance checks over HTTP.
+13. Resilience scenarios.
 
-`6b` is the Node unit-test group, which is why the log shows ten numbered groups but eleven steps. Only an `ALL GREEN` line at the end means everything passed.
+Only an `ALL GREEN` line at the end means everything passed. Steps 6b and 9b are sub-steps of the numbered groups; the `/14` labels in the log are the authoritative order.
 
 ## Run a single gate
 

@@ -110,6 +110,13 @@ worker 领任务时用一条带条件的 `UPDATE` 抢租约；执行期间每 `l
 不续租的话，一场跑 5 分钟的比赛会在第 180 秒被第二个副本重跑，产生两条 `match.ended`
 （这是审计时真实发生过的缺陷，已由 `test_workqueue.py` 锁住）。
 
+追踪上下文跟着任务走，不跟着进程走：设置 `MELEE_TRACING=otlp` 后，FastAPI 建立
+server span，入队时把 W3C `traceparent` 存进 `jobs.trace_parent`（第 6 号迁移），
+而不是写进任务 payload。任何领到任务的 worker——内嵌在 API 进程里，或是独立进程——
+都会恢复这个父上下文，依次产生 `melee.job.process`、`melee.match.play`、每回合一个
+`melee.match.turn` 和每次模型调用一个 `melee.agent.act`。HTTP 响应带 `X-Trace-Id`，
+`/jobs/{jobId}` 返回同一个 id。关闭追踪时这些 span 辅助函数全是空操作，列保持 `NULL`。
+
 ### 4.2 崩溃恢复
 
 worker 重试时先用 `rehydrate()` 从日志重放，拿到"跑到哪了"：

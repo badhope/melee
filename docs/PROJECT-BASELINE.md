@@ -2,7 +2,7 @@
 
 > 这是全团队唯一的信息锚点。基线版本以远程 `main` 已发布的提交为准；工作树里的未提交改动只能标为“进行中”，不能写成已交付。
 >
-> 远端基线：tag `v1.12.0`（三平台 GitHub / Gitee / GitCode 的 `main` 当前发布提交；精确 hash 以 `git rev-parse v1.12.0` 为准）
+> 远端基线：tag `v1.13.0`（三平台 GitHub / Gitee / GitCode 的 `main` 当前发布提交；精确 hash 以 `git rev-parse v1.13.0` 为准）
 > 基线日期：2026-12-25
 > 维护规则：每次发版同时更新本文件、`CHANGELOG.md` 与 `services/match/version.py`；三处版本必须一致。
 
@@ -11,12 +11,13 @@
 | 项 | 当前值 | 说明 |
 |---|---|---|
 | 产品定位 | AI 原生可视化对抗观赛平台 | 不是模型排行榜，也不是通用评测集；核心是“一场对抗如何发生、为什么发生、教练能否改变它” |
-| 已发布版本 | `1.12.0` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v1.12.0` 已同步；赛制扩到 16 种（新增西洋跳棋、突破棋、手指棋、阿尔克棋），补齐上游 Checkers / Breakthrough 无子可走漏判 |
-| 工作树状态 | clean | 1.12.0 赛制扩到 16 种已发布 |
+| 已发布版本 | `1.13.0` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v1.13.0` 已同步；新增 OpenTelemetry 分布式追踪（HTTP → 队列 → worker → runner，Jaeger 实测）与移动端回放双指缩放/横滑切场；Windows 签名钩子已接入，证书未签发前安装包仍未签名 |
+| 工作树状态 | clean | 1.13.0 已发布 |
 | 运行时 | Python 3.12 / FastAPI / SQLite / SSE | 单进程可跑，Windows 安装包与 Linux 服务同一套代码 |
 | 前端 | 零构建静态页 + REST/SSE | `apps/web/` 直接挂服务根路径，无 npm 运行时依赖 |
 | 事件真相 | append-only event log | 直播、回放、战报、导播、OBS、嵌入页共用同一份事件流；引擎不决定画面 |
 | 1.11.1 门禁 | 1128 passed / 1 skipped | 行覆盖 93.45%、分支 85.33%；审计 39/39（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0、韧性 15/0、前端 23/23；ruff/bandit/许可证/契约/CVE/Docker 通过 |
+| 1.13.0 门禁 | 1219 passed / 1 skipped | 行覆盖 93.23%、分支 85.56%；审计 47/47（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0、韧性 15/0、前端 30/30；新增 Jaeger 实测（单 trace 22 span）与 8 项移动端手势 CDP 检查；ruff/bandit/许可证/契约/CVE/Docker 通过 |
 | 1.12.0 门禁 | 1205 passed / 1 skipped | 行覆盖 93.45%、分支 85.52%；审计 39/39（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0、韧性 15/0、前端 23/23；ruff/bandit/许可证/契约/CVE/Docker 通过 |
 | 1.11.0 门禁 | 1109 passed / 1 skipped | 行覆盖 93.31%、分支 85.21%；审计 39/39、对比度 26/26、i18n 20/0、验收 38/0、韧性 15/0、前端 21/21；ruff/bandit/许可证/契约/CVE/Docker 通过 |
 | 1.10.3 门禁 | 1108 passed / 2 skipped | 行覆盖 93.31%、分支 85.21%；审计 39/39、对比度 26/26、i18n 20/0、验收 38/0、韧性 15/0、前端 21/21；ruff/bandit/许可证/契约/CVE/Docker 通过 |
@@ -31,13 +32,13 @@
 - 3D 页依赖 WebGL；无 GPU/禁用 WebGL 的环境会进入明确的降级提示，不能把它当成“所有浏览器都能开 3D”。
 - `arena3d.html` 的 import map 使用 CSP `sha256` 白名单；改 import map 必须同步改 `services/match/api.py` 的 hash，否则整页脚本被 CSP 拦截。
 - 教练席只在真实直播、非导入场次开放；导入回放不允许“改写历史”。
-- 1.12.0 门禁的 1 个 skip 是环境条件：fakeredis 不支持 limits 的 Lua 脚本；UI 审计的 firefox / webkit 两个内核本机未安装，明确记为 SKIP（chromium 39/39）。
+- 1.13.0 门禁的 1 个 skip 是环境条件：fakeredis 不支持 limits 的 Lua 脚本；UI 审计的 firefox / webkit 两个内核本机未安装，明确记为 SKIP（chromium 47/47）。
 - OSV 扫描（`--fail-on high`）放行但留有 1 条 moderate：Pillow 13.0.0 · GHSA-rr9w-vmjp-9cg9（ImageMath 整除/取模触发硬件异常，CVSS 4.0 本地低危）。上游暂无修复版本；项目只用 `Image`/`ImageDraw`/`ImageFont`，不调用 `ImageMath`。
-- 1.10.3、1.11.0、1.11.1 与 1.12.0 已发布；新增提交必须先跑门禁，再移动/追加 tag 并三平台同步。原 `X33834`、`Morningstar202604` 两个 GitHub fork 已 404，不再计入同步面（README 徽章与发布链接已改指 `badhope/melee`）。
+- 1.10.3、1.11.0、1.11.1、1.12.0 与 1.13.0 已发布；新增提交必须先跑门禁，再移动/追加 tag 并三平台同步。原 `X33834`、`Morningstar202604` 两个 GitHub fork 已 404，不再计入同步面（README 徽章与发布链接已改指 `badhope/melee`）。
 
 ## 2. 已交付功能清单
 
-以远程 `v1.12.0` 为准。
+以远程 `v1.13.0` 为准。
 
 ### 2.0 品牌与仓库门面（1.11.0）
 
@@ -69,6 +70,7 @@
 
 - SSRF 防护、Fernet 封存队列载荷、Bearer 认证、配额、限流、安全响应头、审计脚本。
 - Windows 安装器/便携包；Docker；反向代理部署说明；CI/CD 与三平台同步流程。
+- Windows 签名钩子：`scripts/sign_windows.py`（signtool 签名 + 验签，日志隐藏密码）已接入 `build_exe.py` 与 `build_installer.py`，用 `MELEE_SIGN_CERT` / `MELEE_SIGN_PASSWORD` 启用；尚无证书，安装包仍未签名。
 - 演示包、成绩单、SHA256 校验、原始门禁日志。
 
 ### 2.4 正确性修补（1.11.1）
@@ -91,6 +93,12 @@
 - 回归测试：`test_textarena_legal.py`（37 条：枚举合法性、归一化写法、无子可走结算、回合收尾、本地化标签）；跨赛制契约测试与公平性测试自动覆盖 16 个赛制。
 - 演示数据脚本覆盖 16 个赛制，`scripts/acceptance.py` 期望 16 个已注册赛制；并发压测 16/16 场跑完、0 卡死（`docs/benchmarks/stress-arena-16-1.12.json`）。
 
+### 2.6 分布式追踪与移动端手势（1.13.0）
+
+- 分布式追踪：`services/match/tracing.py` 默认关闭；`MELEE_TRACING=otlp` 时初始化 OTel SDK + OTLP HTTP exporter，FastAPI 与 httpx 插桩。`jobs.trace_parent`（迁移 6）保存 W3C `traceparent`，独立 worker 在 `Worker.__init__` 初始化自己的 provider 并恢复父上下文；span 覆盖 `POST /matches` → `melee.queue.publish` → `melee.job.process` → `melee.match.play` → `melee.match.turn` → `melee.agent.act`。响应头 `X-Trace-Id` 与 `/jobs/{id}.traceId` 一致；真实 Jaeger 实测 22 个 span 同属一条 trace，内嵌与独立 worker 进程均通过。
+- 移动端手势：`apps/web/src/watch/gestures.js` 纯函数（缩放、焦点平移、平移夹取、横滑判定、相邻场次选择）与 `touch.js` DOM 接线。双指围绕中点 1×–2.5× 缩放，放大后单指拖动、倍率按钮/双击复位，页面横滑切换相邻已结束比赛并回绕，输入框/时间轴/教练席/高光面板/结束卡不触发。用 `transform` + 夹取平移替代 CSS `zoom`，棋盘放大后仍被面板裁切且可拖动。
+- 浏览器审计新增 `check_mobile_gestures`：在 390×844 的 has_touch Chromium 上下文用 CDP 真实触摸事件验证 8 项（捏合、倍率按钮、无整页缩放、touch-action、拖动、复位、左滑、右滑）。
+
 ## 3. 待开发任务池
 
 | 优先级 | 任务 | 状态 | 验收口径 |
@@ -104,8 +112,15 @@
 | P1 | 全量门禁与 1.10.3 发布 | 已发布 | `scripts/verify_all.sh` 全绿；版本/CHANGELOG/截图/演示包同步 |
 | P2 | 5 个技术社区上线 | 4/5 已发布；B 站网页发布需登录，酷安仅 App | 每社区有可访问的项目介绍与 README 截图，不把 Git 仓库当图床 |
 | P2 | 观赛体验打磨 | 持续 | 过渡动画、教练指引、异常提示、3D 视角切换在真实设备上顺滑 |
+| P1 | Windows 安装包签名 | 未完成：签名钩子与验签已接入，缺 SignPath/OV 证书 | `melee-setup.exe` 带受信任证书签名，下载运行不再弹 SmartScreen 警告 |
 
 ## 4. 迭代规划路线图
+
+### 1.13.0 — 追踪与手势（2026-12-25）
+
+- 新增可选 OpenTelemetry 分布式追踪与移动端回放捏合/拖动/横滑手势；Chromium 390×844 实测通过。
+- 新增 Windows Authenticode 签名钩子与单元测试；证书未就绪，安装包签名继续留在 Next (1.14)。
+- 全量门禁 1219 passed / 1 skipped，行覆盖 93.23%、分支 85.56%，Chromium UI 审计 47/47，前端 30/30。
 
 ### 1.12.0 — 赛制扩到 16（2026-12-25）
 

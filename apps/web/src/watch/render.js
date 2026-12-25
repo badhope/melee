@@ -24,6 +24,12 @@ const CELL_COLORS = {
   red: 'var(--cell-red)', blue: 'var(--cell-blue)', neutral: 'var(--cell-neutral)', assassin: 'var(--cell-assassin)',
 }
 
+// 棋盘/历史统一画进 #zoomContent：捏合缩放只改这个容器的 zoom，
+// 外层的 #historyList 仍保留滚动与位置，不重绘整棵树。
+function historyTarget() {
+  return el('zoomContent') || el('historyList')
+}
+
 function playerCard(player, index, shown) {
   const history = (shown.history || []).filter((item) => item.by === player)
   const thought = latestThoughtOf(shown, player)
@@ -142,7 +148,7 @@ function renderProvenance(shown) {
 
 function renderPiles(shown) {
   const piles = shown.gameState && shown.gameState.piles
-  if (!Array.isArray(piles)) return litRender(html`<div class="empty">${t('watch.board.waiting')}</div>`, el('historyList'))
+  if (!Array.isArray(piles)) return litRender(html`<div class="empty">${t('watch.board.waiting')}</div>`, historyTarget())
   const max = Math.max(1, ...piles.map((n) => Number(n) || 0))
   litRender(
     html`<div class="piles">${piles.map(
@@ -150,13 +156,13 @@ function renderPiles(shown) {
         <span class="pbar"><i style="width:${(Number(count) / max) * 100}%"></i></span>
         <span class="pnum">${count}</span></div>`,
     )}</div>`,
-    el('historyList'),
+    historyTarget(),
   )
 }
 
 function renderCodenames(shown) {
   const board = shown.gameState && shown.gameState.board
-  if (!Array.isArray(board)) return litRender(html`<div class="empty">${t('watch.board.waiting')}</div>`, el('historyList'))
+  if (!Array.isArray(board)) return litRender(html`<div class="empty">${t('watch.board.waiting')}</div>`, historyTarget())
   const COLOR = CELL_COLORS
   const teams = shown.teamRemaining || {}
   const turn = teamLabel(shown.turn || '')
@@ -173,7 +179,7 @@ function renderCodenames(shown) {
         const style = cell.revealed ? `background:${bg};border-color:${bg};color:var(--cell-ink)` : ''
         return html`<div class="cnCell" style="${style}">${cell.word}</div>`
       })}</div>`,
-    el('historyList'),
+    historyTarget(),
   )
 }
 
@@ -186,10 +192,10 @@ function renderBoard(shown) {
     if (text) {
       return litRender(
         html`<pre class="externalState" style="white-space:pre-wrap;line-height:1.5;font-size:13px;padding:12px;color:var(--text-2)">${text}</pre>`,
-        el('historyList'),
+        historyTarget(),
       )
     }
-    return litRender(html`<div class="empty">${t('watch.board.waiting')}</div>`, el('historyList'))
+    return litRender(html`<div class="empty">${t('watch.board.waiting')}</div>`, historyTarget())
   }
   const columns = Math.max(1, board[0].length)
   const rows = board.length
@@ -213,7 +219,7 @@ function renderBoard(shown) {
     )}</div>`,
   )}</div>`
   if (columns !== 8 || rows !== 8) {
-    return litRender(grid, el('historyList'))
+    return litRender(grid, historyTarget())
   }
   litRender(
     html`<div class="boardWrap">
@@ -224,7 +230,7 @@ function renderBoard(shown) {
         from: last.from || '—', to: last.to || '—',
       })}</div>` : null}
     </div>`,
-    el('historyList'),
+    historyTarget(),
   )
 }
 
@@ -237,7 +243,7 @@ function renderHistory(shown) {
             <span>${item.value}</span><i class="${item.answer === 'yes' ? 'y' : 'n'}">${item.answer === 'yes' ? t('watch.answer.yes') : t('watch.answer.no')}</i></div>`,
         )}`
       : html`<div class="empty">${t('watch.history.waiting')}</div>`,
-    el('historyList'),
+    historyTarget(),
   )
 }
 

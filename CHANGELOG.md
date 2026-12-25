@@ -4,6 +4,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 The full history, including the early 0.x builds, lives in the [Chinese archive](docs/zh-CN/CHANGELOG.md). This file keeps the releases a reader is most likely to care about.
 
+## [1.13.0] — 2026-12-25
+
+### Added
+
+- **Distributed tracing across HTTP → queue → worker → runner.** Opt-in with `MELEE_TRACING=otlp` and `MELEE_TRACING_ENDPOINT`; FastAPI and httpx are instrumented, every `POST /matches` response carries `X-Trace-Id`, and `/jobs/{id}` exposes the same `traceId`. The W3C `traceparent` is stored in the new `jobs.trace_parent` column (migration 6; old databases gain the column on connect) so a separate worker process can resume the trace. Spans: `melee.queue.publish`, `melee.job.process` (consumer), `melee.match.play`, `melee.match.turn`, `melee.agent.act`; failures set ERROR and record the exception. Standalone workers initialize their own OTLP provider in `Worker.__init__`. Verified against a real Jaeger instance: one tic-tac-toe match produced 22 spans under a single trace and correct parent links, both inline and in a separate worker process (`test_tracing.py`, plus real-Jaeger evidence in the 1.13 acceptance pack).
+- **Mobile replay gestures.** Pinch to zoom the watch board from 1× to 2.5× around the pinch midpoint, pan with one finger while zoomed, and reset from the header button (which shows the current magnification) or by double-tapping the board. Swipe left/right on the page body to open the adjacent ended match with a toast; the list wraps, and inputs, timeline, coach box, clip panel and end card are excluded. Zoom uses `transform` plus clamped translation instead of CSS `zoom`, so the zoomed board keeps the panel clipped and can be panned. `gestures.js` holds the pure math, `touch.js` the DOM wiring; `scripts/audit_ui.py` now drives real CDP touch events at 390×844 and asserts pinch, magnification label, no page-level zoom, pan, reset and both swipe directions (8 checks).
+- **Optional Windows Authenticode signing hook.** `scripts/sign_windows.py` runs `signtool sign /fd SHA256 /tr … /td SHA256` and then `signtool verify /pa /v`, redacting the certificate password from logs and error messages. `scripts/build_exe.py` signs `dist/melee/melee.exe` and `scripts/build_installer.py` signs the setup executable when `MELEE_SIGN_CERT` and `MELEE_SIGN_PASSWORD` are set; without them both builds proceed and print an unsigned notice. No certificate is in this repository: until a SignPath Foundation or OV/EV certificate is issued, `melee-setup.exe` remains unsigned and SmartScreen still warns.
+
+### Changed
+
+- `docker-compose.yml` includes an optional `jaeger` service under the `tracing` profile (`docker compose --profile tracing up`), and `.env.example` / `docs/DEPLOY.md` document the tracing variables.
+- The quality gate now reports 47 Chromium UI checks; the extra eight are the mobile gesture checks.
+
 ## [1.12.0] — 2026-12-25
 
 ### Added

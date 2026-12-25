@@ -21,6 +21,7 @@ DIST = ROOT / "dist"
 BUILD_DIR = ROOT / "build"
 
 from _version import read_version  # noqa: E402
+from sign_windows import SigningError, sign_file, signing_configured  # noqa: E402
 
 APP_VERSION = read_version()
 
@@ -96,6 +97,16 @@ def main() -> int:
     if not (out / "melee.exe").exists():
         print("FAIL: melee.exe missing after build", file=sys.stderr)
         return 1
+
+    if signing_configured():
+        try:
+            sign_file(out / "melee.exe")
+        except SigningError as exc:
+            print(f"FAIL: {exc}", file=sys.stderr)
+            return 1
+        print("signed: melee.exe")
+    else:
+        print("NOTE: 未配置 MELEE_SIGN_CERT，melee.exe 保持未签名（本地构建可继续）")
 
     # 分发目录里带前端静态文件副本已在 _internal/apps/web（spec datas）。
     start_bat = out / "start.bat"

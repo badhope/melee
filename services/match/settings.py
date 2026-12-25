@@ -47,6 +47,13 @@ class Settings(BaseSettings):
 
     broadcast: str = "memory"
 
+    # 分布式追踪默认关闭；开启后 HTTP → 队列 → worker → Runner 共用同一条 trace。
+    tracing: str = "off"
+    tracing_endpoint: str = "http://127.0.0.1:4318/v1/traces"
+    tracing_service_name: str = "melee-match"
+    tracing_excluded_urls: str = "/metrics,/metrics/business,/health,/ops/health"
+    tracing_timeout: float = 5.0
+
     inline_worker: bool = True
     worker: bool = True
     worker_kinds: str = "run-match,render-clip"
@@ -74,7 +81,7 @@ class Settings(BaseSettings):
     def _auth_mode(cls, value: str) -> str:
         return value if value in {"off", "token"} else "off"
 
-    @field_validator("ratelimit", "broadcast")
+    @field_validator("ratelimit", "broadcast", "tracing")
     @classmethod
     def _known_backends(cls, value: str) -> str:
         return value.strip().lower() or "memory"

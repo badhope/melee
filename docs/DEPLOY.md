@@ -94,7 +94,7 @@ sqlite3 /data/match.db ".backup '/backup/match-$(date +%F).db'"
 
 Restore: stop the service, replace `match.db`, delete `match.db-wal` and `match.db-shm` beside it, start, then check `/health` and that `/matches` lists history. A daily cron with seven days of retention is sensible.
 
-## Health and metrics
+## Health, metrics and tracing
 
 | Endpoint | Use |
 |---|---|
@@ -103,6 +103,25 @@ Restore: stop the service, replace `match.db`, delete `match.db-wal` and `match.
 | `GET /metrics/business` | Human-readable business counters |
 
 Alerts worth having: `/health` failing three times; 5xx above one percent for five minutes; `melee_jobs_total{status="pending"} > 20` for ten minutes; any `failed` job; p95 latency above two seconds.
+
+Distributed tracing is off by default. Turn it on with an OTLP HTTP endpoint:
+
+```bash
+MELEE_TRACING=otlp \
+MELEE_TRACING_ENDPOINT=http://127.0.0.1:4318/v1/traces \
+python scripts/serve.py --host 0.0.0.0 --port 8099
+```
+
+Every `POST /matches` response then carries `X-Trace-Id`, and `GET /jobs/{jobId}` returns the same `traceId`. The W3C `traceparent` is stored in `jobs.trace_parent`, so a worker in another process restores the parent context and continues the same trace. Run the worker with the same `MELEE_TRACING` / `MELEE_TRACING_ENDPOINT` variables as the API. A match produces `POST /matches` → `melee.queue.publish` → `melee.job.process` → `melee.match.play` → `melee.match.turn` → `melee.agent.act` spans; failures are marked ERROR with the exception recorded. Set `MELEE_TRACING_SERVICE_NAME` if API and workers should show separate service names in Jaeger.
+
+With Compose, the optional profile starts Jaeger (UI on port 16686, OTLP HTTP on 4318):
+
+```bash
+MELEE_TRACING=otlp docker compose --profile tracing up --build
+# open http://127.0.0.1:16686 and search by trace id
+```
+
+`/metrics`, `/metrics/business`, `/health` and `/ops/health` are excluded from server spans by default (`MELEE_TRACING_EXCLUDED_URLS`). If the collector is down, tracing logs a warning and never blocks the match.
 
 ## Rollback
 
