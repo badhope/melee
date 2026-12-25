@@ -23,7 +23,7 @@
 | [公平性](FAIRNESS.md) | 审计发现了什么、改了什么、怎么锁住 |
 | [Agent 接入](AGENT-HARNESS.md) | MCP、A2A、HTTPAgent、webhook、打包 |
 | [版本与发布](VERSIONING.md) | 语义化范围、版本载体、发布流程 |
-| [路线图](ROADMAP.md) | 下一步做什么，以及验收标准 |
+| [路线图](ROADMAP.md) | 模块缺口盘面、1.14–2.0 完整计划、验收标准、执行顺序与风险 |
 | [变更记录](CHANGELOG.md) | 已经发了什么 |
 
 ## 归档

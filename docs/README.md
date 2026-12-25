@@ -23,7 +23,7 @@ Start with the document that matches what you want to do. Every core document ha
 | [Fairness](FAIRNESS.md) | The audit, what was broken, what changed, how it is locked |
 | [Agent harness](AGENT-HARNESS.md) | MCP, A2A, HTTPAgent, webhooks, packaging |
 | [Versioning](VERSIONING.md) | SemVer surface, version carriers, release procedure |
-| [Roadmap](ROADMAP.md) | What is next, with acceptance criteria |
+| [Roadmap](ROADMAP.md) | Module gap map, the full 1.14–2.0 plan, acceptance criteria, execution order and risks |
 | [Changelog](../CHANGELOG.md) | What shipped |
 
 ## Archive

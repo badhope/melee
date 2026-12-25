@@ -6,13 +6,145 @@ Every item here has a **checkable acceptance criterion**. If you cannot test it,
 
 Versioning is [semantic](https://semver.org/): the current release line is **1.x**. A minor bump adds capability without breaking the event contract; a major bump would change the event schema or the API in a way existing clients cannot follow.
 
-## Next (1.14)
+## Where it stands after 1.13.0
 
-The 1.10–1.13 lines shipped the coach deck, the 3D arena, prompt protocols, the broadcast identity, four more games, distributed tracing and mobile replay gestures (see [CHANGELOG](../CHANGELOG.md)). One item remains open: its code-side hook is ready, but issuing a code-signing certificate is outside the repository.
+The live loop is complete: rules → agents and coach → append-only log → 2D/3D watch, director, recap, clips and share surfaces. What remains is product closure around that loop. This table is the working map; the release column is the plan below.
+
+| Module | Present after 1.13.0 | What is still missing | Release |
+|---|---|---|---|
+| Rules, games & imports | 16 verified games, legal-move checks, imports and external agents | Tournament formats beyond round-robin, reusable rosters, multi-table scheduling | 1.18 |
+| Agents & coach | Scripted bots, BYOK protocols, HTTPAgent, MCP/A2A, live coach | Preflight doctor, per-match cost/latency insights, redacted diagnostic bundle | 1.17 |
+| Watch & 3D | 2D watch, Three.js arena, director, mobile replay gestures | 3D quality tiers, LOD/pooling, hidden-tab pause, mobile 3D touch controls, long-session soak | 1.15 |
+| Replay & distribution | Highlights, share cards, OG pages, embed page, OBS overlay | Link to an exact event, vertical captioned clips, versioned embed SDK | 1.16 |
+| Seasons & operations | Round-robin season, timed starts, archive, scheduler | Knockout and Swiss formats, concurrency cap, team snapshots | 1.18 |
+| Ops & observability | Auth, quotas, rate limits, metrics, tracing, backup script | Alert rules and dashboard, restore drill, shared media lifecycle, load baseline | 1.19 |
+| Packaging & release | Windows portable/installer scripts, Docker, signing hook | Windows CI artifacts with checksums, release runbook, signed installer | 1.14 |
+| Quality & accessibility | 1219 tests, 47/47 Chromium audit, contrast, i18n, resilience | Firefox/WebKit CI, visual regression, keyboard and screen-reader pass, web budgets | 1.20 |
+| Arena platform | Single-operator token, fixed stage layout | Scoped roles, multi-venue/table overview, configurable stage packs, auditable report bundle | 2.0 |
+
+## Delivery order
+
+| Release | Theme | Priority | Effort | Depends on | Exit criterion |
+|---|---|---|---|---|---|
+| 1.14 | Release integrity | P0 | S–M, plus waiting on a certificate | — | Windows CI builds and probes both artifacts; checksums published; signed installer when a certificate exists |
+| 1.15 | Arena performance and mobile 3D | P0 | M | 1.14 | Quality tiers, bounded long-session memory and touch-friendly 3D pass browser checks |
+| 1.16 | Replay distribution | P1 | M | 1.15 | Exact-event links, 9:16 clips and embed SDK pass end-to-end tests |
+| 1.17 | Agent preflight and insights | P1 | M | 1.16 | `melee doctor`, insights and redacted diagnostics pass CLI, API and UI tests |
+| 1.18 | Tournament operations | P1 | L | 1.17 | Knockout/Swiss seasons, concurrency cap and rosters survive restart and stress tests |
+| 1.19 | Reliability and scale | P1 | M–L | 1.18 | Storage contract, restore drill, observability pack and load report are reproducible |
+| 1.20 | Cross-browser and accessibility | P2 | M | 1.15, 1.16 | Three engines run in CI; visual, keyboard and budget checks are green |
+| 2.0 | Arena platform | P2 | L | 1.18–1.20 | Roles, venues/stage packs and verifiable report bundles pass the full gate |
+
+## 1.14 — Release integrity (next)
+
+The signing hook is already wired; issuing a trusted certificate is outside the repository. Everything else in this release is unblocked and can ship before the certificate arrives.
 
 | Item | Why | Acceptance |
 |---|---|---|
-| Signed installer | Installer exists but is still unsigned, so Windows SmartScreen warns. `scripts/sign_windows.py` is wired into both Windows builds and signs + verifies when `MELEE_SIGN_CERT` / `MELEE_SIGN_PASSWORD` are present; no certificate is available yet | SignPath Foundation or an equivalent certificate on `melee-setup.exe`; download runs without a warning |
+| Windows CI artifacts | The Windows package has only been built by hand, so a tag does not prove the installer or portable zip runs | A `windows-latest` workflow builds the portable zip and installer from a tag, starts the packaged executable, asserts `/health` and the game catalogue, emits `SHA256SUMS.txt`, and uploads both artifacts to the GitHub Release |
+| Release runbook and checksums | Signing, upload, verification and rollback currently live in people's heads | `docs/RELEASE.md` records build → sign → checksum → upload → download-and-verify → rollback → three-remote sync; a dry run on 1.14 verifies every command and every checksum before publishing |
+| Signed installer | Unsigned installers trigger SmartScreen "Unknown publisher" | A SignPath Foundation or equivalent certificate signs `melee-setup.exe`; `signtool verify /pa` succeeds and a fresh Windows download shows no warning. This item stays open — and is not claimed as done — until a real certificate is used; an unsigned 1.14 artifact is labelled unsigned in the release notes |
+
+## 1.15 — Arena performance and mobile 3D
+
+The 3D arena is complete functionally but has one renderer profile built for desktop GPUs. This release makes it survive phones, long sessions and weak GPUs without becoming a second source of truth.
+
+| Item | Why | Acceptance |
+|---|---|---|
+| Quality tiers and automatic downgrade | A single shadowed, antialiased pipeline overheats phones and low-end laptops | `auto/low/medium/high` tiers; `auto` picks a low tier on coarse pointers, low memory or missing WebGL2; low caps pixel ratio at 1.25, disables shadows and expensive effects; the choice persists and can be overridden in the UI; browser checks assert renderer flags and produce light/dark screenshots for each tier |
+| LOD, pooling and long-session lifecycle | Large boards and hundreds of updates currently rebuild sprites and keep rendering in hidden tabs | Board sprites are pooled and culled to the visible set; the loop pauses on `visibilitychange`; geometries, materials, textures and listeners are disposed on navigation; a synthetic 600-event 8×8 replay stays at ≤150 draw calls and ≤1.5× baseline JS heap after GC; a 30-minute real-device checklist is signed off |
+| Mobile 3D controls | 2D replay gestures shipped, but the 3D page still assumes a mouse | One-finger orbit, two-finger pinch zoom and pan, camera-preset strip with ≥44 px hit targets; 390×844 touch checks cover each gesture and prove the page itself does not scroll or zoom; desktop mouse controls keep working |
+
+## 1.16 — Replay distribution
+
+Watching is done; sending someone to the right moment, in the right format, is not. This release closes the path from a finished match to an embeddable, shareable clip.
+
+| Item | Why | Acceptance |
+|---|---|---|
+| Exact-event deep links | A shared replay always starts at the beginning; the interesting turn is hard to point at | `watch.html?match=…&event=12` opens the replay positioned at that event with matching board, commentary and timeline marker; a copy-link action produces the URL; tests cover first/middle/last and an out-of-range event falls back safely |
+| Vertical captioned clips | Short-video channels need 9:16, not 16:9 | A `vertical` template renders 1080×1920 H.264 MP4 with the board/action focus, safe areas and localized captions; `ffprobe` asserts dimensions, duration 3–30 s and non-zero frames; `test_render_templates.py` covers both languages |
+| Embed SDK v1 | Third-party sites currently have to hand-write iframe URLs | `embed-sdk.js` mounts an allowed-origin iframe and exposes `play`, `pause`, `seek`, `setLang` plus `ready`, `event` and `ended` callbacks over a versioned `postMessage` contract; browser tests drive an embedded match; unknown origins are rejected; `/api` docs describe the protocol |
+
+## 1.17 — Agent preflight and match insights
+
+A match is only as good as the agent configuration behind it. Before a tournament, operators need to know an agent can answer before the clock starts — and after a match, where the turns, seconds and tokens went.
+
+| Item | Why | Acceptance |
+|---|---|---|
+| `melee doctor` | Bad URLs, missing env refs and malformed protocol answers are discovered only when a match forfeits | A CLI command checks provider env references, SSRF rules, protocol JSON viability and a minimal live probe; supports `--json`; exits non-zero on failure; never echoes secrets; tests cover good config, missing env, blocked endpoint and malformed reply |
+| Per-match insights | Latency, tokens and forfeits are scattered across raw events | `GET /matches/{id}/insights` and a watch-page panel show per-player turns, p50/p95 latency, tokens in/out, estimated cost when pricing is configured (otherwise `n/a`) and forfeits; derived only from the event log and checked against a seeded match in both languages |
+| Redacted diagnostic bundle | Reproducing a failed match requires asking for logs | `GET /matches/{id}/diagnostic` and `melee diagnose <id>` produce a JSON/zip bundle with trace id, redacted config, event summary, recap problems and failed turns; a test seeds API keys and asserts no secret substring survives; the bundle reproduces the same problems locally |
+
+## 1.18 — Tournament operations
+
+Seasons currently run a single round-robin schedule for two sides. A real competition needs brackets, Swiss rounds, teams and more than one table at once.
+
+| Item | Why | Acceptance |
+|---|---|---|
+| Knockout and Swiss formats | Round-robin does not fit finals or large fields | Season `format` accepts `round_robin` (default), `knockout` and `swiss` for two-sided games; byes, seeding and tie-breaks are deterministic; an 8-player knockout creates 7 fixtures and advances winners; a 3-round Swiss avoids rematches; restarting the service resumes without duplicate fixtures; multi-team formats stay out of scope |
+| Multi-table scheduler | Running several fixtures at once is manual and unbounded | Per-season concurrency cap 1–8 with priority and FIFO within a priority; a scheduler status endpoint and admin view show queued/running counts; four fixtures under cap 2 never exceed two active jobs, all finish and leave no orphan job; a stress report is committed |
+| Reusable rosters | Every fixture repeats full player and model specs by hand | Named rosters store player/model specs with a version; matches record an immutable roster snapshot; CRUD API and UI pass validation; changing a roster never alters a finished match; secret `{env:VAR}` references are still resolved only in the worker |
+
+## 1.19 — Reliability and scale
+
+The single-process installation is well tested. This release makes the multi-process story and disaster recovery something an operator can verify instead of assume.
+
+| Item | Why | Acceptance |
+|---|---|---|
+| Shared media lifecycle | Clips and cards live on local disk; replicas silently 404 when they do not share it | A storage adapter (local default, optional S3-compatible) serves clips/cards/exports through atomic writes; an orphan-cleanup CLI removes unreferenced files after a dry run; adapter contract tests pass; two API processes sharing storage both serve a rendered clip and share card; Compose docs show the shared-volume setup |
+| Restore drill | Backups exist, but restoring one has never been an executable check | `scripts/restore_drill.py` backs up DB and media, restores into a fresh directory, boots an isolated server and verifies health, an existing recap and a media ticket; any mismatch exits non-zero; the script is documented in `DEPLOY.md` and run before release |
+| Observability pack | Metrics and traces exist, but there are no alert rules or dashboards | Prometheus alert rules and a Grafana dashboard JSON ship under `deploy/observability/`; alert runbook covers queue depth, dead letters, SSE disconnects, HTTP 5xx and job latency; structured request/job logs carry the same trace/request id as `X-Trace-Id`; static tests validate the files and doc links |
+| Load baseline | Concurrency claims are anecdotal | A reproducible script runs 8 concurrent matches and 32 SSE viewers for 5 minutes and writes latency, throughput, CPU and RSS to `docs/benchmarks/load-1.19.json`; thresholds and hardware are recorded; the report is linked from `QUALITY.md` |
+
+## 1.20 — Cross-browser and accessibility
+
+The automated UI audit runs only Chromium locally, and keyboard/screen-reader and payload budgets are not yet guarded. This release makes "works for everyone" a gate.
+
+| Item | Why | Acceptance |
+|---|---|---|
+| Firefox and WebKit in CI | Two of the three major engines are routinely skipped | CI installs Chromium, Firefox and WebKit; `audit_ui.py` runs all three and fails closed when `MELEE_REQUIRE_ALL_BROWSERS=1`; local `verify_all.sh` prints an explicit SKIP for missing engines; CI is green on all three |
+| Visual regression | Layout changes can pass behavior checks while breaking a page | Deterministic seeded fixtures render key pages across en/zh and light/dark at fixed viewports; a pixel-diff command compares against committed baselines and fails on unexpected diffs; updating baselines requires an explicit flag; clean tree reports zero diffs |
+| Keyboard, screen reader and web budgets | Focus management exists but full keyboard flows and payload growth are unguarded | Keyboard-only flow covers create → watch → direct → coach → replay with visible focus and no traps; landmarks, headings, live regions and `prefers-reduced-motion` are asserted; `scripts/check_web_budget.py` enforces checked-in gzip budgets for watch/3D shells (excluding vendored Three.js) and fails on regression |
+
+## 2.0 — Arena platform
+
+The 1.x line stays a self-hosted arena operated by one token. The 2.0 line turns it into a multi-role event platform without drifting into accounts, billing or a leaderboard.
+
+| Item | Why | Acceptance |
+|---|---|---|
+| Scoped API roles | One bearer token lets a coach do admin work and hides nothing in the UI | `admin`, `director`, `coach` and `viewer` tokens with an explicit permission matrix; the existing single token keeps admin rights; 403 responses are JSON; UI hides or disables unauthorised actions with an explanation; matrix tests and a browser check cover every role |
+| Venues, tables and stage packs | Operators need one live overview across tables and a way to brand the stage without code changes | A validated JSON stage pack (palette hooks, camera presets, labels, layout) drives the 3D/OBS stage with a safe default; a venue overview shows live tiles for multiple tables and focuses one; tests run 2 venues × 2 tables, reject broken stage configs and fall back cleanly |
+| SDK v1 and auditable report bundle | Broadcasters and archives need a stable integration and a tamper-evident record | `embed-sdk.js` v1 is documented and version-negotiated; `GET /matches/{id}/report` returns JSON + printable HTML with a SHA256 manifest over events, config, insights and recap; `melee verify-report` recomputes it and detects tampering; a sample third-party page embeds, seeks and reads the report |
+
+## Execution arrangement
+
+Stages run in order; a stage starts only after the previous release is tagged, pushed to all three remotes and its acceptance pack is stored. The certificate path runs in parallel and never blocks code-side work.
+
+| Stage | Releases | Outcome | Gate before moving on |
+|---|---|---|---|
+| 0 — Now | 1.14 | Trustworthy Windows artifacts and a repeatable release procedure | Windows CI green, checksums published, release runbook dry-run; signing tracked honestly until a certificate exists |
+| 1 — Experience | 1.15 → 1.16 | Smooth 3D on phones and clips/links people can share | Quality/LOD/mobile checks, 9:16 render, deep links and embed SDK tests |
+| 2 — Operations | 1.17 → 1.18 | Agents can be checked before kickoff and tournaments can run unattended | Doctor/insights/diagnostics tests; knockout/Swiss/roster tests; concurrency stress report |
+| 3 — Hardening | 1.19 → 1.20 | Operators can restore, observe and load-test; CI covers three engines and accessibility | Restore drill, storage contract, load report, observability pack; Firefox/WebKit CI, visual and keyboard checks |
+| 4 — Platform | 2.0 | Roles, venues and verifiable reports for event operators | Full gate, role matrix, venue/stage checks, report verification, migration notes |
+
+**Release rules**
+
+1. One theme per minor release; new ideas go to the roadmap with an acceptance test, not into the current tag.
+2. Every item lands with an automated check that fails without the change; UI items also add a browser audit or document why only a manual checklist can verify them.
+3. A release updates version, bilingual CHANGELOG, ROADMAP moved section, PROJECT-BASELINE, docs and acceptance pack in the same batch.
+4. Features stay lightweight: optional capabilities load lazily, new runtime dependencies update `NOTICE`, and no web framework or game engine is introduced.
+5. If the certificate is still missing at 1.14, publish the unsigned build clearly labelled and leave "Signed installer" open; never describe it as signed.
+
+## Risks and decisions
+
+| Risk | Early signal | Response |
+|---|---|---|
+| Trusted certificate is slow or refused | SignPath review or OV issuance stalls | Ship 1.14's unblocked items, mark artifacts unsigned, keep the single open item visible; do not self-sign a public download |
+| Real-device 3D differs from headless Chromium | Software WebGL passes while a phone overheats or drops frames | Treat automated checks as necessary, not sufficient; require the 30-minute device checklist before closing 1.15 |
+| Scope creep toward accounts, Elo or billing | A request starts with "just add a leaderboard" | Point to the out-of-scope list; require a new rationale before reopening a decision |
+| SQLite single-writer limit | 1.19 load report shows lock waits or p95 job latency above the recorded threshold | Keep SQLite as the default, document bounded concurrency, and only then design an optional Postgres adapter |
+| Roadmap drifts from reality | Baseline or released tables disagree with the code | The documentation consistency test stays mandatory; this page is the only forward plan and `PROJECT-BASELINE` links to it |
 
 ## Explicitly out of scope
 
