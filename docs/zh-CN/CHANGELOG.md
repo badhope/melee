@@ -4,6 +4,20 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [1.12.0] — 2026-12-25
+
+### 新增
+
+- **新增四个确定性赛制，注册表扩到 16 种。** 西洋跳棋（`checkers`）、突破棋（`breakthrough`）、手指棋（`chopsticks`）与阿尔克棋（`alquerque`）作为双人赛制接入 TextArena 目录。每种都带规则解说、自动导播切镜、可核验战报、高光剪辑、提示词协议、脚本策略与中英文本地化，跨赛制契约测试自动覆盖（`test_games_parity.py`、`test_fairness.py`、`test_textarena_legal.py`）。
+- **四个新赛制的精确合法动作枚举。** 它们的观察里没有 `Available Moves:` 列表——跳棋印的是示例动作，突破棋与阿尔克棋只印棋盘，手指棋印的是 `[attack M O]` 占位符——所以由 `services/match/engine/textarena_legal.py` 从选手可见的 `gameState` 按席位推导全部合法动作（纯函数）。`normalize_action` 同时接受无括号写法 `a2a3`、`a2 a3`、`attack 0 1`、`split 1 2` 与 `5 0 4 1`。
+- **策略与前端元数据。** `checkers_move` 优先跳吃，`breakthrough_move` 先吃子再按推进度走，`alquerque_move` 优先跳吃；手指棋走稳定索引。前端新增 13–16 号色调、图标（`◉ ⇧ ✌ ⊞`）、中英文标签与亮/暗两套主题令牌；演示数据脚本覆盖全部 16 个赛制。
+
+### 修复
+
+- **西洋跳棋“无子可走”不再卡死，也不会判错人。** textarena 0.7.4 的 `_check_gameover` 在走子之后检查 `_has_legal_move(current_player_id)`——查的是刚走子的一方而不是对手——触发后还调用不存在的 `set_winners(player_id=…)`（真正的 `TwoPlayerState.set_winners` 收 `player_ids`，自己还会写不存在的 `self.info`）。适配器现在补完被中断的 `state.step()`（回合计数、轮转、回合上限判定、棋盘观察），再按“轮到走的一方无子可走才算输”对对手重判。走子后自己没棋走但对手还有棋走的局面会正确轮到对手继续，不再被提前判负。
+- **突破棋被堵死的对局会结算。** 上游 `_check_winner` 只看底线突破与吃光；被堵死的一方轮到走时没有任何合法动作，对局永远悬着（脚本选手会因此弃权）。适配器每次合法走子后用精确枚举器重查对手，对手无子可走就判刚走子的一方胜。
+- `scripts/acceptance.py` 改为期望 16 个已注册赛制。
+
 ## [1.11.1] — 2026-12-25
 
 ### 修复

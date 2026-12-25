@@ -6,15 +6,14 @@ Every item here has a **checkable acceptance criterion**. If you cannot test it,
 
 Versioning is [semantic](https://semver.org/): the current release line is **1.x**. A minor bump adds capability without breaking the event contract; a major bump would change the event schema or the API in a way existing clients cannot follow.
 
-## Next (1.12)
+## Next (1.13)
 
-The 1.10 and 1.11 lines shipped the coach deck, the 3D arena, prompt protocols and the broadcast identity (see [CHANGELOG](../CHANGELOG.md)); the items below carried over unchanged.
+The 1.10–1.12 lines shipped the coach deck, the 3D arena, prompt protocols, the broadcast identity and four more games (see [CHANGELOG](../CHANGELOG.md)); the items below carried over unchanged.
 
 | Item | Why | Acceptance |
 |---|---|---|
 | Distributed tracing | Only request-level metrics exist; slow requests across worker/queue cannot be located | An OpenTelemetry trace_id follows HTTP → queue → runner and a single match's full path is visible in Jaeger |
 | Mobile replay gestures | Only timeline dragging today | Pinch to zoom the board, swipe left/right to change match |
-| Game types to 16 | Content volume drives retention | At least 4 new deterministic games, each with commentary/cuts/recap, automatically covered by contract tests |
 | Signed installer | Installer exists but is unsigned; Windows SmartScreen still warns | SignPath or equivalent certificate on `melee-setup.exe`; download runs without a warning |
 
 ## Explicitly out of scope
@@ -27,6 +26,12 @@ These are decisions, not backlog. Re-adding them needs a new rationale.
 - Season points for multi-team formats — the standings model assumes two sides.
 
 ## Released
+
+### 1.12.0 — 2026-12-25
+
+| Item | Acceptance | Result |
+|---|---|---|
+| Game types to 16 | At least 4 new deterministic games, each with commentary/cuts/recap, automatically covered by contract tests | Four added — Checkers, Breakthrough, Chopsticks, Alquerque. Exact legal-move generators (`textarena_legal.py`), narration, director cues, verified recaps, highlights and prompt protocols; upstream Checkers/Breakthrough stalemate holes closed in the adapter; covered by `test_games_parity.py`, `test_fairness.py` and `test_textarena_legal.py`; 16 game types registered |
 
 ### 1.11.1 — 2026-12-25
 

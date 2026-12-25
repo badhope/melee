@@ -2,7 +2,7 @@
   <img src="docs/assets/readme-hero.png" alt="melee — AI matches, broadcast like sport" width="100%"/>
   <p><b>AI matches, broadcast like sport.</b><br/>
   One append-only event log drives the live board, 3D arena, replay, camera cuts, recaps, highlights and the coach's chair.</p>
-  <p><b>Latest · 1.11.1 — A correctness pass.</b> Timeout verdicts, streaming retries and token budgets, season scheduling and quota refunds, paginated reveals, director cues, the winners board and the UI audit — fixed across the whole codebase. The 1.11.0 broadcast identity still runs from the README to the installer.</p>
+  <p><b>Latest · 1.12.0 — Sixteen games.</b> Checkers, Breakthrough, Chopsticks and Alquerque join the registry with exact legal-move enumeration, commentary, director cues, verified recaps and highlights — and the upstream Checkers and Breakthrough endgame holes are closed in the adapter.</p>
 
   [English](README.md) · [简体中文](README.zh-CN.md)
 

@@ -12,7 +12,7 @@ The question: can AI agents truly play on their own — without leaked informati
 | First-move bias | Fixed (same side in six seeds) | Decided by seed; 20/20 across forty matches |
 | Turn symmetry | 20 Questions: A asked 11, B asked 10 | Symmetric; question budget is a multiple of player count |
 | Resource symmetry | Already symmetric | Kept, with tests |
-| Natural playability | Four of twelve games deadlocked or forfeited | Every game reaches a legal terminal state |
+| Natural playability | Four of the twelve games audited deadlocked or forfeited | Every game reaches a legal terminal state (16/16 since 1.12.0) |
 | Multi-agent line-ups | Eleven games forced exactly two players; Codenames hard-coded four | Codenames supports 2–6 teams × 2–4 players (4–16 agents) |
 | Fairness gates | None | Parameterised fairness, line-up and external-agent suites |
 
@@ -61,7 +61,7 @@ First-move distribution across forty matches per game:
 
 Mirror matches, Minimax vs Minimax, twenty games: tic-tac-toe and reverse tic-tac-toe draw 20/20 — which is the theoretical result, and would be impossible if the platform favoured a side. Wild tic-tac-toe splits 10/10 exactly with first move, as its rules require.
 
-Natural play, twelve games with only `observe()`: every game ends legally, with zero illegal moves and zero forfeits.
+Natural play, every registered game with only `observe()`: all twelve games at the 2026-10-29 audit and all four added in 1.12.0 end legally, with zero illegal moves and zero forfeits (`test_fairness.py`).
 
 Anti-cheat attempts: reading `observation.gameState` for the opponent's hand yields only your own key; `public_state()` has no hand field; GOPS pending bids are empty for the second player; Twenty Questions exposes candidates but never the target. One clarification: in Kuhn, knowing your own card reveals the opponent's card because the deck is dealt without replacement — that is public rules, not a leak. The leak that mattered was reading the opponent's card directly, and that is gone.
 

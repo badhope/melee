@@ -400,6 +400,60 @@ def gops_move(state: dict, moves: list) -> str:
     return _pick_sorted(moves, ["[{}]".format(want)])
 
 
+def _move_numbers(move: str) -> list[int]:
+    return [int(token) for token in re.findall(r"-?\d+", str(move))]
+
+
+def checkers_move(state: dict, moves: list) -> str:
+    """西洋跳棋：能跳吃就跳吃（局面收敛、观赛有爆点），否则取字典序第一步。"""
+    jumps = []
+    for move in moves:
+        nums = _move_numbers(move)
+        if len(nums) == 4 and abs(nums[0] - nums[2]) == 2:
+            jumps.append(move)
+    return sorted(jumps)[0] if jumps else sorted(moves)[0]
+
+
+def breakthrough_move(state: dict, moves: list) -> str:
+    """突破棋：优先吃子；否则把离对方底线最近的棋子再往前推一步。"""
+    board = (state.get("gameState") or {}).get("board")
+    if not isinstance(board, list) or len(board) != 8:
+        return sorted(moves)[0]
+    best: tuple | None = None
+    for move in moves:
+        match = re.fullmatch(r"\[([a-h])([1-8])([a-h])([1-8])\]", str(move).lower())
+        if not match:
+            continue
+        from_file, from_rank, to_file, to_rank = match.groups()
+        fr, fc = int(from_rank) - 1, ord(from_file) - 97
+        tr, tc = int(to_rank) - 1, ord(to_file) - 97
+        try:
+            piece = str(board[fr][fc])
+            target = str(board[tr][tc])
+        except (IndexError, TypeError):
+            continue
+        capture = target not in ("", "None")
+        # 白棋向上（行号越大越靠近黑方底线），黑棋向下：各自的“推进度”方向相反。
+        progress = tr if piece == "W" else (7 - tr)
+        candidate = ((1 if capture else 0, progress), move)
+        if best is None or candidate > best:
+            best = candidate
+    return best[1] if best else sorted(moves)[0]
+
+
+def alquerque_move(state: dict, moves: list) -> str:
+    """阿尔克棋：能跳吃就跳吃（+10 分），否则取字典序第一步。"""
+    jumps = []
+    for move in moves:
+        parts = re.findall(r"[a-e][1-5]", str(move).lower())
+        if len(parts) == 2:
+            dr = abs(int(parts[0][1]) - int(parts[1][1]))
+            dc = abs(ord(parts[0][0]) - ord(parts[1][0]))
+            if max(dr, dc) == 2:
+                jumps.append(move)
+    return sorted(jumps)[0] if jumps else sorted(moves)[0]
+
+
 STRATEGIES = {
     "tic-tac-toe": lambda s, m: tic_tac_toe_move(s, m),
     "reverse-tic-tac-toe": lambda s, m: tic_tac_toe_move(s, m, reverse=True),
@@ -409,6 +463,9 @@ STRATEGIES = {
     "othello": othello_move,
     "kuhn-poker": kuhn_move,
     "game-of-pure-strategy": gops_move,
+    "checkers": checkers_move,
+    "breakthrough": breakthrough_move,
+    "alquerque": alquerque_move,
 }
 
 

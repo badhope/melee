@@ -4,6 +4,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 The full history, including the early 0.x builds, lives in the [Chinese archive](docs/zh-CN/CHANGELOG.md). This file keeps the releases a reader is most likely to care about.
 
+## [1.12.0] — 2026-12-25
+
+### Added
+
+- **Four more deterministic games, taking the registry to 16.** Checkers (`checkers`), Breakthrough (`breakthrough`), Chopsticks (`chopsticks`) and Alquerque (`alquerque`) join the TextArena-backed catalogue as two-player formats. Each gets rule narration, automatic director cues, a verified recap, highlight clips, a prompt protocol, a scripted strategy and localized labels, so the cross-game contract suite covers them automatically (`test_games_parity.py`, `test_fairness.py`, `test_textarena_legal.py`).
+- **Exact legal-move generators for the four new games.** Their observations carry no `Available Moves:` list — Checkers prints an example move, Breakthrough and Alquerque only print the board, Chopsticks prints `[attack M O]` placeholders — so `services/match/engine/textarena_legal.py` derives every legal move from the visible `gameState` (pure functions, seat-based). `normalize_action` accepts the bare spellings `a2a3`, `a2 a3`, `attack 0 1`, `split 1 2` and `5 0 4 1`.
+- **Strategies and frontend metadata.** `checkers_move` prefers captures, `breakthrough_move` captures then advances, `alquerque_move` prefers captures; Chopsticks uses the stable move index. The web client gets tone slots 13–16, glyphs (`◉ ⇧ ✌ ⊞`), English/Chinese labels and light/dark theme tokens; the demo seeder covers all 16 games.
+
+### Fixed
+
+- **Checkers no longer deadlocks or picks the wrong side when a player has no moves.** textarena 0.7.4's `_check_gameover` runs `_has_legal_move(current_player_id)` *after* the move — testing the player who just moved instead of the opponent — and then calls `set_winners(player_id=…)`, which does not exist (`TwoPlayerState.set_winners` takes `player_ids` and also writes missing `self.info`). The adapter now completes the interrupted `state.step()` (turn counters, player rotation, turn-limit check, board observation) and settles "the side to move with no legal move loses" against the opponent. A move that leaves the mover stuck while the opponent can still move continues correctly with the opponent instead of forfeiting.
+- **Breakthrough games where a player is blocked are settled.** Upstream `_check_winner` only checks home-row breakthroughs and captures, so a side with no legal move left the match hanging (the board agent ran out of moves and forfeited). After every legal move the adapter re-checks the opponent with the exact generator and awards the win to the mover when the opponent has none.
+- `scripts/acceptance.py` now expects 16 registered games.
+
 ## [1.11.1] — 2026-12-25
 
 ### Fixed

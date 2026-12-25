@@ -348,7 +348,7 @@ def test_equal_strength_mirror_matches_are_balanced():
 
 
 def test_every_game_finishes_without_illegal_moves_or_forfeit():
-    """全部 12 个赛制：只给 observe() 就能零非法、零弃权地正常终局。
+    """全部注册赛制：只给 observe() 就能零非法、零弃权地正常终局。
 
     这是"AI 能独自进行"的底线——任何一刻需要弃权才能推进，都说明
     引擎没把合法动作交付清楚（GOPS 手牌耗尽、Othello 无子可下都踩过）。

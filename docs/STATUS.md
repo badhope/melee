@@ -7,7 +7,7 @@ What the project can do today, what depends on the environment, and what it deli
 ## Capable today
 
 - Append-only event log, REST, SSE with resume, state snapshots, event replay, per-player replay and post-match reveal.
-- Built-in Twenty Questions and Codenames; with the optional TextArena dependency, the registry covers a dozen verified games.
+- Built-in Twenty Questions and Codenames; with the optional TextArena dependency, the registry covers sixteen verified games.
 - Automatic directing, manual cuts, rule-based or optional LLM narration, recap fact-checking, highlight lists, share cards and OG pages.
 - Archive, statistics, live viewer count, round-robin seasons and time-based starts.
 - External episode import: finished Kaggle/TextArena replay, live snapshot push, idempotent `(source, episodeId)` keys, provenance/license display and import-vs-site statistics.

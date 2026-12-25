@@ -11,7 +11,8 @@ services/match/
 │  ├─ registry.py            赛制注册表（内置 + TextArena）
 │  ├─ twenty_questions.py    双人属性问答版二十问
 │  ├─ codenames.py           4 人代号（隐藏信息）
-│  └─ textarena_adapter.py   井字棋 / 四子棋 / 黑白棋 / 取石子
+│  ├─ textarena_adapter.py   TextArena 适配（16 个注册赛制共用）
+│  └─ textarena_legal.py     四个棋类的精确合法动作枚举（1.12）
 ├─ agents/
 │  ├─ base.py               Agent 协议：act() 返回 {move, raw}
 │  ├─ scripted.py           脚本 / 贪心 / 棋盘 / 代号选手

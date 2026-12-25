@@ -110,6 +110,34 @@ PROFILES: dict[str, PromptProfile] = {
         "只使用当前合法走法；不要假设未出现的单位或地形，"
         "优先执行能直接改变胜负条件的动作。",
     ),
+    "checkers": PromptProfile(
+        "checkers",
+        "capture",
+        "吃掉对方棋子，或让对手无子可走",
+        "只移动己方棋子：斜进一步到空格，或跳过相邻敌子落到空格吃子；"
+        "王棋可四向走，普通子只向前；不要指定越界或已被占用的格子。",
+    ),
+    "breakthrough": PromptProfile(
+        "breakthrough",
+        "race",
+        "把一枚棋子走到对方底线",
+        "白方向上、黑方向下：直进一步只能走空格，斜进一步只能吃敌子；"
+        "优先推进最靠前的棋子，不要假设对方会让路。",
+    ),
+    "chopsticks": PromptProfile(
+        "chopsticks",
+        "attrition",
+        "把对手两只手都打到 0",
+        "只用 [attack M O] 攻击对方活手，或 [split L R] 重分自己的手；"
+        "分拆必须左右之和等于现有总数且与当前分配不同，不要攻击已死的手。",
+    ),
+    "alquerque": PromptProfile(
+        "alquerque",
+        "territory",
+        "吃子得分更高，或让对手无路可走",
+        "只走己方棋子：沿八个方向前进一步到空格，或任意方向跳过相邻敌子"
+        "落到紧后的空格吃子；不要伪造坐标，优先能直接吃子的走法。",
+    ),
 }
 
 _FALLBACK = PromptProfile(

@@ -317,6 +317,10 @@ MESSAGES: dict[str, dict[str, str]] = {
     "game.simple-tak": {"en": "Simple Tak", "zh": "Simple Tak"},
     "game.wild-tic-tac-toe": {"en": "Wild Tic-tac-toe", "zh": "狂野井字棋"},
     "game.crusade": {"en": "Crusade", "zh": "十字军"},
+    "game.checkers": {"en": "Checkers", "zh": "西洋跳棋"},
+    "game.breakthrough": {"en": "Breakthrough", "zh": "突破棋"},
+    "game.chopsticks": {"en": "Chopsticks", "zh": "手指棋"},
+    "game.alquerque": {"en": "Alquerque", "zh": "阿尔克棋"},
 }
 
 

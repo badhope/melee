@@ -32,6 +32,10 @@
   --game-10:#15803D; --game-10-bg:rgba(21,128,61,.10);
   --game-11:#9F1239; --game-11-bg:rgba(159,18,57,.10);
   --game-12:#5B21B6; --game-12-bg:rgba(91,33,182,.10);
+  --game-13:#78350F; --game-13-bg:rgba(120,53,15,.10);
+  --game-14:#0F766E; --game-14-bg:rgba(15,118,110,.10);
+  --game-15:#A21CAF; --game-15-bg:rgba(162,28,175,.10);
+  --game-16:#4D7C0F; --game-16-bg:rgba(77,124,15,.10);
   --grid-line:rgba(15,23,41,.035);
   --scrim:rgba(15,23,41,.45);
   --stage-bg:radial-gradient(120% 90% at 50% 0%,#FFFFFF 0%,#F4F7FC 62%,#EDF2F9 100%);
@@ -76,6 +80,10 @@ html[data-theme="dark"]{
   --game-10:#4ADE80; --game-10-bg:rgba(74,222,128,.12);
   --game-11:#FB7185; --game-11-bg:rgba(251,113,133,.12);
   --game-12:#C084FC; --game-12-bg:rgba(192,132,252,.12);
+  --game-13:#FDBA74; --game-13-bg:rgba(253,186,116,.12);
+  --game-14:#5EEAD4; --game-14-bg:rgba(94,234,212,.12);
+  --game-15:#F0ABFC; --game-15-bg:rgba(240,171,252,.12);
+  --game-16:#BEF264; --game-16-bg:rgba(190,242,100,.12);
   --grid-line:rgba(255,255,255,.028);
   --scrim:rgba(3,5,8,.72);
   --stage-bg:radial-gradient(120% 90% at 50% 0%,#0E131C 0%,#080A0E 62%,#06080B 100%);
@@ -201,7 +209,7 @@ h3{font-size:14px}
 
 .chips{display:flex;gap:7px;flex-wrap:wrap}
 /* 赛事库筛选工具条：芯片一行、搜索与状态一行，两行都左对齐。
-   12 个赛制芯片在 1440px 下已占满一行（实测 1007px），若与搜索框同排
+   赛制芯片（1.12 起 16 个）会折成两行，若与搜索框同排
    会把它压成 190px 的窄条再折行——看起来像排版坏了。 */
 .filter-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px}
 .filter-bar .chips{flex:1 1 100%}
@@ -210,7 +218,7 @@ h3{font-size:14px}
 @media (max-width:700px){
   .filter-bar .search{width:100%}
   .filter-bar .status{width:100%}
-  /* 手机上 13 个赛制芯片会折成 4 行、占掉近 200px 首屏；改为单行横向滑动。 */
+  /* 手机上 16 个赛制芯片会折成多行、占掉首屏；改为单行横向滑动。 */
   .filter-bar .chips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;
     scrollbar-width:none;-webkit-overflow-scrolling:touch}
   .filter-bar .chips::-webkit-scrollbar{display:none}

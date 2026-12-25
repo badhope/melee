@@ -48,6 +48,10 @@ def main() -> int:
         "simple-tak",
         "wild-tic-tac-toe",
         "crusade",
+        "checkers",
+        "breakthrough",
+        "chopsticks",
+        "alquerque",
         "twenty-questions",
     )
     for seed, game in enumerate(order):

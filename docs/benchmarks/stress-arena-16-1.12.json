@@ -1,0 +1,21 @@
+{
+  "api": "http://127.0.0.1:8931",
+  "generatedAt": "2026-12-25T09:02:13+0800",
+  "registeredGames": 16,
+  "wallMs": 8628,
+  "copiesPerGame": 1,
+  "created": 16,
+  "completed": 16,
+  "stuck": 0,
+  "createErrors": 0,
+  "stateErrors": 0,
+  "scenarioCoverage": "16/16",
+  "missingGames": [],
+  "durationMs": {
+    "p50": 5833.0,
+    "p95": 8500.0,
+    "max": 8414
+  },
+  "events": 3918,
+  "errors": []
+}

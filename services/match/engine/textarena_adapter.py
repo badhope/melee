@@ -26,6 +26,7 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
+from . import textarena_legal
 from .base import AppliedEffect, Move, MoveResult, PlayerId, ensure_turn, legal_result
 from .connect_four import columns_from_board
 from .observations import says_no_moves
@@ -154,6 +155,34 @@ SUPPORTED: dict[str, dict[str, Any]] = {
         "label": "十字军",
         "players": (2, 2),
         "actionHint": "起点与终点，例如 [a2 b4]",
+    },
+    # 以下四个由 1.12.0 接入：`textarena_probe` 的"观察里必须带动作编号"检查
+    # 对它们不成立（观察里没有动作列表），逐个人工复核了规则、状态结构与
+    # 终局条件，合法动作由 textarena_legal 的精确枚举器提供（见该模块注释）。
+    # 每种用 20+ 个种子在随机/贪心/字典序三种走法下实跑：零非法、零卡死。
+    "checkers": {
+        "env": "Checkers-v0",
+        "label": "西洋跳棋",
+        "players": (2, 2),
+        "actionHint": "起点与终点，例如 [2 1 3 2]",
+    },
+    "breakthrough": {
+        "env": "Breakthrough-v0",
+        "label": "突破棋",
+        "players": (2, 2),
+        "actionHint": "起点与终点，例如 [a2a3]",
+    },
+    "chopsticks": {
+        "env": "Chopsticks-v0",
+        "label": "手指棋",
+        "players": (2, 2),
+        "actionHint": "攻击 [attack 0 1] 或分拆 [split 1 2]",
+    },
+    "alquerque": {
+        "env": "Alquerque-v0",
+        "label": "阿尔克棋",
+        "players": (2, 2),
+        "actionHint": "起点与终点，例如 [a2 a3]",
     },
 }
 
@@ -295,6 +324,15 @@ def normalize_action(value: str) -> str | None:
         return text
     if re.fullmatch(r"[0-9\s,\.-]+", text):
         return f"[{text}]"
+    # 无括号的坐标/命令写法：突破棋与阿尔克棋的坐标、手指棋的 attack/split。
+    # 与上面一样只补方括号、不判断语义，合法性仍由上游判定。
+    lowered = text.lower()
+    if re.fullmatch(r"[a-h][1-8][a-h][1-8]", lowered):
+        return f"[{lowered}]"
+    if re.fullmatch(r"[a-e][1-5]\s+[a-e][1-5]", lowered):
+        return f"[{lowered}]"
+    if re.fullmatch(r"(?:attack|split)\s+\d+\s+\d+", lowered):
+        return f"[{lowered}]"
     # 跳过回合：上游对"无子可下"会自动 _handle_skip，这里只负责把动作送到。
     if text.lower() in {"[pass]", "pass", "[skip]", "skip"}:
         return "[pass]"
@@ -495,6 +533,13 @@ class TextArenaGame:
         current = self.current_player(state)
         if current != player:
             return []
+        # 有精确枚举器的赛制（1.12 接入的四个棋类）先用它：它们的观察里没有
+        # 动作列表，通用解析只会把说明示例或整盘格号当成合法动作。
+        exact = textarena_legal.moves_for(
+            self.game_id, state.get("gameState") or {}, self._seat_of(state, player)
+        )
+        if exact is not None:
+            return exact
         env = state.get("env")
         observations = self._cached_observations(state) if env is not None else []
         moves = _parse_available(observations)
@@ -539,9 +584,21 @@ class TextArenaGame:
         # 违反"apply 纯函数"。deepcopy 一个 env 是可行的（实测通过）。
         env = copy.deepcopy(state["env"])
         before = _snapshot(env)
+        moved_seat = self._seat_of(state, player)
 
         try:
             env.step(action)
+        except TypeError as exc:
+            # textarena 0.7.4 的 Checkers 在“己方无子可走”分支调用了
+            # `set_winners(player_id=...)`：TwoPlayerState 没有这个签名，而真正
+            # 的 `set_winners(player_ids, reason)` 自己还会去写不存在的 `self.info`。
+            # 抛错时棋盘已经落子，但 `state.step()` 的收尾（回合数、轮转、棋盘
+            # 观察）还没做——而且它查的是刚走子的一方，本来就查错了对象。
+            # 这里按其本意补完收尾，胜负交给后面的 `_settle_stalemate` 按
+            # “轮到走的一方无子可走才算输”重新判。
+            if self.game_id != "checkers" or "set_winners" not in str(exc):
+                return MoveResult(legal=False, reason=f"上游拒绝：{exc}", retryable=True)
+            self._complete_checkers_turn(env, moved_seat)
         except Exception as exc:  # noqa: BLE001 - 上游可能抛，统一转成非法动作
             return MoveResult(legal=False, reason=f"上游拒绝：{exc}", retryable=True)
 
@@ -554,6 +611,10 @@ class TextArenaGame:
         if unchanged:
             reason = "当前没有可跳过的回合" if action == "[pass]" else "这个位置不合法"
             return MoveResult(legal=False, reason=reason, retryable=True)
+
+        if self.game_id in textarena_legal.STALEMATE_FIXUPS:
+            self._settle_stalemate(env, moved_seat)
+            after = _snapshot(env)
 
         finished = after.done
         # 结算按席位给奖励，先手轮转后必须用 seats 翻译回选手身份。
@@ -582,6 +643,56 @@ class TextArenaGame:
             next_state,
             [AppliedEffect(kind="action", detail={"action": action})],
         )
+
+    @staticmethod
+    def _complete_checkers_turn(env: Any, moved_seat: int) -> None:
+        """补上 Checkers 在 `_check_gameover` 抛 TypeError 时没走完的 `state.step()`。
+
+        顺序对齐上游 `TwoPlayerState.step()`：先按加回合前的计数判步数上限
+        （上游是在 `step()` 自增之前查的），再自增回合、把当前玩家轮转到对手；
+        上限已到就判和，不轮转。最后补一行当前棋盘观察——上游原本在
+        `_check_gameover` 之后写，抛错时被跳过了，不补的话模型会看到上一手
+        的旧棋盘。胜负由 `_settle_stalemate` 另行判定，这里不设赢家。
+        """
+        st = env.state
+        hit_limit = st.check_turn_limit()
+        st.turn += 1
+        st.game_info[moved_seat]["turn_count"] += 1
+        st.error_count = 0
+        if hit_limit:
+            st.set_draw("The turn limit has been reached.")
+            return
+        st.current_player_id = 1 - moved_seat
+        import textarena as ta  # noqa: PLC0415 - 可选依赖，只在已构造出 env 的分支里用
+
+        st.add_observation(
+            message=f"Current board:\n{env.get_board_str()}",
+            observation_type=ta.ObservationType.GAME_BOARD,
+        )
+
+    def _settle_stalemate(self, env: Any, moved_seat: int) -> None:
+        """补上上游对“无子可走”的漏判（Checkers / Breakthrough，textarena 0.7.4）。
+
+        - Checkers：`_check_gameover` 在走子后检查的是**刚走子的一方**有没有棋走
+          （`_has_legal_move(current_player_id)`），而不是轮到走的对手——于是
+          “把对手走死”的棋不会结束对局，下一回合卡在没有任何合法动作；
+          它真触发时又因为 `set_winners(player_id=…)` 的签名错误抛 TypeError
+          （`apply` 的 except 分支只补完 `state.step()` 的收尾，胜负仍由此处判）。
+        - Breakthrough：上游 `_check_winner` 只看底线突破与吃光，完全没查
+          无子可走；被堵死的一方轮到走时没有任何合法动作，对局永远悬着。
+        两家的规则都是“无子可走者负”：走子后若轮到的一方没有任何合法动作，
+        判刚走子的一方胜。终局已由上游落定（吃光、到达底线、步数上限）时不碰。
+        """
+        if env.state.done or not isinstance(env.state.game_state, dict):
+            return
+        next_seat = getattr(env.state, "current_player_id", None)
+        if next_seat == moved_seat:
+            # 正常 step 会把 current_player_id 轮转到对手；没轮转说明
+            # current_player_id 仍是刚走子的一方，用另一边算。
+            next_seat = 1 - moved_seat
+        moves = textarena_legal.moves_for(self.game_id, env.state.game_state, next_seat) or []
+        if not moves:
+            env.state.set_winner(moved_seat, reason=f"Player {next_seat} has no moves left.")
 
     @staticmethod
     def _forfeit_state(state: dict[str, Any], player: PlayerId) -> dict[str, Any]:

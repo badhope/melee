@@ -21,6 +21,10 @@ ROSTERS: dict[str, dict[str, list[str]]] = {
         "simple-tak": ["铺路", "封路"],
         "wild-tic-tac-toe": ["双面", "单面"],
         "crusade": ["骑士", "游侠"],
+        "checkers": ["红格", "黑格"],
+        "breakthrough": ["先锋", "压境"],
+        "chopsticks": ["手快", "眼疾"],
+        "alquerque": ["守垒", "破阵"],
     },
     "en": {
         "twenty-questions": ["Grey Falcon", "Inkstone"],
@@ -35,6 +39,10 @@ ROSTERS: dict[str, dict[str, list[str]]] = {
         "simple-tak": ["Paver", "Fencer"],
         "wild-tic-tac-toe": ["Two-Face", "One-Face"],
         "crusade": ["Knight", "Ranger"],
+        "checkers": ["Red Square", "Black Square"],
+        "breakthrough": ["Vanguard", "Bulwark"],
+        "chopsticks": ["Quick Hand", "Sharp Eye"],
+        "alquerque": ["Warden", "Breaker"],
     },
 }
 
