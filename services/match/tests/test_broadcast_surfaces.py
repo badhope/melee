@@ -112,8 +112,14 @@ def test_arena3d_static_surface_is_wired(client):
     assert "renderTrace" in js and "lastThoughts" in (root / "src" / "view.js").read_text(encoding="utf-8")
     assert "traceEvents" in js and "renderThoughts" in js and "a3-more" in js
     assert "from './trace.js'" in js
+    # 非网格赛制的专用 3D 场景：模型层纯函数、搭建层独立模块。
+    assert (root / "src" / "arena3d-scenes.js").is_file()
+    assert (root / "src" / "arena3d-models.js").is_file()
+    assert "from './arena3d-scenes.js'" in js and "buildArenaScene" in js
+    assert "from './arena3d-models.js'" in js and "buildSpecialScene" in js
     css = (root / "src" / "arena3d.css").read_text(encoding="utf-8")
     assert ".a3-more" in css and ".a3-thought.expanded p" in css
+    assert "--a3-felt" in css and "--a3-cn-red" in css
     assert "lang: getLang()" in (root / "src" / "api.js").read_text(encoding="utf-8")
     assert "lang: getLang()" in (root / "src" / "sse.js").read_text(encoding="utf-8")
     assert "coach.message" in (root / "src" / "view.js").read_text(encoding="utf-8")

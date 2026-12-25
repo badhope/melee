@@ -4,6 +4,35 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 The full history, including the early 0.x builds, lives in the [Chinese archive](docs/zh-CN/CHANGELOG.md). This file keeps the releases a reader is most likely to care about.
 
+## [1.13.3] — 2026-12-25
+
+### Added
+
+- **All 16 games now have a real 3D scene, not just the grid boards.** The six non-grid games used to fall back to a generic wireframe globe; each now builds its own table:
+  - **Codenames** — 5×5 word-card table facing the broadcast camera, hidden cards dark and revealed cards in red / blue / neutral / assassin colours, with the clue and remaining count floating above the grid.
+  - **Chopsticks** — two seats, two hand pads each, live values and greyed-out dead hands, winner halo.
+  - **Nim** — three stone trays with stacked stones, per-pile counts and a “stones left” plaque.
+  - **Kuhn Poker** — felt table, pot chips and plate, round number, two face-down cards per seat, chip counts; hole-card faces are never drawn.
+  - **Game of Pure Strategy** — prize card on a podium, prize value and carry pot, both scores, hand counts and both bid cards.
+  - **Twenty Questions** — holographic transcript wall with the latest public questions, yes/no badges, candidate count, turn and winner.
+- New pure scene-model module `apps/web/src/arena3d-scenes.js` and Three.js builder `apps/web/src/arena3d-models.js`; `arena3d.js` switches between grid boards and these dedicated scenes.
+
+### Changed
+
+- Seat pods and name labels on small 3×3 / 4×4 boards no longer shrink below 45% scale, so player names stay legible.
+- The 3D page prefers the game kind from `/scene` over the reducer’s default skin, so long replays whose tail snapshot lacks `match.created` still open the right scene.
+- Dedicated table scenes keep the current camera while live updates rebuild objects; only a scene-type change resets to the broadcast camera.
+
+### Tests
+
+- Seven new frontend tests cover the six scene models (seat order, dead hands, pile counts, round corrections, hidden cards, GoPS values/bids, quiz history/drawer rules).
+- The static 3D surface test now checks the new module wiring and scene colour tokens.
+- All 16 3D pages opened with the expected `data-scene` kind and zero console/page errors; English labels and all three camera presets smoke-tested on the six dedicated scenes.
+
+### Notes
+
+- No Windows binary or installer was rebuilt for 1.13.3; the installer stays unsigned until a code-signing certificate is issued.
+
 ## [1.13.2] — 2026-12-25
 
 ### Fixed

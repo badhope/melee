@@ -8,6 +8,10 @@
   --a3-key:#ffe3b1; --a3-white:#f2f6fb; --a3-white-soft:#fff4d6; --a3-cyan-soft:#9ee7ff;
   --a3-coord:#8ea6bd; --a3-team-1:#67d5ff; --a3-team-2:#f1c46a; --a3-team-3:#a78bfa;
   --a3-team-4:#4ade80; --a3-team-5:#fb7185; --a3-team-6:#f97316; --a3-team-7:#e879f9; --a3-team-8:#22d3ee;
+  /* 非网格赛制的 3D 道具有色令牌 */
+  --a3-felt:#164038; --a3-table-rail:#3b2a1c; --a3-card:#f6eedb; --a3-card-ink:#18222f;
+  --a3-card-back:#1b3a5e; --a3-cn-red:#d6455d; --a3-cn-blue:#2f7fe0; --a3-cn-neutral:#8d99a8;
+  --a3-cn-dark:#0f161f; --a3-cn-hidden:#152538; --a3-chip-gold:#e8b65a; --a3-chip-red:#d65a5a; --a3-stone:#e9c46a;
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}

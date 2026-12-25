@@ -2,7 +2,7 @@
 
 > 这是全团队唯一的信息锚点。基线版本以远程 `main` 已发布的提交为准；工作树里的未提交改动只能标为“进行中”，不能写成已交付。
 >
-> 远端基线：tag `v1.13.2`（逐赛制巡检修补版本；发布提交以 tag 为准，精确 hash 以 `git rev-parse v1.13.2` 为准）
+> 远端基线：tag `v1.13.3`（全赛制 3D 化版本；发布提交以 tag 为准，精确 hash 以 `git rev-parse v1.13.3` 为准）
 > 基线日期：2026-12-25
 > 维护规则：每次发版同时更新本文件、`CHANGELOG.md` 与 `services/match/version.py`；三处版本必须一致。
 
@@ -11,13 +11,14 @@
 | 项 | 当前值 | 说明 |
 |---|---|---|
 | 产品定位 | AI 原生可视化对抗观赛平台 | 不是模型排行榜，也不是通用评测集；核心是“一场对抗如何发生、为什么发生、教练能否改变它” |
-| 已发布版本 | `1.13.2` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v1.13.2` 已同步；无棋盘赛制展示真实状态、席位表随公开状态下发、代号 3D 回落抽象台、平局结束卡显示「平局」；16 个赛制 2D/3D 全检通过；未重打 Windows 二进制，安装包仍未签名 |
-| 工作树状态 | clean | 1.13.2 发布后工作树 clean |
+| 已发布版本 | `1.13.3` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v1.13.3` 已同步；六个非网格赛制升级为专属 3D 桌台（代号词卡桌、手指棋手台、取石子石盘、库恩牌桌、纯策略拍卖台、二十问全息问答墙），其余十个网格棋盘保留 3D 棋盘；16 个赛制 3D 全检零报错；未重打 Windows 二进制，安装包仍未签名 |
+| 工作树状态 | clean | 1.13.3 发布后工作树 clean |
 | 运行时 | Python 3.12 / FastAPI / SQLite / SSE | 单进程可跑，Windows 安装包与 Linux 服务同一套代码 |
 | 前端 | 零构建静态页 + REST/SSE | `apps/web/` 直接挂服务根路径，无 npm 运行时依赖 |
 | 事件真相 | append-only event log | 直播、回放、战报、导播、OBS、嵌入页共用同一份事件流；引擎不决定画面 |
 | 1.11.1 门禁 | 1128 passed / 1 skipped | 行覆盖 93.45%、分支 85.33%；审计 39/39（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0、韧性 15/0、前端 23/23；ruff/bandit/许可证/契约/CVE/Docker 通过 |
 | 1.13.1 门禁 | 1220 passed / 1 skipped | 行覆盖 93.23%、分支 85.56%；审计 49/49（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0、韧性 15/0、前端 30/30；ruff/bandit/许可证/契约/CVE/Docker 通过 |
+| 1.13.3 门禁 | 1223 passed / 1 skipped | 行覆盖 93.20%、分支 85.52%；审计 49/49（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0、韧性 15/0、前端 38/38；ruff/bandit/许可证/契约/CVE/Docker 通过 |
 | 1.13.2 门禁 | 1221 passed / 1 skipped | 行覆盖 93.23%、分支 85.56%；审计 49/49（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0、韧性 15/0、前端 31/31；ruff/bandit/许可证/契约/CVE/Docker 通过 |
 | 1.13.0 门禁 | 1219 passed / 1 skipped | 行覆盖 93.23%、分支 85.56%；审计 47/47（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0、韧性 15/0、前端 30/30；新增 Jaeger 实测（单 trace 22 span）与 8 项移动端手势 CDP 检查；ruff/bandit/许可证/契约/CVE/Docker 通过 |
 | 1.12.0 门禁 | 1205 passed / 1 skipped | 行覆盖 93.45%、分支 85.52%；审计 39/39（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0、韧性 15/0、前端 23/23；ruff/bandit/许可证/契约/CVE/Docker 通过 |
@@ -34,13 +35,13 @@
 - 3D 页依赖 WebGL；无 GPU/禁用 WebGL 的环境会进入明确的降级提示，不能把它当成“所有浏览器都能开 3D”。
 - `arena3d.html` 的 import map 使用 CSP `sha256` 白名单；改 import map 必须同步改 `services/match/api.py` 的 hash，否则整页脚本被 CSP 拦截。
 - 教练席只在真实直播、非导入场次开放；导入回放不允许“改写历史”。
-- 1.13.2 门禁的 1 个 skip 是环境条件：fakeredis 不支持 limits 的 Lua 脚本；UI 审计的 firefox / webkit 两个内核本机未安装，明确记为 SKIP（chromium 49/49）。
+- 1.13.3 门禁的 1 个 skip 是环境条件：fakeredis 不支持 limits 的 Lua 脚本；UI 审计的 firefox / webkit 两个内核本机未安装，明确记为 SKIP（chromium 49/49）。
 - OSV 扫描（`--fail-on high`）放行但留有 1 条 moderate：Pillow 13.0.0 · GHSA-rr9w-vmjp-9cg9（ImageMath 整除/取模触发硬件异常，CVSS 4.0 本地低危）。上游暂无修复版本；项目只用 `Image`/`ImageDraw`/`ImageFont`，不调用 `ImageMath`。
-- 1.10.3、1.11.0、1.11.1、1.12.0、1.13.0、1.13.1 与 1.13.2 已发布；新增提交必须先跑门禁，再移动/追加 tag 并三平台同步。原 `X33834`、`Morningstar202604` 两个 GitHub fork 已 404，不再计入同步面（README 徽章与发布链接已改指 `badhope/melee`）。
+- 1.10.3、1.11.0、1.11.1、1.12.0、1.13.0、1.13.1、1.13.2 与 1.13.3 已发布；新增提交必须先跑门禁，再移动/追加 tag 并三平台同步。原 `X33834`、`Morningstar202604` 两个 GitHub fork 已 404，不再计入同步面（README 徽章与发布链接已改指 `badhope/melee`）。
 
 ## 2. 已交付功能清单
 
-以远程 `v1.13.2` 为准。
+以远程 `v1.13.3` 为准。
 
 ### 2.0 品牌与仓库门面（1.11.0）
 
@@ -116,6 +117,13 @@
 - 3D 兼容：`arena3d.js` 的 `currentBoard()` 只接受二维字符棋盘，代号等对象棋盘回落抽象竞技台；`boardKey()` 同步防御。
 - 平局：`main.js` 结束卡遇到 `winner=null` 且 `endReason` 含 draw/平局时显示「平局」/“Draw”。
 - 回归：`test_fairness.py` 增席位表测试、`apps/web/test/view.test.mjs` 增 `seats` 保留测试；全部 16 个赛制 2D/3D 本地全检通过。
+
+### 2.9 全赛制 3D 化（1.13.3）
+
+- 新增 `apps/web/src/arena3d-scenes.js`：把 `view` 转成六个非网格赛制的场景模型（纯函数，可在 Node 单测）；修正库恩终局轮次、纯策略博弈 13 轮上限、代号隐藏牌不泄露颜色、二十问取最近 6 条公开记录。
+- 新增 `apps/web/src/arena3d-models.js`：用 Three.js 搭建代号 5×5 词卡桌（卡桌朝向广播机位，词卡可读）、手指棋手台、取石石子盘、库恩牌桌（只画牌背）、纯策略博弈拍卖台、二十问全息问答墙；`arena3d.css` 增加 `--a3-felt`、`--a3-card-back`、`--a3-cn-*`、`--a3-chip-*`、`--a3-stone` 等道具令牌。
+- `arena3d.js`：在网格棋盘与专用场景间切换，`#arenaStage` 写入 `data-scene` / `data-scene-items` 供巡检；直播更新只重建道具，不重置用户镜头；座位凳最小缩放抬到 0.45，使 3×3/4×4 小棋盘上的选手名可读；赛制类型优先取 `/scene` 的 `game`，防止长回放尾部快照缺 `match.created` 时套错皮肤。
+- 回归：`apps/web/test/arena3d-scenes.test.mjs` 新增 7 个单测；`test_broadcast_surfaces.py` 检查新模块接线与场景令牌；全部 16 个赛制 3D 页逐个加载，预期 `data-scene` 与零控制台报错均通过，六个新场景补测英文界面与三个镜头预设。
 
 ## 3. 待开发任务池
 

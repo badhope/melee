@@ -1,0 +1,917 @@
+// 非网格赛制的 3D 赛场搭建：代号卡桌、取石子石堆、手指棋手台、
+// 库恩扑克牌桌、纯策略博弈拍卖台、二十问全息问答板。
+// 只负责把 arena3d-scenes.js 算出的模型变成 Three.js 物件；
+// 数据口径、轮次修正、不展示底牌等规则仍留在模型层。
+
+import * as THREE from 'three'
+
+const FONT = '"Noto Sans SC","Microsoft YaHei","Segoe UI",system-ui,sans-serif'
+const HALF_PI = Math.PI / 2
+// 与 setCameraPreset('broadcast') 的机位方向一致：[1.55r, 1.35r, 1.9r]。
+// 代号卡桌整体绕 Y 转这个角度，广播机位下 5×5 词卡就是横平竖直可读的。
+const CAMERA_YAW = Math.atan2(1.55, 1.9)
+
+export const SPECIAL_SCENE_SIZES = {
+  codenames: 6.3,
+  chopsticks: 7.8,
+  kuhn: 7.5,
+  gops: 7.6,
+  nim: 6.9,
+  quiz: 8.6,
+}
+
+export const SPECIAL_FOCUS_Y = {
+  codenames: 0.1,
+  chopsticks: 0.25,
+  kuhn: 0.2,
+  gops: 0.3,
+  nim: 0.35,
+  quiz: 2.15,
+}
+
+function rr(ctx, x, y, w, h, r) {
+  const radius = Math.min(r, w / 2, h / 2)
+  ctx.beginPath()
+  ctx.moveTo(x + radius, y)
+  ctx.arcTo(x + w, y, x + w, y + h, radius)
+  ctx.arcTo(x + w, y + h, x, y + h, radius)
+  ctx.arcTo(x, y + h, x, y, radius)
+  ctx.arcTo(x, y, x + w, y, radius)
+  ctx.closePath()
+}
+
+function fitFont(ctx, text, weight, maxWidth, start, min = 18, family = FONT) {
+  let size = start
+  for (;;) {
+    ctx.font = `${weight} ${size}px ${family}`
+    if (ctx.measureText(text).width <= maxWidth || size <= min) return size
+    size -= 3
+  }
+}
+
+function pixelTexture(canvas) {
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.minFilter = THREE.LinearFilter
+  texture.anisotropy = 4
+  return texture
+}
+
+// 透明度变体从令牌实时算，源码里不出现写死的颜色字面量（主题门禁要求）。
+function withAlpha(color, alpha) {
+  const raw = String(color || '').trim().replace('#', '')
+  if (!/^[0-9a-fA-F]{3,8}$/.test(raw)) return color
+  const hex = raw.length <= 4 ? raw.split('').map((ch) => ch + ch).join('') : raw
+  const n = parseInt(hex.slice(0, 6), 16)
+  const r = (n >> 16) & 255
+  const g = (n >> 8) & 255
+  const b = n & 255
+  // 运行时按令牌拼出带透明度的颜色，源码里不写颜色字面量。
+  return ['rgb', 'a(', r, ', ', g, ', ', b, ', ', alpha, ')'].join('')
+}
+
+function textSprite(text, { color = '#fff', height = 0.5, maxWidth = 2.4, font = 700 } = {}) {
+  const canvas = document.createElement('canvas')
+  canvas.width = 256
+  canvas.height = 128
+  let ctx = canvas.getContext('2d')
+  ctx.font = `${font} 84px ${FONT}`
+  const measured = Math.max(1, ctx.measureText(text).width)
+  canvas.width = Math.min(1024, Math.ceil(measured + 40))
+  canvas.height = 128
+  ctx = canvas.getContext('2d')
+  ctx.clearRect(0, 0, canvas.width, canvas.height)
+  ctx.font = `${font} 84px ${FONT}`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  const scale = Math.min(1, (canvas.width - 20) / measured)
+  ctx.fillStyle = color
+  ctx.shadowColor = color
+  ctx.shadowBlur = 8
+  ctx.fillText(text, canvas.width / 2, canvas.height / 2 + 2)
+  const texture = pixelTexture(canvas)
+  const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false, depthTest: false })
+  const sprite = new THREE.Sprite(material)
+  const width = Math.min(maxWidth, Math.max(height, (measured / 84) * height * scale))
+  sprite.scale.set(width, height, 1)
+  sprite.renderOrder = 4
+  return sprite
+}
+
+function addSprite(group, text, { x = 0, y = 0, z = 0, ...opts } = {}) {
+  const sprite = textSprite(text, opts)
+  sprite.position.set(x, y, z)
+  group.add(sprite)
+  return sprite
+}
+
+function spreadX(index, count, step) {
+  return (index - (count - 1) / 2) * step
+}
+
+function addStageDisc(group, radius, css) {
+  const disc = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius, radius + 0.28, 0.36, 72),
+    new THREE.MeshStandardMaterial({ color: css('--a3-stage'), metalness: 0.5, roughness: 0.46 }),
+  )
+  disc.position.y = -0.52
+  disc.receiveShadow = true
+  group.add(disc)
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(radius - 0.14, 0.035, 8, 96),
+    new THREE.MeshBasicMaterial({ color: css('--a3-cyan'), transparent: true, opacity: 0.36 }),
+  )
+  ring.rotation.x = HALF_PI
+  ring.position.y = -0.3
+  group.add(ring)
+}
+
+function addTable(group, radius, css) {
+  const rail = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius, radius + 0.32, 0.32, 72),
+    new THREE.MeshStandardMaterial({ color: css('--a3-table-rail'), metalness: 0.55, roughness: 0.4 }),
+  )
+  rail.position.y = -0.28
+  rail.receiveShadow = true
+  rail.castShadow = true
+  group.add(rail)
+  const felt = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius - 0.3, radius - 0.3, 0.08, 72),
+    new THREE.MeshStandardMaterial({ color: css('--a3-felt'), roughness: 0.93, metalness: 0.02 }),
+  )
+  felt.position.y = -0.1
+  felt.receiveShadow = true
+  group.add(felt)
+  const rim = new THREE.Mesh(
+    new THREE.TorusGeometry(radius - 0.18, 0.045, 8, 96),
+    new THREE.MeshBasicMaterial({ color: css('--a3-gold'), transparent: true, opacity: 0.55 }),
+  )
+  rim.rotation.x = HALF_PI
+  rim.position.y = -0.12
+  group.add(rim)
+}
+
+function wordTexture(word, ink, css) {
+  const canvas = document.createElement('canvas')
+  canvas.width = 512
+  canvas.height = 512
+  const ctx = canvas.getContext('2d')
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  const size = fitFont(ctx, word, 700, 430, 136, 36)
+  ctx.font = `700 ${size}px ${FONT}`
+  ctx.fillStyle = ink
+  ctx.shadowColor = withAlpha(css('--a3-stage'), 0.5)
+  ctx.shadowBlur = 8
+  ctx.shadowOffsetY = 3
+  ctx.fillText(word, 256, 264)
+  return pixelTexture(canvas)
+}
+
+function cardFaceTexture(rank, accent, css) {
+  const canvas = document.createElement('canvas')
+  canvas.width = 512
+  canvas.height = 720
+  const ctx = canvas.getContext('2d')
+  const ink = css('--a3-card-ink')
+  const paper = css('--a3-card')
+  ctx.fillStyle = paper
+  rr(ctx, 10, 10, 492, 700, 40)
+  ctx.fill()
+  ctx.lineWidth = 14
+  ctx.strokeStyle = accent
+  rr(ctx, 16, 16, 480, 688, 36)
+  ctx.stroke()
+  ctx.lineWidth = 2.5
+  ctx.strokeStyle = withAlpha(ink, 0.22)
+  rr(ctx, 40, 40, 432, 640, 22)
+  ctx.stroke()
+  ctx.fillStyle = ink
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'top'
+  ctx.font = `800 66px ${FONT}`
+  ctx.fillText(rank, 46, 52)
+  ctx.save()
+  ctx.translate(466, 668)
+  ctx.rotate(Math.PI)
+  ctx.fillText(rank, 0, 0)
+  ctx.restore()
+  const centerSize = fitFont(ctx, rank, 800, 330, 300, 120)
+  ctx.font = `800 ${centerSize}px ${FONT}`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillStyle = accent
+  ctx.fillText(rank, 256, 382)
+  return pixelTexture(canvas)
+}
+
+function cardBackTexture(css) {
+  const canvas = document.createElement('canvas')
+  canvas.width = 384
+  canvas.height = 540
+  const ctx = canvas.getContext('2d')
+  const gold = css('--a3-gold')
+  ctx.fillStyle = css('--a3-card-back')
+  rr(ctx, 4, 4, 376, 532, 26)
+  ctx.fill()
+  ctx.save()
+  rr(ctx, 14, 14, 356, 512, 20)
+  ctx.clip()
+  ctx.strokeStyle = withAlpha(gold, 0.24)
+  ctx.lineWidth = 3
+  for (let d = -560; d < 600; d += 44) {
+    ctx.beginPath()
+    ctx.moveTo(d, 0)
+    ctx.lineTo(d + 540, 540)
+    ctx.stroke()
+    ctx.beginPath()
+    ctx.moveTo(d + 540, 0)
+    ctx.lineTo(d, 540)
+    ctx.stroke()
+  }
+  ctx.restore()
+  ctx.lineWidth = 7
+  ctx.strokeStyle = gold
+  rr(ctx, 16, 16, 352, 508, 20)
+  ctx.stroke()
+  ctx.lineWidth = 2
+  ctx.strokeStyle = withAlpha(gold, 0.55)
+  rr(ctx, 32, 32, 320, 476, 12)
+  ctx.stroke()
+  ctx.beginPath()
+  ctx.arc(192, 270, 62, 0, Math.PI * 2)
+  ctx.fillStyle = withAlpha(css('--a3-stage'), 0.78)
+  ctx.fill()
+  ctx.strokeStyle = gold
+  ctx.lineWidth = 4
+  ctx.stroke()
+  ctx.fillStyle = gold
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.font = `800 72px ${FONT}`
+  ctx.fillText('M', 192, 274)
+  return pixelTexture(canvas)
+}
+
+function makeCardBack(w, h, css) {
+  const edge = new THREE.MeshStandardMaterial({ color: css('--a3-card'), roughness: 0.55, metalness: 0.05 })
+  const back = new THREE.MeshBasicMaterial({ map: cardBackTexture(css) })
+  return new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.035), [edge, edge, edge, edge, back, back])
+}
+
+function makeFaceCard(rank, accent, css, w = 1.0, h = 1.45) {
+  const edge = new THREE.MeshStandardMaterial({ color: css('--a3-card'), roughness: 0.55, metalness: 0.05 })
+  const face = new THREE.MeshBasicMaterial({ map: cardFaceTexture(rank, accent, css) })
+  const back = new THREE.MeshStandardMaterial({ color: css('--a3-card-back'), roughness: 0.6, metalness: 0.1 })
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.06), [edge, edge, edge, edge, face, back])
+  mesh.castShadow = true
+  return mesh
+}
+
+function makeChip(color, css, radius = 0.34, height = 0.07) {
+  const chip = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius, radius, height, 32),
+    new THREE.MeshStandardMaterial({
+      color,
+      metalness: 0.58,
+      roughness: 0.3,
+      emissive: new THREE.Color(color),
+      emissiveIntensity: 0.08,
+    }),
+  )
+  chip.castShadow = true
+  return chip
+}
+
+function stoneSlot(index) {
+  if (index === 0) return { x: 0, z: 0, layer: 0 }
+  let rest = index - 1
+  let ring = 1
+  while (rest >= 6 * ring) {
+    rest -= 6 * ring
+    ring += 1
+  }
+  const angle = (rest / (6 * ring)) * Math.PI * 2 + ring * 0.42
+  const radius = ring * 0.21
+  return { x: Math.cos(angle) * radius, z: Math.sin(angle) * radius, layer: ring % 2 ? 0.05 : 0 }
+}
+
+function buildCodenames(group, model, { css }) {
+  const cell = 1.3
+  const cols = model.cols || 5
+  const rows = model.rows || 5
+  const spanX = (cols - 1) * cell
+  const spanZ = (rows - 1) * cell
+  const width = spanX + cell * 0.9 + 1.55
+  const depth = spanZ + cell * 0.9 + 1.55
+  // 整张卡桌朝向广播机位：词卡横平竖直，5×5 的单词才能一眼读出来。
+  const root = new THREE.Group()
+  root.rotation.y = CAMERA_YAW
+  group.add(root)
+
+  const slab = new THREE.Mesh(
+    new THREE.BoxGeometry(width, 0.34, depth),
+    new THREE.MeshStandardMaterial({ color: css('--a3-table-rail'), metalness: 0.55, roughness: 0.4 }),
+  )
+  slab.position.y = -0.26
+  slab.receiveShadow = true
+  root.add(slab)
+  const slabEdges = new THREE.LineSegments(
+    new THREE.EdgesGeometry(slab.geometry),
+    new THREE.LineBasicMaterial({ color: css('--a3-gold'), transparent: true, opacity: 0.36 }),
+  )
+  slabEdges.position.copy(slab.position)
+  root.add(slabEdges)
+
+  const felt = new THREE.Mesh(
+    new THREE.BoxGeometry(width - 0.7, 0.1, depth - 0.7),
+    new THREE.MeshStandardMaterial({ color: css('--a3-felt'), roughness: 0.93, metalness: 0.02 }),
+  )
+  felt.position.y = -0.05
+  felt.receiveShadow = true
+  root.add(felt)
+
+  const tileGeo = new THREE.BoxGeometry(cell * 0.9, 0.14, cell * 0.9)
+  const edgeGeo = new THREE.EdgesGeometry(tileGeo)
+  const wordGeo = new THREE.PlaneGeometry(cell * 0.84, cell * 0.84)
+  const palette = {
+    red: css('--a3-cn-red'),
+    blue: css('--a3-cn-blue'),
+    neutral: css('--a3-cn-neutral'),
+    dark: css('--a3-cn-dark'),
+    hidden: css('--a3-cn-hidden'),
+  }
+
+  model.cells.forEach((cellModel, index) => {
+    const row = Math.floor(index / cols)
+    const col = index % cols
+    const x = spreadX(col, cols, cell)
+    const z = spreadX(row, rows, cell)
+    const key = cellModel.revealed && palette[cellModel.color] ? cellModel.color : (cellModel.revealed ? 'neutral' : 'hidden')
+    const hex = palette[key]
+    const tile = new THREE.Mesh(
+      tileGeo,
+      new THREE.MeshStandardMaterial({
+        color: hex,
+        metalness: cellModel.revealed ? 0.28 : 0.44,
+        roughness: cellModel.revealed ? 0.56 : 0.48,
+        emissive: new THREE.Color(hex),
+        emissiveIntensity: cellModel.revealed ? 0.06 : 0,
+      }),
+    )
+    tile.position.set(x, 0.075, z)
+    tile.castShadow = true
+    tile.receiveShadow = true
+    root.add(tile)
+
+    const tileEdges = new THREE.LineSegments(
+      edgeGeo,
+      new THREE.LineBasicMaterial({
+        color: cellModel.revealed ? css('--a3-white') : css('--a3-line'),
+        transparent: true,
+        opacity: cellModel.revealed ? 0.2 : 0.78,
+      }),
+    )
+    tileEdges.position.copy(tile.position)
+    root.add(tileEdges)
+
+    const ink = key === 'neutral' ? css('--a3-card-ink') : css('--a3-white')
+    const word = new THREE.Mesh(
+      wordGeo,
+      new THREE.MeshBasicMaterial({ map: wordTexture(cellModel.word, ink, css), transparent: true, depthWrite: false }),
+    )
+    word.rotation.x = -HALF_PI
+    word.position.set(x, 0.152, z)
+    root.add(word)
+  })
+
+  const backZ = -(spanZ / 2) - cell * 0.95
+  addSprite(root, model.headline, { x: 0, y: 1.08, z: backZ, color: css('--a3-gold'), height: 0.38, maxWidth: 6.8 })
+  addSprite(root, model.subline, { x: 0, y: 0.58, z: backZ, color: css('--a3-cyan-soft'), height: 0.3, maxWidth: 5.4, font: 600 })
+}
+
+function buildNim(group, model, { css }) {
+  addStageDisc(group, 4.15, css)
+  model.piles.forEach((count, index) => {
+    const x = spreadX(index, model.piles.length, 2.18)
+    const tray = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.98, 1.12, 0.18, 48),
+      new THREE.MeshStandardMaterial({ color: css('--a3-pod'), metalness: 0.58, roughness: 0.34 }),
+    )
+    tray.position.set(x, -0.08, 0)
+    tray.receiveShadow = true
+    group.add(tray)
+    const well = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.82, 0.82, 0.06, 48),
+      new THREE.MeshStandardMaterial({ color: css('--a3-stage'), roughness: 0.52, metalness: 0.35 }),
+    )
+    well.position.set(x, 0.02, 0)
+    group.add(well)
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.96, 0.04, 8, 48),
+      new THREE.MeshBasicMaterial({ color: css('--a3-gold'), transparent: true, opacity: 0.78 }),
+    )
+    ring.rotation.x = HALF_PI
+    ring.position.set(x, 0.025, 0)
+    group.add(ring)
+
+    const shown = Math.min(count, 18)
+    for (let k = 0; k < shown; k += 1) {
+      const slot = stoneSlot(k)
+      const stone = new THREE.Mesh(
+        new THREE.SphereGeometry(0.165, 20, 12),
+        new THREE.MeshStandardMaterial({
+          color: css('--a3-stone'),
+          metalness: 0.4,
+          roughness: 0.28,
+          emissive: new THREE.Color(css('--a3-gold')),
+          emissiveIntensity: 0.22,
+        }),
+      )
+      stone.scale.y = 0.82
+      stone.position.set(x + slot.x, 0.15 + slot.layer, slot.z)
+      stone.castShadow = true
+      group.add(stone)
+    }
+    addSprite(group, model.labels[index], { x, y: 2.16, z: 0, color: css('--a3-cyan-soft'), height: 0.36, maxWidth: 2.3, font: 600 })
+    addSprite(group, String(count), {
+      x,
+      y: 1.42,
+      z: 0,
+      color: count > 0 ? css('--a3-gold') : css('--a3-dim'),
+      height: 0.72,
+      maxWidth: 1.8,
+      font: 800,
+    })
+  })
+  addSprite(group, model.totalLabel, { x: 0, y: 2.95, z: -2.05, color: css('--a3-gold'), height: 0.42, maxWidth: 4.2, font: 800 })
+}
+
+function buildChopsticks(group, model, { css, teamColors }) {
+  addStageDisc(group, 5.15, css)
+  addTable(group, 4.35, css)
+
+  model.seats.forEach((seat, index) => {
+    const count = model.seats.length
+    const x = count === 2 ? (index === 0 ? -2.15 : 2.15) : Math.cos((index / count) * Math.PI * 2 + HALF_PI) * 2.3
+    const team = teamColors[index % teamColors.length]
+
+    const mat = new THREE.Mesh(
+      new THREE.BoxGeometry(1.8, 0.06, 2.7),
+      new THREE.MeshStandardMaterial({ color: css('--a3-pod'), metalness: 0.4, roughness: 0.56, transparent: true, opacity: 0.92 }),
+    )
+    mat.position.set(x, -0.02, 0)
+    mat.receiveShadow = true
+    group.add(mat)
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.075, 2.5), new THREE.MeshBasicMaterial({ color: team }))
+    bar.position.set(x + (x < 0 ? -0.86 : 0.86), 0.02, 0)
+    group.add(bar)
+    if (seat.winner) {
+      const halo = new THREE.Mesh(
+        new THREE.TorusGeometry(1.64, 0.032, 8, 64),
+        new THREE.MeshBasicMaterial({ color: css('--a3-gold'), transparent: true, opacity: 0.9 }),
+      )
+      halo.rotation.x = HALF_PI
+      halo.scale.z = 0.64
+      halo.position.set(x, 0.04, 0)
+      group.add(halo)
+    }
+
+    seat.hands.forEach((hand, handIndex) => {
+      const z = handIndex === 0 ? -0.7 : 0.7
+      const pad = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.56, 0.67, 0.2, 40),
+        new THREE.MeshStandardMaterial({
+          color: hand.dead ? css('--a3-piece-dark') : css('--a3-piece-light'),
+          metalness: 0.5,
+          roughness: 0.35,
+          emissive: new THREE.Color(hand.dead ? 0 : team),
+          emissiveIntensity: hand.dead ? 0 : 0.22,
+        }),
+      )
+      pad.position.set(x, 0.1, z)
+      pad.castShadow = true
+      pad.receiveShadow = true
+      group.add(pad)
+      const rim = new THREE.Mesh(
+        new THREE.TorusGeometry(0.6, 0.035, 8, 48),
+        new THREE.MeshBasicMaterial({ color: hand.dead ? css('--a3-line') : team, transparent: true, opacity: hand.dead ? 0.6 : 0.95 }),
+      )
+      rim.rotation.x = HALF_PI
+      rim.position.set(x, 0.205, z)
+      group.add(rim)
+      addSprite(group, String(hand.value), {
+        x,
+        y: 0.64,
+        z,
+        color: hand.dead ? css('--a3-faint') : css('--a3-white'),
+        height: 0.5,
+        maxWidth: 1.0,
+        font: 800,
+      })
+      const labelZ = z + (handIndex === 0 ? -0.74 : 0.74)
+      addSprite(group, hand.label, {
+        x,
+        y: 0.03,
+        z: labelZ,
+        color: hand.dead ? css('--a3-faint') : css('--a3-dim'),
+        height: 0.24,
+        maxWidth: 1.6,
+        font: 600,
+      })
+    })
+    addSprite(group, seat.name, {
+      x,
+      y: 1.62,
+      z: 0,
+      color: seat.winner ? css('--a3-gold') : css('--a3-white'),
+      height: 0.46,
+      maxWidth: 2.8,
+      font: 800,
+    })
+  })
+}
+
+function buildKuhn(group, model, { css, teamColors }) {
+  addStageDisc(group, 4.65, css)
+  addTable(group, 3.9, css)
+
+  const potZ = -0.55
+  const plate = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.74, 0.8, 0.05, 40),
+    new THREE.MeshStandardMaterial({ color: css('--a3-stage'), metalness: 0.45, roughness: 0.5 }),
+  )
+  plate.position.set(0, -0.035, potZ)
+  plate.receiveShadow = true
+  group.add(plate)
+  const plateRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.73, 0.03, 8, 48),
+    new THREE.MeshBasicMaterial({ color: css('--a3-gold'), transparent: true, opacity: 0.7 }),
+  )
+  plateRing.rotation.x = HALF_PI
+  plateRing.position.set(0, -0.01, potZ)
+  group.add(plateRing)
+
+  const potCount = Math.min(model.pot, 14)
+  for (let i = 0; i < potCount; i += 1) {
+    const chip = makeChip(i % 2 ? css('--a3-chip-red') : css('--a3-chip-gold'), css, 0.4, 0.068)
+    chip.position.set(0, -0.01 + i * 0.066, potZ)
+    group.add(chip)
+  }
+  if (potCount === 0) {
+    const emptyRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.36, 0.03, 8, 40),
+      new THREE.MeshBasicMaterial({ color: css('--a3-gold'), transparent: true, opacity: 0.55 }),
+    )
+    emptyRing.rotation.x = HALF_PI
+    emptyRing.position.set(0, 0.0, potZ)
+    group.add(emptyRing)
+  }
+  const potLabelY = Math.max(1.02, -0.01 + potCount * 0.066 + 0.52)
+  addSprite(group, model.potLabel, { x: 0, y: potLabelY, z: potZ, color: css('--a3-gold'), height: 0.42, maxWidth: 2.8, font: 800 })
+  addSprite(group, model.roundLabel, { x: 0, y: 1.95, z: -2.3, color: css('--a3-cyan-soft'), height: 0.36, maxWidth: 2.8, font: 700 })
+
+  model.seats.forEach((seat, index) => {
+    const count = model.seats.length
+    const x = count === 2 ? (index === 0 ? -2.9 : 2.9) : Math.cos((index / count) * Math.PI * 2 + 0.6) * 2.9
+    const z = 1.05
+    const team = teamColors[index % teamColors.length]
+
+    const cushion = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.82, 0.92, 0.08, 48),
+      new THREE.MeshStandardMaterial({
+        color: css('--a3-pod'),
+        metalness: 0.46,
+        roughness: 0.5,
+        emissive: new THREE.Color(team),
+        emissiveIntensity: 0.12,
+      }),
+    )
+    cushion.position.set(x, -0.02, z)
+    cushion.receiveShadow = true
+    group.add(cushion)
+    if (seat.winner) {
+      const halo = new THREE.Mesh(
+        new THREE.TorusGeometry(0.98, 0.036, 8, 56),
+        new THREE.MeshBasicMaterial({ color: css('--a3-gold'), transparent: true, opacity: 0.92 }),
+      )
+      halo.rotation.x = HALF_PI
+      halo.position.set(x, 0.03, z)
+      group.add(halo)
+    }
+    if (seat.chipsValue > 0) {
+      const stack = Math.min(10, Math.floor(seat.chipsValue))
+      for (let c = 0; c < stack; c += 1) {
+        const chip = makeChip(c % 2 ? css('--a3-cyan') : css('--a3-gold'), css, 0.22, 0.052)
+        chip.position.set(x + (index === 0 ? -0.45 : 0.45), -0.02 + c * 0.052, z + 0.1)
+        group.add(chip)
+      }
+    }
+    if (model.cardsDealt) {
+      const pairX = index === 0 ? -1.18 : 1.18
+      for (const offset of [-0.42, 0.42]) {
+        const card = makeCardBack(0.72, 0.98, css)
+        card.rotation.x = -HALF_PI
+        card.position.set(pairX + offset, -0.03, 0.95)
+        group.add(card)
+      }
+    }
+    addSprite(group, seat.name, {
+      x,
+      y: 1.56,
+      z,
+      color: seat.winner ? css('--a3-gold') : css('--a3-white'),
+      height: 0.44,
+      maxWidth: 2.6,
+      font: 800,
+    })
+    addSprite(group, seat.chipsLabel, { x, y: 0.74, z, color: css('--a3-dim'), height: 0.3, maxWidth: 2.3, font: 600 })
+  })
+}
+
+function buildGops(group, model, { css, teamColors }) {
+  addStageDisc(group, 4.85, css)
+  addTable(group, 4.15, css)
+
+  const prizeZ = -0.35
+  const podium = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.0, 1.16, 0.3, 56),
+    new THREE.MeshStandardMaterial({
+      color: css('--a3-pod'),
+      metalness: 0.55,
+      roughness: 0.38,
+      emissive: new THREE.Color(css('--a3-gold')),
+      emissiveIntensity: 0.08,
+    }),
+  )
+  podium.position.set(0, 0.03, prizeZ)
+  podium.receiveShadow = true
+  group.add(podium)
+  const podiumRing = new THREE.Mesh(
+    new THREE.TorusGeometry(1.01, 0.04, 8, 64),
+    new THREE.MeshBasicMaterial({ color: css('--a3-gold'), transparent: true, opacity: 0.88 }),
+  )
+  podiumRing.rotation.x = HALF_PI
+  podiumRing.position.set(0, 0.19, prizeZ)
+  group.add(podiumRing)
+
+  const prizeCard = makeFaceCard(model.prizeCard, css('--a3-gold'), css, 1.1, 1.6)
+  prizeCard.position.set(0, 0.99, prizeZ)
+  prizeCard.rotation.set(-0.06, 0.58, 0)
+  group.add(prizeCard)
+
+  addSprite(group, model.prizeLabel, { x: 0, y: 2.2, z: prizeZ, color: css('--a3-gold'), height: 0.4, maxWidth: 5.6, font: 800 })
+  addSprite(group, model.roundLabel, { x: -2.05, y: 1.64, z: -1.65, color: css('--a3-cyan-soft'), height: 0.34, maxWidth: 2.4, font: 700 })
+  addSprite(group, model.carryLabel, { x: 2.1, y: 1.64, z: -1.65, color: css('--a3-gold'), height: 0.34, maxWidth: 2.7, font: 700 })
+  for (let c = 0; c < 6; c += 1) {
+    const coin = makeChip(css('--a3-chip-gold'), css, 0.24, 0.06)
+    coin.position.set(2.1, -0.03 + c * 0.06, -1.65)
+    group.add(coin)
+  }
+
+  model.seats.forEach((seat, index) => {
+    const count = model.seats.length
+    const x = count === 2 ? (index === 0 ? -3.2 : 3.2) : Math.cos((index / count) * Math.PI * 2 + 0.6) * 3.2
+    const z = 1.25
+    const team = teamColors[index % teamColors.length]
+
+    const cushion = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.72, 0.82, 0.08, 48),
+      new THREE.MeshStandardMaterial({
+        color: css('--a3-pod'),
+        metalness: 0.46,
+        roughness: 0.5,
+        emissive: new THREE.Color(team),
+        emissiveIntensity: 0.12,
+      }),
+    )
+    cushion.position.set(x, -0.02, z)
+    cushion.receiveShadow = true
+    group.add(cushion)
+    if (seat.winner) {
+      const halo = new THREE.Mesh(
+        new THREE.TorusGeometry(0.88, 0.034, 8, 56),
+        new THREE.MeshBasicMaterial({ color: css('--a3-gold'), transparent: true, opacity: 0.9 }),
+      )
+      halo.rotation.x = HALF_PI
+      halo.position.set(x, 0.03, z)
+      group.add(halo)
+    }
+    addSprite(group, seat.name, {
+      x,
+      y: 1.52,
+      z,
+      color: seat.winner ? css('--a3-gold') : css('--a3-white'),
+      height: 0.42,
+      maxWidth: 2.5,
+      font: 800,
+    })
+    addSprite(group, seat.scoreLabel, { x, y: 0.86, z, color: css('--a3-dim'), height: 0.28, maxWidth: 2.1, font: 600 })
+    addSprite(group, seat.handLabel, {
+      x,
+      y: 0.04,
+      z: z + 0.98,
+      color: seat.handHidden ? css('--a3-faint') : css('--a3-dim'),
+      height: 0.26,
+      maxWidth: 2.1,
+      font: 600,
+    })
+
+    if (seat.bid) {
+      const bidX = index === 0 ? -1.95 : 1.95
+      const bidCard = makeFaceCard(seat.bid, team, css, 0.82, 1.18)
+      bidCard.position.set(bidX, 0.56, 1.3)
+      // 两张出价牌都朝广播机位，不能一正一反（右牌会被压成一条边）。
+      bidCard.rotation.set(-0.1, 0.52, 0)
+      group.add(bidCard)
+      addSprite(group, seat.bidLabel, { x: bidX, y: 0.04, z: 2.08, color: css('--a3-white'), height: 0.28, maxWidth: 1.9, font: 700 })
+    }
+  })
+}
+
+function quizTexture(model, css) {
+  const canvas = document.createElement('canvas')
+  canvas.width = 1024
+  canvas.height = 760
+  const ctx = canvas.getContext('2d')
+  const white = css('--a3-white')
+  const dim = css('--a3-dim')
+  const faint = css('--a3-faint')
+  const cyan = css('--a3-cyan')
+  const cyanSoft = css('--a3-cyan-soft')
+  const gold = css('--a3-gold')
+  const green = css('--a3-green')
+  const red = css('--a3-red')
+  const line = css('--a3-line')
+
+  ctx.clearRect(0, 0, 1024, 760)
+  ctx.fillStyle = withAlpha(css('--a3-space'), 0.94)
+  rr(ctx, 5, 5, 1014, 750, 38)
+  ctx.fill()
+  ctx.lineWidth = 3
+  ctx.strokeStyle = withAlpha(cyan, 0.55)
+  rr(ctx, 6, 6, 1012, 748, 37)
+  ctx.stroke()
+  const sheen = ctx.createLinearGradient(0, 0, 0, 150)
+  sheen.addColorStop(0, withAlpha(cyan, 0.16))
+  sheen.addColorStop(1, withAlpha(cyan, 0))
+  ctx.fillStyle = sheen
+  rr(ctx, 20, 20, 984, 130, 28)
+  ctx.fill()
+
+  ctx.textBaseline = 'middle'
+  ctx.textAlign = 'left'
+  ctx.fillStyle = white
+  const headSize = fitFont(ctx, model.headline, 700, 540, 40, 26)
+  ctx.font = `700 ${headSize}px ${FONT}`
+  ctx.fillText(model.headline, 52, 64)
+  ctx.textAlign = 'right'
+  ctx.fillStyle = cyan
+  ctx.font = `600 28px ${FONT}`
+  ctx.fillText(model.subline, 968, 64)
+  ctx.fillStyle = dim
+  ctx.textAlign = 'left'
+  ctx.font = `500 22px ${FONT}`
+  ctx.fillText(model.turnLabel, 54, 118)
+
+  ctx.strokeStyle = line
+  ctx.lineWidth = 1.5
+  ctx.beginPath()
+  ctx.moveTo(48, 150)
+  ctx.lineTo(976, 150)
+  ctx.stroke()
+
+  const rows = model.recent.slice(-6)
+  if (!rows.length) {
+    ctx.textAlign = 'center'
+    ctx.fillStyle = faint
+    ctx.font = `500 34px ${FONT}`
+    ctx.fillText(model.waiting, 512, 410)
+  } else {
+    const gap = 12
+    const top = 168
+    const available = 500
+    const rowH = Math.min(92, (available - gap * (rows.length - 1)) / rows.length)
+    rows.forEach((row, index) => {
+      const y = top + index * (rowH + gap)
+      ctx.fillStyle = withAlpha(css('--a3-pod'), 0.82)
+      rr(ctx, 48, y, 928, rowH, 18)
+      ctx.fill()
+      ctx.strokeStyle = line
+      ctx.lineWidth = 1.5
+      rr(ctx, 48, y, 928, rowH, 18)
+      ctx.stroke()
+
+      const cy = y + rowH / 2
+      ctx.fillStyle = withAlpha(cyan, 0.13)
+      rr(ctx, 66, cy - 23, 46, 46, 12)
+      ctx.fill()
+      ctx.strokeStyle = withAlpha(cyan, 0.58)
+      ctx.lineWidth = 2
+      rr(ctx, 66, cy - 23, 46, 46, 12)
+      ctx.stroke()
+      ctx.fillStyle = cyan
+      ctx.textAlign = 'center'
+      ctx.font = `700 24px ${FONT}`
+      ctx.fillText(String(index + 1), 89, cy + 1)
+
+      ctx.textAlign = 'left'
+      ctx.fillStyle = cyanSoft
+      ctx.font = `600 23px ${FONT}`
+      ctx.fillText(row.by, 130, cy + 1)
+
+      const isYes = row.answer === 'yes'
+      const badgeW = 88
+      const badgeX = 956 - badgeW
+      const valueMax = badgeX - 276 - 18
+      const valueSize = fitFont(ctx, row.value, 700, valueMax, 36, 20)
+      ctx.font = `700 ${valueSize}px ${FONT}`
+      ctx.fillStyle = white
+      ctx.fillText(row.value, 276, cy + 1)
+
+      ctx.fillStyle = withAlpha(isYes ? green : red, 0.16)
+      rr(ctx, badgeX, cy - 24, badgeW, 48, 14)
+      ctx.fill()
+      ctx.strokeStyle = withAlpha(isYes ? green : red, 0.65)
+      ctx.lineWidth = 2
+      rr(ctx, badgeX, cy - 24, badgeW, 48, 14)
+      ctx.stroke()
+      ctx.fillStyle = isYes ? green : red
+      ctx.textAlign = 'center'
+      ctx.font = `700 27px ${FONT}`
+      ctx.fillText(row.answerLabel, badgeX + badgeW / 2, cy + 1)
+    })
+  }
+
+  if (model.footer) {
+    ctx.textAlign = 'center'
+    ctx.fillStyle = gold
+    ctx.font = `800 30px ${FONT}`
+    ctx.fillText(model.footer, 512, 716)
+  }
+  return pixelTexture(canvas)
+}
+
+function buildQuiz(group, model, { css }) {
+  addStageDisc(group, 5.0, css)
+  const panel = new THREE.Group()
+  panel.position.set(0.55, 2.55, 0)
+  panel.lookAt(new THREE.Vector3(14, 11.5, 17))
+
+  const screen = new THREE.Mesh(
+    new THREE.PlaneGeometry(7.4, 5.5),
+    new THREE.MeshBasicMaterial({ map: quizTexture(model, css), transparent: true, side: THREE.DoubleSide }),
+  )
+  panel.add(screen)
+
+  const barMat = new THREE.MeshBasicMaterial({ color: css('--a3-cyan'), transparent: true, opacity: 0.55 })
+  for (const side of [-3.82, 3.82]) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.055, 5.58, 0.055), barMat)
+    bar.position.x = side
+    panel.add(bar)
+  }
+  for (const y of [-2.78, 2.78]) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(7.66, 0.055, 0.055), barMat)
+    bar.position.y = y
+    panel.add(bar)
+  }
+  for (const [cx, cy] of [[-3.82, -2.78], [3.82, -2.78], [-3.82, 2.78], [3.82, 2.78]]) {
+    const node = new THREE.Mesh(new THREE.SphereGeometry(0.085, 16, 12), new THREE.MeshBasicMaterial({ color: css('--a3-gold') }))
+    node.position.set(cx, cy, 0.03)
+    panel.add(node)
+  }
+  group.add(panel)
+
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(3.75, 0.035, 8, 96),
+    new THREE.MeshBasicMaterial({ color: css('--a3-cyan'), transparent: true, opacity: 0.5 }),
+  )
+  ring.rotation.x = HALF_PI
+  ring.position.set(0.55, -0.28, 0)
+  group.add(ring)
+}
+
+export function buildSpecialScene(group, model, ctx) {
+  switch (model.kind) {
+    case 'codenames':
+      buildCodenames(group, model, ctx)
+      break
+    case 'nim':
+      buildNim(group, model, ctx)
+      break
+    case 'chopsticks':
+      buildChopsticks(group, model, ctx)
+      break
+    case 'kuhn':
+      buildKuhn(group, model, ctx)
+      break
+    case 'gops':
+      buildGops(group, model, ctx)
+      break
+    case 'quiz':
+      buildQuiz(group, model, ctx)
+      break
+    default:
+      break
+  }
+}

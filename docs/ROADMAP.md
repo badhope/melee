@@ -157,6 +157,21 @@ These are decisions, not backlog. Re-adding them needs a new rationale.
 
 ## Released
 
+### 1.13.3 — 2026-12-25
+
+Every game in 3D: the six non-grid games get dedicated tables instead of the generic wireframe globe.
+
+| Item | Acceptance | Result |
+|---|---|---|
+| Codenames 3D | 25 word cards readable on a 3D table, revealed colours and clue visible | 5×5 card table turned to the broadcast camera; red/blue/neutral/assassin cards, clue and remaining count; word textures legible |
+| Chopsticks 3D | Two seats, two hands each, values and dead hands visible | Hand pads with live/dead states, winner halo; hand labels sit clear of the value |
+| Nim 3D | Three visible piles with counts and total | Stone trays with stacked stones (capped visual at 18, exact count shown as a numeral), total-stones plaque |
+| Kuhn Poker 3D | Pot, round, chip counts, face-down cards only | Felt table, pot plate and chips, corrected terminal round, per-seat chip labels; no hole-card values in the model |
+| GOPS 3D | Prize, value, carry pot, scores, hand counts, bids | Podium prize card, 13-round clamp, prize value, carry pot, both scores and hand counts, two bid cards facing the camera |
+| Twenty Questions 3D | Public Q&A readable in 3D, plus candidates and winner | Holographic transcript wall with recent rows, yes/no badges, candidate count, turn and footer |
+| Model and wiring | Pure model + Three builder, reusable tests | `arena3d-scenes.js` and `arena3d-models.js`; 7 new frontend tests; original grid-board path unchanged |
+| Verification | All 16 3D pages load with the right scene and zero errors | 16/16 `data-scene` checks and console/page errors 0; English smoke test on the six new scenes plus three camera presets |
+
 ### 1.13.2 — 2026-12-25
 
 Per-game inspection: every registered game was played to completion, opened in the 2D watch page and 3D arena, and screenshotted.

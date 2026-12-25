@@ -9,6 +9,8 @@ import { appendTrace, makeTrace, traceText as formatTraceText } from './trace.js
 import { applyI18n, resolveLang, setLang, t } from './i18n.js'
 import { mountLangSwitch } from './nav.js'
 import { installFatalHandlers } from './fatal.js'
+import { buildArenaScene } from './arena3d-scenes.js'
+import { buildSpecialScene, SPECIAL_FOCUS_Y, SPECIAL_SCENE_SIZES } from './arena3d-models.js'
 
 installFatalHandlers()
 setLang(resolveLang())
@@ -40,6 +42,10 @@ const expandedThoughts = new Set()
 let podGroup = null
 let abstractGroup = null
 let abstractLabel = null
+let specialGroup = null
+let lastSceneKey = ''
+let lastSpecialKind = ''
+let sceneFocusY = 0.1
 let view = createView()
 let events = []
 let closeStream = null
@@ -136,6 +142,8 @@ function initThree() {
   scene.add(boardGroup)
   podGroup = new THREE.Group()
   scene.add(podGroup)
+  specialGroup = new THREE.Group()
+  scene.add(specialGroup)
 
   controls = new OrbitControls(camera, renderer.domElement)
   controls.enableDamping = true
@@ -170,7 +178,9 @@ async function loadMatch() {
     traceEvents = makeTrace(events)
     view = replayView(events)
     view.players = (sceneInfo.players || []).length ? sceneInfo.players : view.players
-    view.gameKind = view.gameKind || sceneInfo.game
+    // createView 的默认皮肤是 twenty-questions；长对局尾部快照可能没有
+    // match.created，因此赛制以 /scene 为准，不能等默认值兜底。
+    view.gameKind = sceneInfo.game || view.gameKind
     view.imported = Boolean(view.imported || sceneInfo.source === 'import' || sceneInfo.source?.imported)
     if (sceneInfo.finished) view.status = 'ended'
     else if (sceneInfo.status === 'live' && view.status === 'waiting') view.status = 'live'
@@ -208,16 +218,60 @@ async function loadMatch() {
 
 function sync() {
   if (loading) return
-  const board = currentBoard()
-  const key = boardKey(board)
-  if (key !== lastBoardKey) {
-    setBoard(board)
-    lastBoardKey = key
+  const special = buildArenaScene(view, t)
+  if (special) {
+    const key = JSON.stringify(special)
+    if (key !== lastSceneKey) {
+      lastSceneKey = key
+      lastBoardKey = ''
+      rebuildSpecial(special)
+    }
+    if (specialGroup) specialGroup.visible = true
+    // 专用桌台自带选手座位与名字，不再叠一圈通用座位凳。
+    if (podGroup) podGroup.visible = false
+    stageHost.dataset.scene = special.kind
+    stageHost.dataset.sceneItems = String(special.items ?? 0)
+  } else {
+    if (lastSceneKey) {
+      lastSceneKey = ''
+      lastSpecialKind = ''
+      if (specialGroup) {
+        clearGroup(specialGroup)
+        specialGroup.visible = false
+      }
+    }
+    if (podGroup) podGroup.visible = true
+    const board = currentBoard()
+    const key = boardKey(board)
+    if (key !== lastBoardKey) {
+      setBoard(board)
+      lastBoardKey = key
+    }
+    stageHost.dataset.scene = board.length ? 'grid' : 'abstract'
+    stageHost.dataset.sceneItems = board.length
+      ? String(board.reduce((sum, row) => sum + row.filter((cell) => cell != null && cell !== '' && cell !== '.' && cell !== '·').length, 0))
+      : '0'
   }
   updatePlayers(view.players || [])
   setHud()
   renderCoachForm()
   renderTrace()
+}
+
+function rebuildSpecial(model) {
+  if (!specialGroup) return
+  if (boardGroup) boardGroup.visible = false
+  if (stageGroup) stageGroup.visible = false
+  if (abstractGroup) abstractGroup.visible = false
+  clearGroup(specialGroup)
+  specialGroup.visible = true
+  const kindChanged = lastSpecialKind !== model.kind
+  lastSpecialKind = model.kind
+  boardSize = SPECIAL_SCENE_SIZES[model.kind] || 8
+  sceneFocusY = SPECIAL_FOCUS_Y[model.kind] ?? 0.1
+  buildSpecialScene(specialGroup, model, { css, teamColors: TEAM_COLORS })
+  // 同一桌赛制在直播中每步都会重建道具，但镜头不能跟着每步弹回广播位。
+  if (kindChanged) setCameraPreset('broadcast', true)
 }
 
 function currentBoard() {
@@ -421,14 +475,15 @@ function attachCoachForm() {
 }
 
 function updatePlayers(players) {
-  const key = players.join('|')
+  const key = `${players.join('|')}@${boardSize}`
   if (key === lastPlayersKey) return
   lastPlayersKey = key
   clearGroup(podGroup)
   const colors = TEAM_COLORS
   // 小棋盘 pod 同时收半径和体积：3×3 不再让两个大圆盘挤满画面。
   const radius = Math.min(11, Math.max(3.1, boardSize * (boardSize <= 4 ? 1.25 : 0.78)))
-  const scale = Math.min(1, Math.max(0.32, boardSize / 12))
+  // 小棋盘（3×3、4×4）的座位凳和名字不能缩到看不见：下限抬到 0.45。
+  const scale = Math.min(1, Math.max(0.45, boardSize / 12))
   players.forEach((player, index) => {
     const angle = players.length === 1 ? 0 : (Math.PI * 2 * index) / players.length - Math.PI / 2
     const x = Math.cos(angle) * radius
@@ -499,7 +554,9 @@ function setBoard(board) {
     lastBoardKey = 'empty'
     return
   }
+  if (specialGroup) specialGroup.visible = false
   if (boardGroup) boardGroup.visible = true
+  if (stageGroup) stageGroup.visible = true
   if (abstractGroup) abstractGroup.visible = false
   const rows = board.length
   const cols = board[0]?.length || rows
@@ -586,6 +643,7 @@ function rebuildBoard(rows, cols) {
   pieceMap = new Map()
   stageSize = rows
   boardSize = Math.max(rows, cols)
+  sceneFocusY = 0.1
   const cell = cellSize(rows, cols)
   const originX = -((cols - 1) * cell) / 2
   const originZ = -((rows - 1) * cell) / 2
@@ -810,9 +868,9 @@ function setCameraPreset(name, instant = false) {
   }
   const r = Math.max(5, boardSize * 0.8)
   const presets = {
-    broadcast: { pos: [r * 1.55, r * 1.35, r * 1.9], target: [0, 0.1, 0] },
-    top: { pos: [0.01, r * 2.7, 0.6], target: [0, 0.1, 0] },
-    side: { pos: [r * 2.25, r * 0.55, 0.2], target: [0, 0.1, 0] },
+    broadcast: { pos: [r * 1.55, r * 1.35, r * 1.9], target: [0, sceneFocusY, 0] },
+    top: { pos: [0.01, r * 2.7, 0.6], target: [0, sceneFocusY, 0] },
+    side: { pos: [r * 2.25, r * 0.55, 0.2], target: [0, sceneFocusY, 0] },
     free: { pos: [camera.position.x, camera.position.y, camera.position.z], target: [controls.target.x, controls.target.y, controls.target.z] },
   }
   const preset = presets[name] || presets.broadcast

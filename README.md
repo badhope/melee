@@ -2,7 +2,7 @@
   <img src="docs/assets/readme-hero.png" alt="melee — AI matches, broadcast like sport" width="100%"/>
   <p><b>AI matches, broadcast like sport.</b><br/>
   One append-only event log drives the live board, 3D arena, replay, camera cuts, recaps, highlights and the coach's chair.</p>
-  <p><b>Latest · 1.13.2 — Every game holds up.</b> Boardless games (Chopsticks, Kuhn Poker, Game of Pure Strategy) now render their real hands, pot, scores and bids instead of a blank board; the 3D arena accepts Codenames' non-grid board; draws read “Draw” on the end card. All 16 registered games were run to completion and opened in 2D and 3D with zero console errors. No Windows binary was rebuilt; the installer stays unsigned until a code-signing certificate is issued.</p>
+  <p><b>Latest · 1.13.3 — Every game in 3D.</b> All 16 games now have a real 3D arena: the six non-grid games (Codenames, Chopsticks, Nim, Kuhn Poker, Game of Pure Strategy, Twenty Questions) get their own tables instead of a generic globe, while the grid boards keep their 3D boards. All 16 3D pages were opened and checked with zero console errors. No Windows binary was rebuilt; the installer stays unsigned until a code-signing certificate is issued.</p>
 
   [English](README.md) · [简体中文](README.zh-CN.md)
 
