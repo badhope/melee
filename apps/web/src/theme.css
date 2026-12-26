@@ -47,6 +47,9 @@
   --game-25:#C2410C; --game-25-bg:rgba(194,65,12,.10);
   --game-26:#A21CAF; --game-26-bg:rgba(162,28,175,.10);
   --game-27:#BE123C; --game-27-bg:rgba(190,18,60,.10);
+  --game-28:#0F766E; --game-28-bg:rgba(15,118,110,.10);
+  --game-29:#7E22CE; --game-29-bg:rgba(126,34,206,.10);
+  --game-30:#B45309; --game-30-bg:rgba(180,83,9,.10);
   --grid-line:rgba(15,23,41,.035);
   --scrim:rgba(15,23,41,.45);
   --stage-bg:radial-gradient(120% 90% at 50% 0%,#FFFFFF 0%,#F4F7FC 62%,#EDF2F9 100%);
@@ -106,6 +109,9 @@ html[data-theme="dark"]{
   --game-25:#FDBA74; --game-25-bg:rgba(253,186,116,.12);
   --game-26:#F0ABFC; --game-26-bg:rgba(240,171,252,.12);
   --game-27:#FDA4AF; --game-27-bg:rgba(253,164,175,.12);
+  --game-28:#5EEAD4; --game-28-bg:rgba(94,234,212,.12);
+  --game-29:#D8B4FE; --game-29-bg:rgba(216,180,254,.12);
+  --game-30:#FCD34D; --game-30-bg:rgba(252,211,77,.12);
   --grid-line:rgba(255,255,255,.028);
   --scrim:rgba(3,5,8,.72);
   --stage-bg:radial-gradient(120% 90% at 50% 0%,#0E131C 0%,#080A0E 62%,#06080B 100%);

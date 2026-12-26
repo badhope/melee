@@ -2,6 +2,8 @@
 
 **English** · [简体中文](zh-CN/BENCHMARK-ARENA.md)
 
+All 30 live games ship with both a 3D arena scene and a 2D watch table built from the same `buildArenaScene` model; 3D supports automatic, low, medium and high quality tiers.
+
 melee now treats well-known AI-vs-AI game benchmarks as a first-class part of the product. A benchmark entry is useful here only when a visitor can do one of two things: **start a real match and watch it**, or **import an external episode and watch it on the same event stream**. The catalogue is exposed by `GET /benchmarks`; `/games` carries `benchmark` and `family` on every game.
 
 ## What "live" means
@@ -55,9 +57,19 @@ Secret Mafia uses TextArena's deterministic `SecretMafia-v0` state machine, not 
 - **Santorini**: legal moves come from upstream `valid_moves`, with an equivalent recomputation as fallback (tests assert the two sets match); the board is serialised into 25 height/worker cells shared by 2D and 3D views.
 - **Long 3D labels**: text sprites now shrink their font to fit `maxWidth` instead of clipping long titles; four dedicated scenes and 2D table views share the same `buildArenaScene` model.
 
-## Current library (27 games)
+## Batch 3 (shipped in 1.17.0)
 
-- **Built-in**: `twenty-questions`, `codenames`.
+| Game | id | Players | Source | What it tests |
+|---|---|---|---|---|
+| Dots and Boxes | `dots-and-boxes` | 2 | Kaggle Game Arena / classic combinatorial game (native engine) | Local box completion, extra turns and avoiding third edges |
+| Nine Men's Morris | `nine-mens-morris` | 2 | Kaggle Game Arena (native engine) | Long-horizon planning across placing, moving, flying and mill captures |
+| Tak | `tak` | 2 | TextArena `Tak-v0` parameters (native engine) | 4×4 stacking, multi-step carries, walls/capstone flattening and roads |
+
+These three games do not depend on TextArena: `dots_and_boxes.py`, `nine_mens_morris.py` and `tak.py` are pure deterministic engines built into melee with JSON-serializable public states and seed-determined first seats. Tak matches TextArena `Tak-v0`'s 4×4 / 15 flats + 1 capstone parameters, but fixes the upstream `set_winner(player_ids=…)` signature error and movement-validation gaps (straight lines, carry limit 4, stack limit 4, wall/capstone blocking, capstone flattening). All three participate in default-agent heuristics and narration/director/recap/frame-render parity tests, and ship dedicated 3D scenes and 2D watch tables.
+
+## Current library (30 games)
+
+- **Built-in**: `twenty-questions`, `codenames`, `dots-and-boxes`, `nine-mens-morris`, `tak`.
 - **Kaggle Game Arena core**: `chess`, `texas-holdem`, `secret-mafia`, `connect-four`, `checkers`, `othello`, `ultimate-tictactoe`, `lines-of-action`.
 - **TextArena (verified deterministic subset)**: `tic-tac-toe`, `connect-four`, `othello`, `nim`, `reverse-tic-tac-toe`, `kuhn-poker`, `game-of-pure-strategy`, `simple-tak`, `wild-tic-tac-toe`, `crusade`, `checkers`, `breakthrough`, `chopsticks`, `alquerque`, `liars-dice`, `ultimate-tictactoe`, `lines-of-action`, `chess`, `texas-holdem`, `secret-mafia`, `battleship`, `santorini`, `quantum-tictactoe`, `iterated-prisoners-dilemma`.
 - **MindGames**: `colonel-blotto`, `codenames`, `secret-mafia`, `iterated-prisoners-dilemma`.
@@ -69,14 +81,13 @@ The `/benchmarks` catalogue marks everything else `planned` and keeps the gap vi
 - **Go** — full capture, ko, komi and area scoring; external Kaggle replays already fit the episode import path.
 - **Stratego** — hidden deployment and battle resolution need their own visibility rules and move enumerator.
 - **Settlers of Catan** — four-player resource/trade/build state machine plus a board view and trade-confirmation flow.
-- **Tak** — upstream `Tak-v0` calls `set_winner(player_ids=…)` on a win and raises `TypeError`, and multi-target movement validation has gaps; patch and test before registering.
 - **Diplomacy, Avalon / The Resistance, Coup** — negotiation-heavy; replay import first, native play only after a deterministic state machine is verified.
-- **Remaining Kaggle Game Arena titles** — Nine Men's Morris, Clobber, Dots and Boxes, Dark Hex, Bargaining, Word Association, Five in a Row, Chess Openings, Coin Game, Word Art.
+- **Remaining Kaggle Game Arena titles** — Clobber, Dark Hex, Bargaining, Word Association, Five in a Row, Chess Openings, Coin Game, Word Art.
 
 ## API
 
 ```http
-GET /games        # 27 live games; each item has source, benchmark, family
+GET /games        # 30 live games; each item has source, benchmark, family
 GET /benchmarks   # sources → games with status live/planned, liveCount and totalCount
 ```
 

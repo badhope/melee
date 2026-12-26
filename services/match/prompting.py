@@ -215,6 +215,28 @@ PROFILES: dict[str, PromptProfile] = {
         "沟通阶段可以自由发言但不可读心；决策阶段同时选择 [Cooperate] 或 [Defect]，"
         "不能看到对手本轮尚未揭晓的选择；收益为双方合作各 3、互相背叛各 1、背叛合作 5 与 0。",
     ),
+    "dots-and-boxes": PromptProfile(
+        "dots-and-boxes",
+        "strategy",
+        "围成更多格子：补完格子立即得分并继续走下一手",
+        "每手画一条未画过的边：[H r c] 是横边、[V r c] 是竖边（默认 4×4 格）；"
+        "优先补完只差一条边的格子，没有得分机会时避免把第三条边送给对手。",
+    ),
+    "nine-mens-morris": PromptProfile(
+        "nine-mens-morris",
+        "strategy",
+        "把对方棋子吃到少于 3 枚，或封死让对方无路可走",
+        "布子阶段用 [place 点位]；走子用 [move 起点 终点]（只能沿连线到相邻空点，"
+        "只剩 3 枚棋子时可飞到任意空点）；成三后必须立即用 [capture 点位] 吃掉对方一枚非成三棋子。",
+    ),
+    "tak": PromptProfile(
+        "tak",
+        "strategy",
+        "用己方平石/顶石连通上下对边或左右对边形成道路",
+        "4×4 棋盘、每人 15 平石 + 1 顶石；放置用 [place r c F|W|C]（r/c 为 0–3），"
+        "搬运用 [move r c N|S|E|W 数量…]（每格至少放 1 枚，总数 ≤4，堆高 ≤4）；"
+        "墙 W 会阻断道路，顶石 C 单独落到墙 W 上可把它压平。",
+    ),
 }
 
 _FALLBACK = PromptProfile(

@@ -14,12 +14,19 @@ from typing import Any, Callable
 from . import textarena_adapter
 from .base import Game
 from .codenames import Codenames
+from .dots_and_boxes import DotsAndBoxes
+from .nine_mens_morris import NineMensMorris
+from .tak import Tak
 from .twenty_questions import OPTIONS as TQ_OPTIONS
 from .twenty_questions import TwentyQuestions
 
 _REGISTRY: dict[str, Callable[[], Game]] = {
     "twenty-questions": TwentyQuestions,
     "codenames": Codenames,
+    # 1.17.0 Benchmark 竞技场第三批：纯内置确定性引擎，不依赖 TextArena。
+    "dots-and-boxes": DotsAndBoxes,
+    "nine-mens-morris": NineMensMorris,
+    "tak": Tak,
 }
 
 
@@ -88,6 +95,39 @@ def catalog() -> list[dict[str, Any]]:
                     "source": "builtin",
                     "benchmark": "MindGames",
                     "family": "social",
+                }
+            )
+        elif game_id == "dots-and-boxes":
+            out.append(
+                {
+                    "gameId": game_id,
+                    "label": "点格棋",
+                    "players": [2, 2],
+                    "source": "builtin",
+                    "benchmark": "Kaggle Game Arena",
+                    "family": "strategy",
+                }
+            )
+        elif game_id == "nine-mens-morris":
+            out.append(
+                {
+                    "gameId": game_id,
+                    "label": "直棋",
+                    "players": [2, 2],
+                    "source": "builtin",
+                    "benchmark": "Kaggle Game Arena",
+                    "family": "strategy",
+                }
+            )
+        elif game_id == "tak":
+            out.append(
+                {
+                    "gameId": game_id,
+                    "label": "Tak",
+                    "players": [2, 2],
+                    "source": "builtin",
+                    "benchmark": "TextArena",
+                    "family": "strategy",
                 }
             )
         else:

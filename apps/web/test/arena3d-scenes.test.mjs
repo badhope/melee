@@ -402,3 +402,129 @@ test('prisoners dilemma hides pending choices and reveals the settled round', ()
   assert.equal(settled.seats[1].choice, 'cooperate')
   assert.equal(settled.seats[1].winner, true)
 })
+
+
+test('dots and boxes exposes edges, boxes, scores and last edge for both views', () => {
+  const h = [
+    [0, null],
+    [null, 1],
+    [null, null],
+  ]
+  const v = [
+    [0, 1, null],
+    [null, null, null],
+  ]
+  const model = buildArenaScene({
+    gameKind: 'dots-and-boxes',
+    status: 'live',
+    seats: ['合围', '点线'],
+    gameState: {
+      size: 2,
+      h,
+      v,
+      boxes: [[0, null], [null, null]],
+      scores: [1, 0],
+      lastEdge: { dir: 'H', r: 0, c: 0, seat: 0 },
+      movesLeft: 7,
+    },
+  }, t)
+  assert.equal(model.kind, 'dots')
+  assert.equal(model.size, 2)
+  assert.equal(model.items, 16)
+  assert.deepEqual(model.scores, [1, 0])
+  assert.equal(model.seats[0].name, '合围')
+  assert.equal(model.seats[0].score, 1)
+  assert.equal(model.seats[1].score, 0)
+  assert.equal(model.boxes[0][0], 0)
+  assert.equal(model.boxes[0][1], null)
+  assert.equal(model.lastEdge.dir, 'H')
+  assert.match(model.subline, /^watch\.dots\.left n:8/)
+  assert.match(model.seats[0].scoreLabel, /^watch\.dots\.boxes n:1/)
+
+  const ended = buildArenaScene({
+    gameKind: 'dots-and-boxes', status: 'ended', winner: '合围', seats: ['合围', '点线'],
+    gameState: { size: 2, h, v, boxes: [[0, 1], [1, 1]], scores: [1, 3], lastEdge: null, movesLeft: 0 },
+  }, t)
+  assert.equal(ended.seats[0].winner, true)
+  assert.equal(ended.seats[1].winner, false)
+  assert.match(ended.subline, /^watch\.dots\.finished a:1 b:3/)
+})
+
+test('nine mens morris maps points, edges, stock, flying and last move', () => {
+  const points = []
+  for (let row = 0; row < 7; row += 1) {
+    for (let col = 0; col < 7; col += 1) {
+      if ((row === 0 || row === 6) && [0, 3, 6].includes(col)) points.push({ id: `p${row}${col}`, row, col })
+      if ((row === 1 || row === 5) && [1, 3, 5].includes(col)) points.push({ id: `p${row}${col}`, row, col })
+      if ((row === 2 || row === 4) && [2, 3, 4].includes(col)) points.push({ id: `p${row}${col}`, row, col })
+      if (row === 3 && col !== 3) points.push({ id: `p${row}${col}`, row, col })
+    }
+  }
+  const board = Object.fromEntries(points.map((point) => [point.id, null]))
+  board.p00 = 0
+  board.p03 = 0
+  board.p06 = 0
+  board.p11 = 1
+  const model = buildArenaScene({
+    gameKind: 'nine-mens-morris',
+    status: 'live',
+    seats: ['三连', '飞子'],
+    gameState: {
+      points,
+      board,
+      edges: [['p00', 'p03'], ['p03', 'p06']],
+      mills: [['p00', 'p03', 'p06']],
+      phase: 'capturing',
+      pendingCapture: true,
+      stock: [9, 9],
+      onBoard: [3, 1],
+      flying: [false, false],
+      lastMove: { seat: 0, action: 'place', point: 'p06', from: null, captured: null, mill: true },
+    },
+  }, t)
+  assert.equal(model.kind, 'morris')
+  assert.equal(model.points.length, 24)
+  assert.equal(model.edges.length, 2)
+  assert.equal(model.marks.p00, 0)
+  assert.equal(model.marks.p11, 1)
+  assert.equal(model.marks.p22, null)
+  assert.equal(model.pendingCapture, true)
+  assert.equal(model.lastMove.point, 'p06')
+  assert.match(model.subline, /^watch\.morris\.capture/)
+  assert.match(model.seats[0].stockLabel, /^watch\.morris\.stock n:9/)
+  assert.match(model.seats[0].onboardLabel, /^watch\.morris\.onboard n:3/)
+  assert.equal(model.seats[0].flying, false)
+})
+
+test('tak keeps stack order, reserves and winning road for 2D and 3D', () => {
+  const board = Array.from({ length: 4 }, () => Array.from({ length: 4 }, () => []))
+  board[0][1] = ['F0']
+  board[1][1] = ['F1', 'F0', 'C0']
+  board[2][1] = ['F0']
+  const model = buildArenaScene({
+    gameKind: 'tak',
+    status: 'ended',
+    seats: ['铺路', '叠石'],
+    winner: '铺路',
+    gameState: {
+      size: 4,
+      board,
+      reserves: [{ stones: 12, capstones: 0 }, { stones: 14, capstones: 1 }],
+      lastMove: { seat: 0, kind: 'place', piece: 'F', from: null, to: [[2, 1]], counts: [] },
+      winningRoad: [[0, 1], [1, 1], [2, 1], [3, 1]],
+      moveCount: 12,
+    },
+  }, t)
+  assert.equal(model.kind, 'tak')
+  assert.equal(model.size, 4)
+  assert.equal(model.items, 16)
+  assert.deepEqual(model.board[1][1], ['F1', 'F0', 'C0'])
+  assert.deepEqual(model.reserves[0], { stones: 12, capstones: 0 })
+  assert.deepEqual(model.reserves[1], { stones: 14, capstones: 1 })
+  assert.equal(model.winningRoad.length, 4)
+  assert.equal(model.seats[0].winner, true)
+  assert.equal(model.seats[0].stones, 12)
+  assert.match(model.seats[0].stonesLabel, /^watch\.tak\.stones n:12/)
+  assert.match(model.seats[0].capsLabel, /^watch\.tak\.caps n:0/)
+  assert.match(model.subline, /^watch\.tak\.road/)
+})

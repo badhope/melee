@@ -36,6 +36,9 @@ ROSTERS: dict[str, dict[str, list[str]]] = {
         "santorini": ["蓝工", "白工"],
         "quantum-tictactoe": ["薛定谔", "观测者"],
         "iterated-prisoners-dilemma": ["信任", "戒备"],
+        "dots-and-boxes": ["合围", "点线"],
+        "nine-mens-morris": ["三连", "飞子"],
+        "tak": ["铺路", "叠石"],
     },
     "en": {
         "twenty-questions": ["Grey Falcon", "Inkstone"],
@@ -65,6 +68,9 @@ ROSTERS: dict[str, dict[str, list[str]]] = {
         "santorini": ["Azure", "Ivory"],
         "quantum-tictactoe": ["Schrodinger", "Observer"],
         "iterated-prisoners-dilemma": ["Trust", "Guard"],
+        "dots-and-boxes": ["Enclose", "Edge"],
+        "nine-mens-morris": ["Mill", "Flying"],
+        "tak": ["Road", "Stack"],
     },
 }
 

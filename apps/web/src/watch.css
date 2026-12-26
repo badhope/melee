@@ -392,3 +392,29 @@ body.embed .main{grid-template-columns:1fr}
 
 /* 1.14 桌台赛制的二维桌面：与 3D 共用 buildArenaScene 模型，不再落回“等待棋盘状态”。 */
 .pokerCards{display:flex;gap:6px;justify-content:center;margin:2px 0;flex-wrap:wrap}
+
+
+/* 1.17 第三批内置 benchmark：点格棋 / 直棋 / Tak 的二维桌面。 */
+.swatch{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:middle}
+.dotsSvg{display:block;width:min(100%,440px);height:auto;margin:6px auto;background:var(--panel-2);border:1px solid var(--line);border-radius:14px}
+.dotsEdge{stroke-linecap:round;stroke-width:1.6}
+.dotsEdge.open{stroke:var(--line);stroke-width:.55;opacity:.8}
+.dotsEdge.claimed{stroke-width:2.3}
+.dotsEdge.last{stroke-width:2.8}
+.dotsDot{fill:var(--txt);opacity:.85}
+.morrisSvg{display:block;width:min(100%,420px);height:auto;margin:6px auto;background:var(--panel-2);border:1px solid var(--line);border-radius:14px}
+.morrisEdge{stroke:var(--line-strong,var(--line));stroke-width:1.1;stroke-linecap:round}
+.morrisPoint{fill:var(--cell-hidden);stroke:var(--line);stroke-width:.5}
+.morrisPiece text{font-size:4px;font-weight:800;fill:var(--panel);pointer-events:none}
+.takBoard .takGrid{display:grid;gap:6px;width:min(100%,290px);margin:4px auto}
+.takCell{position:relative;aspect-ratio:1;border:1px solid var(--line);border-radius:10px;background:var(--cell-hidden);display:flex;align-items:center;justify-content:center;min-height:0}
+.takCell.road,.takCell.last{border-color:var(--a);box-shadow:0 0 0 1px var(--a)}
+.takCell.from{border-style:dashed;border-color:var(--line-strong,var(--line))}
+.takCoord{position:absolute;left:5px;top:3px;font-size:9px;color:var(--faint);line-height:1}
+.takStack{display:flex;flex-direction:column-reverse;align-items:center;justify-content:flex-start;gap:1px;padding:4px 0}
+.takPiece{display:flex;align-items:center;justify-content:center;font-size:8px;font-weight:900;line-height:1;color:var(--panel)}
+.takPiece.flat{width:30px;height:9px;border-radius:4px}
+.takPiece.wall{width:30px;height:10px;border-radius:3px;clip-path:polygon(12% 0,100% 0,88% 100%,0 100%)}
+.takPiece.cap{width:22px;height:11px;border-radius:50%;box-shadow:0 0 0 1.5px var(--a)}
+.takPiece.tone0{background:var(--tone-a)}
+.takPiece.tone1{background:var(--tone-b)}

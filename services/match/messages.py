@@ -346,6 +346,9 @@ MESSAGES: dict[str, dict[str, str]] = {
     "game.santorini": {"en": "Santorini", "zh": "圣托里尼"},
     "game.quantum-tictactoe": {"en": "Quantum Tic-Tac-Toe", "zh": "量子井字棋"},
     "game.iterated-prisoners-dilemma": {"en": "Iterated Prisoner's Dilemma", "zh": "重复囚徒困境"},
+    "game.dots-and-boxes": {"en": "Dots and Boxes", "zh": "点格棋"},
+    "game.nine-mens-morris": {"en": "Nine Men's Morris", "zh": "直棋"},
+    "game.tak": {"en": "Tak", "zh": "Tak"},
 }
 
 

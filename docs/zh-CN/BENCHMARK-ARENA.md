@@ -2,7 +2,7 @@
 
 [English](../BENCHMARK-ARENA.md) · **简体中文**
 
-所有 27 个 live 赛制都同时具备 3D 场景与同源的二维观战桌面；3D 支持自动/低/中/高四档画质。
+所有 30 个 live 赛制都同时具备 3D 场景与同源的二维观战桌面；3D 支持自动/低/中/高四档画质。
 
 melee 现在把业界知名的 AI 对抗 benchmark 当成产品的正式组成部分：一个 benchmark 条目在这里算“搬过来了”，只有两种形态——**能直接开一场真实对局并转播**，或者**能把外部对局导进来，用同一条事件流看**。目录由 `GET /benchmarks` 暴露；`/games` 的每一项都带 `benchmark` 与 `family`。
 
@@ -57,9 +57,19 @@ melee 现在把业界知名的 AI 对抗 benchmark 当成产品的正式组成�
 - **圣托里尼**：合法动作直接取上游 `valid_moves`，并补一套同规则重算作为回退（测试断言集合一致）；棋盘结构化为 25 格高度与工人，供 2D/3D 共用。
 - **3D 长文案**：文字精灵改为按 `maxWidth` 等比缩小字号，不再裁切长标题；新增四个专属场景与二维桌面，二者共用同一份 `buildArenaScene` 模型。
 
-## 当前完整赛制库（27 个）
+## 第三批（1.17.0 已交付）
 
-- **内置**：`twenty-questions`、`codenames`。
+| 赛制 | id | 人数 | 来源 | 考什么 |
+|---|---|---|---|---|
+| 点格棋 | `dots-and-boxes` | 2 | Kaggle Game Arena / 经典组合博弈（原生引擎） | 局部补格、连走与避免送三边的控制 |
+| 直棋 | `nine-mens-morris` | 2 | Kaggle Game Arena（原生引擎） | 布子、走子、飞子与成三吃子的长期规划 |
+| Tak | `tak` | 2 | TextArena `Tak-v0` 参数（原生引擎） | 4×4 叠石、搬运分堆、墙与顶石压墙、道路规划 |
+
+三个赛制不依赖 TextArena：`dots_and_boxes.py`、`nine_mens_morris.py`、`tak.py` 是 melee 内置的纯函数确定性引擎，公开状态 JSON 可序列化、先手由 seed 决定。Tak 沿用 TextArena `Tak-v0` 的 4×4 / 15 平石 + 1 顶石参数，但修掉了上游 `set_winner(player_ids=…)` 的签名错误和移动校验缺口（直线、搬运上限 4、堆高上限 4、墙/顶石阻挡、顶石压平墙）。三个赛制都进入默认选手启发式、解说/导播/战报/帧渲染契约测试，并有专属 3D 赛场与二维观战桌面。
+
+## 当前完整赛制库（30 个）
+
+- **内置**：`twenty-questions`、`codenames`、`dots-and-boxes`、`nine-mens-morris`、`tak`。
 - **Kaggle Game Arena 核心**：`chess`、`texas-holdem`、`secret-mafia`、`connect-four`、`checkers`、`othello`、`ultimate-tictactoe`、`lines-of-action`。
 - **TextArena 已核验确定性子集**：`tic-tac-toe`、`connect-four`、`othello`、`nim`、`reverse-tic-tac-toe`、`kuhn-poker`、`game-of-pure-strategy`、`simple-tak`、`wild-tic-tac-toe`、`crusade`、`checkers`、`breakthrough`、`chopsticks`、`alquerque`、`liars-dice`、`ultimate-tictactoe`、`lines-of-action`、`chess`、`texas-holdem`、`secret-mafia`、`battleship`、`santorini`、`quantum-tictactoe`、`iterated-prisoners-dilemma`。
 - **MindGames**：`colonel-blotto`、`codenames`、`secret-mafia`、`iterated-prisoners-dilemma`。
@@ -71,14 +81,13 @@ melee 现在把业界知名的 AI 对抗 benchmark 当成产品的正式组成�
 - **围棋** — 需要完整提子、劫争、贴目与数地；外部 Kaggle 回放已可走导入链路。
 - **Stratego** — 隐藏布阵与战斗结算需要单独的身份/棋子可见性规则与动作枚举。
 - **Settlers of Catan** — 四人资源/交易/建造状态机，另需棋盘视图与交易确认流程。
-- **Tak** — 上游 `Tak-v0` 胜局调用 `set_winner(player_ids=…)` 会抛 `TypeError`，且多格移动合法性检查有缺口；修补并补齐测试后再接入。
 - **Diplomacy、Avalon / The Resistance、Coup** — 谈判/沟通成分重；先支持回放导入，确定性状态机核验通过后再原生开赛。
-- **Kaggle Game Arena 其余项目** — Nine Men's Morris、Clobber、Dots and Boxes、Dark Hex、Bargaining、Word Association、Five in a Row、Chess Openings、Coin Game、Word Art。
+- **Kaggle Game Arena 其余项目** — Clobber、Dark Hex、Bargaining、Word Association、Five in a Row、Chess Openings、Coin Game、Word Art。
 
 ## API
 
 ```http
-GET /games        # 27 个已接入赛制；每项含 source、benchmark、family
+GET /games        # 30 个已接入赛制；每项含 source、benchmark、family
 GET /benchmarks   # 按来源汇总，状态为 live/planned，附 liveCount 与 totalCount
 ```
 

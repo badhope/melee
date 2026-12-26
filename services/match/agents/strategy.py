@@ -454,6 +454,276 @@ def alquerque_move(state: dict, moves: list) -> str:
     return sorted(jumps)[0] if jumps else sorted(moves)[0]
 
 
+
+
+# ---- 1.17.0 内置第三批：点格棋 / 直棋 / Tak ----
+
+
+def _dots_parse(move: str):
+    parts = re.findall(r"[HV]|\d+", str(move).upper())
+    if len(parts) != 3 or parts[0] not in {"H", "V"}:
+        return None
+    try:
+        return parts[0], int(parts[1]), int(parts[2])
+    except ValueError:
+        return None
+
+
+def dots_and_boxes_move(state: dict, moves: list) -> str:
+    """点格棋：能补格先补（尽量一格多补），否则挑最少送三边的安全线。"""
+    gs = state.get("gameState") or {}
+    h, v, boxes = gs.get("h"), gs.get("v"), gs.get("boxes")
+    if not isinstance(h, list) or not isinstance(v, list) or not isinstance(boxes, list) or not boxes:
+        return sorted(moves)[0]
+    size = len(boxes)
+    seat = int(state.get("yourSeat") or 0)
+
+    def evaluate(move: str):
+        parsed = _dots_parse(move)
+        if parsed is None:
+            return None
+        direction, r, c = parsed
+        hh = [row[:] for row in h]
+        vv = [row[:] for row in v]
+        if direction == "H":
+            if not (0 <= r <= size and 0 <= c < size) or hh[r][c] is not None:
+                return None
+            hh[r][c] = seat
+            adjacent = [(br, bc) for br, bc in ((r - 1, c), (r, c)) if 0 <= br < size]
+        else:
+            if not (0 <= r < size and 0 <= c <= size) or vv[r][c] is not None:
+                return None
+            vv[r][c] = seat
+            adjacent = [(br, bc) for br, bc in ((r, c - 1), (r, c)) if 0 <= bc < size]
+        gains = 0
+        threes = 0
+        for br, bc in adjacent:
+            if boxes[br][bc] is not None:
+                continue
+            filled = sum(
+                1
+                for edge in (hh[br][bc], hh[br + 1][bc], vv[br][bc], vv[br][bc + 1])
+                if edge is not None
+            )
+            if filled == 4:
+                gains += 1
+            elif filled == 3:
+                threes += 1
+        return gains, threes, move
+
+    scored = [item for item in (evaluate(m) for m in moves) if item is not None]
+    if not scored:
+        return sorted(moves)[0]
+    best_gain = max(item[0] for item in scored)
+    if best_gain > 0:
+        pool = [item for item in scored if item[0] == best_gain]
+        return min(pool, key=lambda item: (item[1], item[2]))[2]
+    return min(scored, key=lambda item: (item[1], item[2]))[2]
+
+
+def _morris_lines_for(pid: str, mills: list) -> list:
+    return [line for line in mills if pid in line]
+
+
+def nine_mens_morris_move(state: dict, moves: list) -> str:
+    """直棋：成三优先，其次封堵对方成三与累计两连；吃子挑最能削弱对方威胁的。"""
+    gs = state.get("gameState") or {}
+    board0 = gs.get("board")
+    mills = gs.get("mills")
+    if not isinstance(board0, dict) or not isinstance(mills, list) or not mills:
+        return sorted(moves)[0]
+    edges = gs.get("edges")
+    adjacency: dict[str, list[str]] = {}
+    if isinstance(edges, list):
+        for edge in edges:
+            if isinstance(edge, (list, tuple)) and len(edge) == 2:
+                adjacency.setdefault(edge[0], []).append(edge[1])
+                adjacency.setdefault(edge[1], []).append(edge[0])
+    seat = int(state.get("yourSeat") or 0)
+    opp = 1 - seat
+
+    def evaluate(bd: dict) -> float:
+        score = 0.0
+        lines = mills
+        for line in lines:
+            vals = [bd.get(p) for p in line]
+            own = sum(1 for x in vals if x == seat)
+            theirs = sum(1 for x in vals if x == opp)
+            empty = sum(1 for x in vals if x is None)
+            if own == 3:
+                score += 1200
+            elif own == 2 and empty == 1:
+                score += 42
+            if theirs == 3:
+                score -= 1400
+            elif theirs == 2 and empty == 1:
+                score -= 70
+        for value in bd.values():
+            if value is None:
+                continue
+            if value == seat:
+                score += 4
+            elif value == opp:
+                score -= 4
+        # 机动性：己方棋子可走到相邻空点越多越好（布子/走子通用的小加分）。
+        for pid, value in bd.items():
+            if value != seat:
+                continue
+            for other in adjacency.get(pid, []):
+                if bd.get(other) is None:
+                    score += 1.5
+        return score
+
+    scored = []
+    for move in moves:
+        text = str(move).strip().strip("[]").lower()
+        parts = text.split()
+        if not parts:
+            continue
+        bd = dict(board0)
+        action = parts[0]
+        if action == "capture" and len(parts) == 2 and parts[1] in bd:
+            if bd[parts[1]] != opp:
+                continue
+            bd[parts[1]] = None
+            # 吃子后从当前走子方的视角评估。
+            scored.append((evaluate(bd), move))
+        elif action == "place" and len(parts) == 2 and parts[1] in bd:
+            if bd[parts[1]] is not None:
+                continue
+            bd[parts[1]] = seat
+            scored.append((evaluate(bd), move))
+        elif action == "move" and len(parts) == 3 and parts[1] in bd and parts[2] in bd:
+            if bd[parts[1]] != seat or bd[parts[2]] is not None:
+                continue
+            bd[parts[2]] = seat
+            bd[parts[1]] = None
+            scored.append((evaluate(bd), move))
+    if not scored:
+        return sorted(moves)[0]
+    best = min(scored, key=lambda item: (-item[0], str(item[1])))
+    return best[1]
+
+
+def _tak_top(piece: str) -> tuple[str, int]:
+    return piece[0], int(piece[-1])
+
+
+def _tak_apply_candidate(board: list, seat: int, move: str):
+    """在棋盘副本上执行一个合法候选动作（不做合法性校验，候选来自引擎）。"""
+    text = str(move).strip().strip("[]")
+    parts = text.split()
+    if not parts:
+        return None, False
+    copy_board = [[list(cell) for cell in row] for row in board]
+    flattened = False
+    if parts[0].lower() == "place" and len(parts) == 4:
+        r, c, piece = int(parts[1]), int(parts[2]), parts[3].upper()
+        copy_board[r][c].append(f"{piece}{seat}")
+        return copy_board, flattened
+    if parts[0].lower() != "move" or len(parts) < 5:
+        return None, False
+    sr, sc = int(parts[1]), int(parts[2])
+    direction = parts[3].upper()
+    counts = [int(x) for x in parts[4:]]
+    dr, dc = {"N": (-1, 0), "S": (1, 0), "E": (0, 1), "W": (0, -1)}.get(direction, (0, 0))
+    source = copy_board[sr][sc]
+    total = sum(counts)
+    carried = source[-total:]
+    copy_board[sr][sc] = source[:-total]
+    remain = list(carried)
+    r, c = sr, sc
+    for drop in counts:
+        r += dr
+        c += dc
+        group = remain[:drop]
+        remain = remain[drop:]
+        dest = copy_board[r][c]
+        if dest and dest[-1][0] == "W" and drop == 1 and group and group[0][0] == "C":
+            dest[-1] = "F" + dest[-1][-1]
+            flattened = True
+        dest.extend(group)
+    return copy_board, flattened
+
+
+def _tak_eval(board: list, seat: int, opp: int) -> float:
+    size = len(board)
+    from ..engine.tak import _has_road
+
+    if _has_road(board, seat, size):
+        return 100000.0
+    if _has_road(board, opp, size):
+        return -100000.0
+
+    def owned(r: int, c: int, who: int) -> bool:
+        cell = board[r][c]
+        if not cell:
+            return False
+        kind, owner = _tak_top(cell[-1])
+        return owner == who and kind in {"F", "C"}
+
+    score = 0.0
+    for r in range(size):
+        for c in range(size):
+            cell = board[r][c]
+            if cell:
+                kind, owner = _tak_top(cell[-1])
+                value = 5.0 + (4.0 if kind in {"F", "C"} else 0.0) - 0.4 * (len(cell) - 1)
+                score += value if owner == seat else -value
+            if r + 1 < size:
+                if owned(r, c, seat) and owned(r + 1, c, seat):
+                    score += 8.0
+                if owned(r, c, opp) and owned(r + 1, c, opp):
+                    score -= 5.0
+            if c + 1 < size:
+                if owned(r, c, seat) and owned(r, c + 1, seat):
+                    score += 8.0
+                if owned(r, c, opp) and owned(r, c + 1, opp):
+                    score -= 5.0
+    # 行/列道路潜力：一条线里己方顶子越多、无对方阻挡，就越接近道路。
+    for r in range(size):
+        row = [owned(r, c, seat) for c in range(size)]
+        row_opp = [owned(r, c, opp) for c in range(size)]
+        own_count = sum(row)
+        if own_count and not any(row[c] and row_opp[c] for c in range(size)):
+            if not any(owned(r, c, opp) for c in range(size)):
+                score += own_count * own_count * 2.5
+        opp_count = sum(row_opp)
+        if opp_count and not any(owned(r, c, seat) for c in range(size)):
+            score -= opp_count * opp_count * 2.5
+    for c in range(size):
+        own_count = sum(1 for r in range(size) if owned(r, c, seat))
+        opp_count = sum(1 for r in range(size) if owned(r, c, opp))
+        if own_count and not any(owned(r, c, opp) for r in range(size)):
+            score += own_count * own_count * 2.5
+        if opp_count and not any(owned(r, c, seat) for r in range(size)):
+            score -= opp_count * opp_count * 2.5
+    return score
+
+
+def tak_move(state: dict, moves: list) -> str:
+    """Tak：一步搜索评估（道路 > 连通/两连/无阻线路 > 吃子转换），兼顾压平墙奖励。"""
+    gs = state.get("gameState") or {}
+    board0 = gs.get("board")
+    if not isinstance(board0, list) or not board0 or not isinstance(board0[0], list):
+        return sorted(moves)[0]
+    seat = int(state.get("yourSeat") or 0)
+    opp = 1 - seat
+    best_move = sorted(moves)[0]
+    best_score = float("-inf")
+    for move in moves:
+        board, flattened = _tak_apply_candidate(board0, seat, move)
+        if board is None:
+            continue
+        score = _tak_eval(board, seat, opp)
+        if flattened:
+            score += 25.0
+        if score > best_score or (score == best_score and str(move) < str(best_move)):
+            best_score = score
+            best_move = move
+    return best_move
+
+
 STRATEGIES = {
     "tic-tac-toe": lambda s, m: tic_tac_toe_move(s, m),
     "reverse-tic-tac-toe": lambda s, m: tic_tac_toe_move(s, m, reverse=True),
@@ -466,6 +736,9 @@ STRATEGIES = {
     "checkers": checkers_move,
     "breakthrough": breakthrough_move,
     "alquerque": alquerque_move,
+    "dots-and-boxes": dots_and_boxes_move,
+    "nine-mens-morris": nine_mens_morris_move,
+    "tak": tak_move,
 }
 
 

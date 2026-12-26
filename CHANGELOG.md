@@ -4,6 +4,23 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 The full history, including the early 0.x builds, lives in the [Chinese archive](docs/zh-CN/CHANGELOG.md). This file keeps the releases a reader is most likely to care about.
 
+## [1.17.0] — 2026-12-26
+
+### Added
+
+- **Benchmark Arena batch 3 — three native deterministic engines (30 games total).**
+  - **Dots and Boxes** (`dots-and-boxes`): 4×4 boxes / 40 edges; completing one or two boxes scores immediately and grants another turn; higher box count wins, equal scores draw. Moves `[H r c]` / `[V r c]`.
+  - **Nine Men's Morris** (`nine-mens-morris`): 24 points and 16 mill lines; placing → moving → flying, mill capture restricted to non-mill stones unless every opponent stone is in a mill, under-three/blocked loss, 60-ply quiet draw. Moves `[place p]` / `[move a b]` / `[capture p]`.
+  - **Tak** (`tak`): 4×4 board / 15 flat stones + 1 capstone per player, matching TextArena Tak-v0 parameters; stack height and carry limit 4, multi-step straight carries with per-cell drops, walls block roads, a lone capstone flattens walls, first connected road (flat/capstone top across opposite edges) wins. Native engine works around the upstream `set_winner(player_ids=…)` TypeError and incomplete movement validation. Moves `[place r c F|W|C]` / `[move r c N|S|E|W n1 …]`.
+- **Dedicated 2D and 3D views** for all three games: Three.js boards (dot-and-edge table, standing Morris board, stacked Tak table with gold winning road) and 2D watch tables (SVG for Dots/Morris, stack grid for Tak); seat colours follow the actual player order; new theme tones `--game-28..30`, bilingual labels and guidance strings.
+- **Heuristic strategies** for the default scripted agents in all three new games, plus prompt profiles in `prompting.py` and message labels in `messages.py`.
+- **Tests**: 22 engine/catalog tests in `test_benchmark_games_batch3.py`, 3 frontend scene-model tests (53 frontend tests total), and automatic parity coverage for narration, director cues, recaps and rendering.
+
+### Changed
+
+- `services/match/engine/registry.py` registers the three native games; `benchmarks.py` now lists 30 live games (Dots and Boxes, Nine Men's Morris and Tak move from planned to live).
+- `scripts/acceptance.py` expects 30 registered game types; demo seeding and rosters include the new games.
+
 ## [1.16.0] — 2026-12-26
 
 ### Added

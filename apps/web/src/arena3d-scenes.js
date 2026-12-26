@@ -558,6 +558,184 @@ function buildPrisoners(view, t) {
   }
 }
 
+function buildDots(view, t) {
+  const gs = view.gameState || {}
+  const size = Number(gs.size)
+  if (!Number.isInteger(size) || size < 2) return null
+  const h = Array.isArray(gs.h) ? gs.h : []
+  const v = Array.isArray(gs.v) ? gs.v : []
+  if (h.length !== size + 1 || v.length !== size) return null
+  if (!h.every((row) => Array.isArray(row) && row.length === size)) return null
+  if (!v.every((row) => Array.isArray(row) && row.length === size + 1)) return null
+  const boxes = Array.isArray(gs.boxes) && gs.boxes.length === size
+    ? gs.boxes
+    : Array.from({ length: size }, () => Array(size).fill(null))
+  const scores = Array.isArray(gs.scores) ? gs.scores : [0, 0]
+  let movesLeft = 0
+  for (const row of h) for (const cell of row) if (cell == null) movesLeft += 1
+  for (const row of v) for (const cell of row) if (cell == null) movesLeft += 1
+  const totalEdges = 2 * size * (size + 1)
+  return {
+    kind: 'dots',
+    size,
+    h: h.map((row) => row.map((cell) => (cell == null ? null : Number(cell)))),
+    v: v.map((row) => row.map((cell) => (cell == null ? null : Number(cell)))),
+    boxes: boxes.map((row) => row.map((cell) => (cell == null ? null : Number(cell)))),
+    scores: [Number(scores[0]) || 0, Number(scores[1]) || 0],
+    movesLeft: Number.isFinite(Number(gs.movesLeft)) ? Number(gs.movesLeft) : movesLeft,
+    totalEdges,
+    lastEdge: gs.lastEdge ? {
+      dir: String(gs.lastEdge.dir || '').toUpperCase(),
+      r: Number(gs.lastEdge.r) || 0,
+      c: Number(gs.lastEdge.c) || 0,
+      seat: Number(gs.lastEdge.seat) || 0,
+    } : null,
+    headline: t('watch.dots.sub'),
+    subline: view.status === 'ended'
+      ? t('watch.dots.finished', { a: scores[0] ?? 0, b: scores[1] ?? 0 })
+      : t('watch.dots.left', { n: movesLeft }),
+    items: size * size + totalEdges,
+    seats: [0, 1].map((seat) => {
+      const name = seatName(view, seat)
+      const score = Number(scores[seat]) || 0
+      const playerIndex = Array.isArray(view.players) ? view.players.indexOf(name) : -1
+      return {
+        seat,
+        name,
+        tone: (playerIndex >= 0 ? playerIndex : seat) % 2,
+        score,
+        winner: won(view, name),
+        scoreLabel: t('watch.dots.boxes', { n: score }),
+      }
+    }),
+  }
+}
+
+function buildMorris(view, t) {
+  const gs = view.gameState || {}
+  const rawPoints = Array.isArray(gs.points) ? gs.points : []
+  if (rawPoints.length !== 24) return null
+  const board = gs.board && typeof gs.board === 'object' ? gs.board : {}
+  const points = rawPoints.map((point) => ({
+    id: String(point.id),
+    row: Number(point.row) || 0,
+    col: Number(point.col) || 0,
+  }))
+  const edges = Array.isArray(gs.edges)
+    ? gs.edges.filter((edge) => Array.isArray(edge) && edge.length === 2).map((edge) => [String(edge[0]), String(edge[1])])
+    : []
+  const marks = {}
+  for (const point of points) {
+    const value = board[point.id]
+    marks[point.id] = value == null ? null : Number(value)
+  }
+  const stock = Array.isArray(gs.stock) ? gs.stock.map((n) => Number(n) || 0) : [0, 0]
+  const onBoard = Array.isArray(gs.onBoard) ? gs.onBoard.map((n) => Number(n) || 0) : [0, 0]
+  const flying = Array.isArray(gs.flying) ? gs.flying.map(Boolean) : [false, false]
+  const phase = String(gs.phase || 'placing')
+  const pendingCapture = Boolean(gs.pendingCapture)
+  const lastMove = gs.lastMove && typeof gs.lastMove === 'object'
+    ? {
+      seat: Number(gs.lastMove.seat) || 0,
+      action: String(gs.lastMove.action || ''),
+      point: String(gs.lastMove.point || gs.lastMove.to || ''),
+      from: gs.lastMove.from == null ? null : String(gs.lastMove.from),
+      captured: gs.lastMove.captured == null ? null : String(gs.lastMove.captured),
+    }
+    : null
+  const names = Array.isArray(view.seats) && view.seats.length ? view.seats : (Array.isArray(view.players) ? view.players : [])
+  const subline = view.status === 'ended'
+    ? t('watch.morris.finished')
+    : pendingCapture
+      ? t('watch.morris.capture')
+      : t(`watch.morris.phase.${phase}`)
+  return {
+    kind: 'morris',
+    points,
+    edges,
+    marks,
+    phase,
+    pendingCapture,
+    flying,
+    stock,
+    onBoard,
+    lastMove,
+    headline: t('watch.morris.sub'),
+    subline,
+    items: 24,
+    seats: [0, 1].map((seat) => {
+      const name = names[seat] ? String(names[seat]) : seatName(view, seat)
+      const playerIndex = Array.isArray(view.players) ? view.players.indexOf(name) : -1
+      return {
+        seat,
+        name,
+        tone: (playerIndex >= 0 ? playerIndex : seat) % 2,
+        winner: won(view, name),
+        stock: stock[seat] ?? 0,
+        onBoard: onBoard[seat] ?? 0,
+        flying: Boolean(flying[seat]),
+        stockLabel: t('watch.morris.stock', { n: stock[seat] ?? 0 }),
+        onboardLabel: t('watch.morris.onboard', { n: onBoard[seat] ?? 0 }),
+      }
+    }),
+  }
+}
+
+function buildTak(view, t) {
+  const gs = view.gameState || {}
+  const size = Number(gs.size) || 4
+  const rawBoard = Array.isArray(gs.board) ? gs.board : []
+  if (rawBoard.length !== size || !rawBoard.every((row) => Array.isArray(row) && row.length === size)) return null
+  const board = rawBoard.map((row) => row.map((cell) => (Array.isArray(cell) ? cell.map((piece) => String(piece)) : [])))
+  const reservesRaw = Array.isArray(gs.reserves) ? gs.reserves : []
+  const reserves = [0, 1].map((seat) => {
+    const item = reservesRaw[seat] && typeof reservesRaw[seat] === 'object' ? reservesRaw[seat] : {}
+    return { stones: Number(item.stones) || 0, capstones: Number(item.capstones) || 0 }
+  })
+  const lastMove = gs.lastMove && typeof gs.lastMove === 'object'
+    ? {
+      seat: Number(gs.lastMove.seat) || 0,
+      kind: String(gs.lastMove.kind || 'place'),
+      piece: String(gs.lastMove.piece || 'F'),
+      from: Array.isArray(gs.lastMove.from) ? gs.lastMove.from.map(Number) : null,
+      to: Array.isArray(gs.lastMove.to) ? gs.lastMove.to.map((cell) => (Array.isArray(cell) ? cell.map(Number) : null)).filter(Boolean) : [],
+    }
+    : null
+  const winningRoad = Array.isArray(gs.winningRoad)
+    ? gs.winningRoad.filter((cell) => Array.isArray(cell) && cell.length === 2).map((cell) => [Number(cell[0]), Number(cell[1])])
+    : []
+  const names = Array.isArray(view.seats) && view.seats.length ? view.seats : (Array.isArray(view.players) ? view.players : [])
+  return {
+    kind: 'tak',
+    size,
+    board,
+    reserves,
+    lastMove,
+    winningRoad,
+    moveCount: Math.max(0, Number(gs.moveCount) || 0),
+    headline: t('watch.tak.sub'),
+    rule: t('watch.tak.rule'),
+    subline: view.status === 'ended' && winningRoad.length
+      ? t('watch.tak.road')
+      : t('watch.tak.rule'),
+    items: size * size,
+    seats: [0, 1].map((seat) => {
+      const name = names[seat] ? String(names[seat]) : seatName(view, seat)
+      const playerIndex = Array.isArray(view.players) ? view.players.indexOf(name) : -1
+      return {
+        seat,
+        name,
+        tone: (playerIndex >= 0 ? playerIndex : seat) % 2,
+        winner: won(view, name),
+        stones: reserves[seat]?.stones ?? 0,
+        capstones: reserves[seat]?.capstones ?? 0,
+        stonesLabel: t('watch.tak.stones', { n: reserves[seat]?.stones ?? 0 }),
+        capsLabel: t('watch.tak.caps', { n: reserves[seat]?.capstones ?? 0 }),
+      }
+    }),
+  }
+}
+
 /** @returns 专用 3D 场景模型；网格棋盘或未知状态返回 null，由调用方走原路径。 */
 export function buildArenaScene(view, t) {
   if (!view || typeof view !== 'object') return null
@@ -590,6 +768,12 @@ export function buildArenaScene(view, t) {
       return buildQuantum(view, t)
     case 'iterated-prisoners-dilemma':
       return buildPrisoners(view, t)
+    case 'dots-and-boxes':
+      return buildDots(view, t)
+    case 'nine-mens-morris':
+      return buildMorris(view, t)
+    case 'tak':
+      return buildTak(view, t)
     default:
       return null
   }

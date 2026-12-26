@@ -228,6 +228,9 @@ const GAME_TONES = {
   santorini: 25,
   'quantum-tictactoe': 26,
   'iterated-prisoners-dilemma': 27,
+  'dots-and-boxes': 28,
+  'nine-mens-morris': 29,
+  tak: 30,
 }
 
 const GAME_GLYPHS = {
@@ -258,6 +261,9 @@ const GAME_GLYPHS = {
   santorini: '⛰',
   'quantum-tictactoe': '⚛',
   'iterated-prisoners-dilemma': '⛓',
+  'dots-and-boxes': '▣',
+  'nine-mens-morris': '⬢',
+  tak: '▲',
 }
 
 export function gameMeta(gameId, fallbackLabel = '') {

@@ -4,6 +4,23 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [1.17.0] — 2026-12-26
+
+### 新增
+
+- **Benchmark 竞技场第三批：三个纯内置确定性引擎（总计 30 个赛制）。**
+  - **点格棋 Dots and Boxes**（`dots-and-boxes`）：4×4 格 / 40 条边；补完 1 或 2 个格子立即得分并继续走下一手；格子多者胜，相同为平局。动作 `[H r c]` / `[V r c]`。
+  - **直棋 Nine Men's Morris**（`nine-mens-morris`）：24 个点位、16 条三连线；布子 → 走子 → 飞子，成三吃子只能吃非成三棋子（除非对方所有棋子都在三连里），棋子少于 3 枚或轮到无路可走判负，连续 60 个走子回合无吃子判和。动作 `[place 点位]` / `[move 起点 终点]` / `[capture 点位]`。
+  - **Tak**（`tak`）：4×4 棋盘、每人 15 平石 + 1 顶石，对齐 TextArena Tak-v0 参数；堆高与搬运上限均为 4，直线多格分堆，墙阻路，单独一枚顶石可压平墙，己方平石/顶石连通对边形成道路即胜。内置引擎绕过了上游 `set_winner(player_ids=…)` 签名 TypeError 与不完整的移动校验。动作 `[place r c F|W|C]` / `[move r c N|S|E|W 数量…]`。
+- **三个赛制都有专属 2D 与 3D 视图**：Three.js 桌台（点格边阵、立体直棋盘、可叠到四层的 Tak 桌台与金色胜利道路）与二维观战桌面（点格棋/直棋为 SVG，Tak 为堆叠格子）；席位颜色跟随真实选手顺序；新增主题色 `--game-28..30` 与中英文案。
+- **默认脚本选手策略**：为三个新赛制补启发式走法；`prompting.py` 补协议段、`messages.py` 补赛制名。
+- **测试**：`test_benchmark_games_batch3.py` 22 条引擎/目录测试，前端场景模型测试 +3（前端共 53 条），并自动进入解说/镜头/战报/渲染一致性测试。
+
+### 改进
+
+- `services/match/engine/registry.py` 注册三个内置赛制；`benchmarks.py` live 赛制增至 30 个（点格棋、直棋、Tak 从 planned 转为 live）。
+- `scripts/acceptance.py` 改为校验 30 个赛制；演示 seeding 与选手名单加入新赛制。
+
 ## [1.16.0] — 2026-12-26
 
 ### 新增

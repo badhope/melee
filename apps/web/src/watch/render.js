@@ -1,7 +1,7 @@
 // 观战页渲染层：只把视图状态画成 DOM，不持有播放/连接状态。
 // 拆出来的原因：main.js 原先把"怎么画"和"怎么播"混在 673 行里，
 // 改一个棋盘样式要穿过 SSE 重连与键盘处理。
-import { html } from '../../vendor/lit-html.js'
+import { html, svg } from '../../vendor/lit-html.js'
 import { paint as litRender } from '../paint.js'
 import { el, gameMeta, teamLabel } from '../api.js'
 import { t } from '../i18n.js'
@@ -135,6 +135,9 @@ export function renderArena(shown) {
   if (shown.gameKind === 'santorini') return renderSantorini(shown)
   if (shown.gameKind === 'quantum-tictactoe') return renderQuantum(shown)
   if (shown.gameKind === 'iterated-prisoners-dilemma') return renderPrisoners(shown)
+  if (shown.gameKind === 'dots-and-boxes') return renderDots(shown)
+  if (shown.gameKind === 'nine-mens-morris') return renderMorris(shown)
+  if (shown.gameKind === 'tak') return renderTak(shown)
   return renderBoard(shown)
 }
 
@@ -459,6 +462,129 @@ function renderPrisoners(shown) {
         <span class="choice ${seat.choice || 'pending'}">${seat.choiceLabel}</span>
       </div>`)}</div>
       <div class="tableMeta">${model.payoffs.map((payoff) => html`<span class="chip">${payoff.label} · ${payoff.value}</span>`)}</div>
+    </div>`,
+    historyTarget(),
+  )
+}
+
+const SEAT_TONE = (tone) => (Number(tone) === 1 ? 'var(--tone-b)' : 'var(--tone-a)')
+const toneFor = (model, seat) => SEAT_TONE(model.seats?.[seat]?.tone ?? seat)
+
+function renderDots(shown) {
+  const model = buildArenaScene(shown, t)
+  if (!model) return tableWaiting()
+  const n = model.size
+  const pad = 10
+  const step = 80 / n
+  const dot = (i) => pad + i * step
+  const boxAt = (r, c) => ({ x: pad + c * step, y: pad + r * step })
+  const edges = []
+  for (let r = 0; r <= n; r += 1) {
+    for (let c = 0; c < n; c += 1) {
+      const owner = model.h[r]?.[c]
+      const last = model.lastEdge && model.lastEdge.dir === 'H' && model.lastEdge.r === r && model.lastEdge.c === c
+      edges.push({ key: `h-${r}-${c}`, owner, last, x1: dot(c), y1: dot(r), x2: dot(c + 1), y2: dot(r) })
+    }
+  }
+  for (let r = 0; r < n; r += 1) {
+    for (let c = 0; c <= n; c += 1) {
+      const owner = model.v[r]?.[c]
+      const last = model.lastEdge && model.lastEdge.dir === 'V' && model.lastEdge.r === r && model.lastEdge.c === c
+      edges.push({ key: `v-${r}-${c}`, owner, last, x1: dot(c), y1: dot(r), x2: dot(c), y2: dot(r + 1) })
+    }
+  }
+  litRender(
+    html`<div class="tableBoard dotsBoard">
+      <div class="tableMeta">
+        <span class="chip">${model.headline}</span>
+        <span class="chip">${model.subline}</span>
+        ${model.seats.map((seat) => html`<span class="chip ${seat.winner ? 'winName' : ''}"><i class="swatch" style="background:${toneFor(model, seat.seat)}"></i>${seat.name} · ${seat.scoreLabel}</span>`)}
+      </div>
+      <svg class="dotsSvg" viewBox="0 0 100 100" role="img" aria-label=${model.headline}>
+        ${model.boxes.flatMap((row, r) => row.map((owner, c) => {
+          if (owner == null) return svg``
+          const point = boxAt(r, c)
+          return svg`<rect x=${point.x + 1.5} y=${point.y + 1.5} width=${step - 3} height=${step - 3} rx="1.6"
+            fill=${toneFor(model, owner)} opacity="0.24" stroke=${toneFor(model, owner)} stroke-opacity="0.55" stroke-width="0.6"></rect>`
+        }))}
+        ${edges.map((edge) => svg`<line class="dotsEdge ${edge.owner == null ? 'open' : 'claimed'} ${edge.last ? 'last' : ''}"
+          x1=${edge.x1} y1=${edge.y1} x2=${edge.x2} y2=${edge.y2}
+          style=${edge.owner == null ? '' : `stroke:${edge.last ? 'var(--a)' : toneFor(model, edge.owner)}`}></line>`)}
+        ${Array.from({ length: n + 1 }, (_, r) => Array.from({ length: n + 1 }, (_, c) => svg`<circle class="dotsDot" cx=${dot(c)} cy=${dot(r)} r="1.35"></circle>`)).flat()}
+      </svg>
+    </div>`,
+    historyTarget(),
+  )
+}
+
+function renderMorris(shown) {
+  const model = buildArenaScene(shown, t)
+  if (!model) return tableWaiting()
+  const coord = (row, col) => ({ x: 10 + col * (80 / 6), y: 10 + row * (80 / 6) })
+  const points = new Map(model.points.map((point) => [point.id, { ...point, ...coord(point.row, point.col) }]))
+  const lastPoint = model.lastMove ? model.lastMove.point : ''
+  litRender(
+    html`<div class="tableBoard morrisBoard">
+      <div class="tableMeta">
+        <span class="chip">${model.headline}</span>
+        <span class="chip">${model.subline}</span>
+        ${model.seats.map((seat) => html`<span class="chip ${seat.winner ? 'winName' : ''}"><i class="swatch" style="background:${toneFor(model, seat.seat)}"></i>${seat.name} · ${seat.onboardLabel} · ${seat.stockLabel}${seat.flying ? ' · ' + t('watch.morris.flying') : ''}</span>`)}
+      </div>
+      <svg class="morrisSvg" viewBox="0 0 100 100" role="img" aria-label=${model.headline}>
+        ${model.edges.map(([a, b]) => {
+          const pa = points.get(a)
+          const pb = points.get(b)
+          if (!pa || !pb) return svg``
+          return svg`<line class="morrisEdge" x1=${pa.x} y1=${pa.y} x2=${pb.x} y2=${pb.y}></line>`
+        })}
+        ${model.points.map((point) => {
+          const pointPos = points.get(point.id)
+          const owner = model.marks[point.id]
+          if (owner == null) return svg`<circle class="morrisPoint" cx=${pointPos.x} cy=${pointPos.y} r="1.9"></circle>`
+          const last = point.id === lastPoint
+          return svg`<g class="morrisPiece ${last ? 'last' : ''}">
+            <circle cx=${pointPos.x} cy=${pointPos.y} r="3.7" fill=${toneFor(model, owner)} stroke=${last ? 'var(--a)' : 'var(--panel)'} stroke-width=${last ? 1.1 : 0.5}></circle>
+            <text x=${pointPos.x} y=${pointPos.y + 1.45} text-anchor="middle">${(model.seats[owner]?.name || (owner === 0 ? 'A' : 'B')).slice(0, 1)}</text>
+          </g>`
+        })}
+      </svg>
+    </div>`,
+    historyTarget(),
+  )
+}
+
+function renderTak(shown) {
+  const model = buildArenaScene(shown, t)
+  if (!model) return tableWaiting()
+  const roadCells = new Set((model.winningRoad || []).map(([r, c]) => `${r},${c}`))
+  const lastDest = new Set((model.lastMove?.to || []).map(([r, c]) => `${r},${c}`))
+  const lastFrom = model.lastMove?.from ? `${model.lastMove.from[0]},${model.lastMove.from[1]}` : ''
+  const pieceTone = (owner) => (model.seats?.[owner]?.tone === 1 ? 'tone1' : 'tone0')
+  litRender(
+    html`<div class="tableBoard takBoard">
+      <div class="tableMeta">
+        <span class="chip">${model.headline}</span>
+        <span class="chip">${model.subline}</span>
+        ${model.subline !== model.rule ? html`<span class="chip">${model.rule}</span>` : html``}
+        ${model.seats.map((seat) => html`<span class="chip ${seat.winner ? 'winName' : ''}"><i class="swatch" style="background:${toneFor(model, seat.seat)}"></i>${seat.name} · ${seat.stonesLabel} · ${seat.capsLabel}</span>`)}
+      </div>
+      <div class="takGrid" style="grid-template-columns:repeat(${model.size},1fr)">
+        ${model.board.flatMap((row, r) => row.map((stack, c) => {
+          const key = `${r},${c}`
+          const classes = ['takCell']
+          if (roadCells.has(key)) classes.push('road')
+          if (lastDest.has(key)) classes.push('last')
+          if (lastFrom === key) classes.push('from')
+          return html`<div class=${classes.join(' ')}>
+            <span class="takCoord">${r},${c}</span>
+            <div class="takStack">${stack.map((piece) => {
+              const kind = piece[0]
+              const owner = Number(piece[piece.length - 1]) || 0
+              return html`<span class="takPiece ${pieceTone(owner)} ${kind === 'W' ? 'wall' : kind === 'C' ? 'cap' : 'flat'}" title=${piece}>${kind}</span>`
+            })}</div>
+          </div>`
+        }))}
+      </div>
     </div>`,
     historyTarget(),
   )

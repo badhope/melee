@@ -38,6 +38,9 @@ export const SPECIAL_SCENE_SIZES = {
   santorini: 7.4,
   quantum: 7.2,
   prisoners: 7.6,
+  dots: 7.2,
+  morris: 6.9,
+  tak: 6.9,
 }
 
 export const SPECIAL_FOCUS_Y = {
@@ -55,6 +58,9 @@ export const SPECIAL_FOCUS_Y = {
   santorini: 0.35,
   quantum: 0.25,
   prisoners: 0.3,
+  dots: 0.2,
+  morris: 0.25,
+  tak: 0.42,
 }
 
 function rr(ctx, x, y, w, h, r) {
@@ -1682,6 +1688,314 @@ function buildPrisoners(group, model, { css, teamColors }) {
   })
 }
 
+function buildDots(group, model, { css, teamColors }) {
+  const root = new THREE.Group()
+  root.rotation.y = CAMERA_YAW
+  group.add(root)
+  addStageDisc(root, 4.75, css)
+
+  const slab = new THREE.Mesh(
+    new THREE.BoxGeometry(4.3, 0.18, 4.3),
+    new THREE.MeshStandardMaterial({ color: css('--a3-core'), metalness: 0.4, roughness: 0.5 }),
+  )
+  slab.position.set(0, -0.07, 0)
+  slab.receiveShadow = true
+  root.add(slab)
+  const slabRim = new THREE.LineSegments(
+    new THREE.EdgesGeometry(new THREE.BoxGeometry(4.34, 0.2, 4.34)),
+    new THREE.LineBasicMaterial({ color: css('--a3-gold'), transparent: true, opacity: 0.38 }),
+  )
+  slabRim.position.set(0, -0.05, 0)
+  root.add(slabRim)
+
+  addSprite(root, model.headline, { x: 0, y: 2.82, z: -2.2, color: css('--a3-gold'), height: 0.4, maxWidth: 4.8, font: 800 })
+  addSprite(root, model.subline, { x: 0, y: 2.4, z: -2.2, color: css('--a3-cyan-soft'), height: 0.26, maxWidth: 4.6, font: 600 })
+
+  const size = model.size
+  const spacing = Math.min(0.82, 3.35 / Math.max(1, size))
+  const span = (size - 1) * spacing
+  const origin = -span / 2
+  const dotMat = new THREE.MeshStandardMaterial({
+    color: css('--a3-white-soft'), metalness: 0.35, roughness: 0.35,
+    emissive: new THREE.Color(css('--a3-cyan')), emissiveIntensity: 0.12,
+  })
+  const dotGeo = new THREE.CylinderGeometry(0.06, 0.06, 0.07, 12)
+  const openEdgeMat = new THREE.MeshBasicMaterial({ color: css('--a3-line'), transparent: true, opacity: 0.55 })
+  const edgeMats = [0, 1].map((seat) => new THREE.MeshStandardMaterial({
+    color: teamColors[seat % teamColors.length], metalness: 0.38, roughness: 0.34,
+    emissive: new THREE.Color(teamColors[seat % teamColors.length]), emissiveIntensity: 0.28,
+  }))
+  const goldMat = new THREE.MeshStandardMaterial({
+    color: css('--a3-gold'), metalness: 0.5, roughness: 0.28,
+    emissive: new THREE.Color(css('--a3-gold')), emissiveIntensity: 0.65,
+  })
+  const boxGeo = new THREE.BoxGeometry(spacing * 0.8, 0.045, spacing * 0.8)
+  const boxMats = [0, 1].map((seat) => new THREE.MeshStandardMaterial({
+    color: teamColors[seat % teamColors.length], metalness: 0.2, roughness: 0.55,
+    transparent: true, opacity: 0.34,
+    emissive: new THREE.Color(teamColors[seat % teamColors.length]), emissiveIntensity: 0.2,
+  }))
+
+  for (let r = 0; r < size; r += 1) {
+    for (let c = 0; c < size; c += 1) {
+      const owner = model.boxes[r]?.[c]
+      if (owner == null) continue
+      const plate = new THREE.Mesh(boxGeo, boxMats[owner % boxMats.length])
+      plate.position.set(origin + (c + 0.5) * spacing, 0.045, origin + (r + 0.5) * spacing)
+      root.add(plate)
+    }
+  }
+
+  const isLast = (dir, r, c) => Boolean(model.lastEdge)
+    && model.lastEdge.dir === dir && model.lastEdge.r === r && model.lastEdge.c === c
+  for (let r = 0; r <= size; r += 1) {
+    for (let c = 0; c < size; c += 1) {
+      const owner = model.h[r]?.[c]
+      const last = isLast('H', r, c)
+      const mesh = new THREE.Mesh(
+        last ? new THREE.BoxGeometry(spacing - 0.1, 0.1, 0.1) : new THREE.BoxGeometry(spacing - 0.12, owner == null ? 0.025 : 0.075, owner == null ? 0.03 : 0.09),
+        last ? goldMat : (owner == null ? openEdgeMat : edgeMats[Number(owner) % edgeMats.length]),
+      )
+      mesh.position.set(origin + (c + 0.5) * spacing, last ? 0.17 : 0.125, origin + r * spacing)
+      root.add(mesh)
+    }
+  }
+  for (let r = 0; r < size; r += 1) {
+    for (let c = 0; c <= size; c += 1) {
+      const owner = model.v[r]?.[c]
+      const last = isLast('V', r, c)
+      const mesh = new THREE.Mesh(
+        last ? new THREE.BoxGeometry(0.1, 0.1, spacing - 0.1) : new THREE.BoxGeometry(owner == null ? 0.03 : 0.09, owner == null ? 0.025 : 0.075, spacing - 0.12),
+        last ? goldMat : (owner == null ? openEdgeMat : edgeMats[Number(owner) % edgeMats.length]),
+      )
+      mesh.position.set(origin + c * spacing, last ? 0.17 : 0.125, origin + (r + 0.5) * spacing)
+      root.add(mesh)
+    }
+  }
+  for (let r = 0; r <= size; r += 1) {
+    for (let c = 0; c <= size; c += 1) {
+      const dot = new THREE.Mesh(dotGeo, dotMat)
+      dot.position.set(origin + c * spacing, 0.16, origin + r * spacing)
+      root.add(dot)
+    }
+  }
+
+  model.seats.forEach((seat, index) => {
+    const x = index === 0 ? -2.35 : 2.35
+    addSprite(root, seat.name, {
+      x, y: 1.04, z: 2.55,
+      color: seat.winner ? css('--a3-gold') : css('--a3-white'),
+      height: 0.34, maxWidth: 2.1, font: 800,
+    })
+    addSprite(root, seat.scoreLabel, {
+      x, y: 0.68, z: 2.55,
+      color: seat.winner ? css('--a3-gold') : teamColors[index % teamColors.length],
+      height: 0.25, maxWidth: 2.0, font: 700,
+    })
+  })
+}
+
+function buildMorris(group, model, { css, teamColors }) {
+  const root = new THREE.Group()
+  root.rotation.y = CAMERA_YAW
+  group.add(root)
+  addStageDisc(root, 4.35, css)
+
+  const slab = new THREE.Mesh(
+    new THREE.BoxGeometry(3.75, 0.16, 3.75),
+    new THREE.MeshStandardMaterial({ color: css('--a3-core'), metalness: 0.42, roughness: 0.48 }),
+  )
+  slab.position.set(0, -0.06, 0)
+  slab.receiveShadow = true
+  root.add(slab)
+  const slabRim = new THREE.LineSegments(
+    new THREE.EdgesGeometry(new THREE.BoxGeometry(3.79, 0.18, 3.79)),
+    new THREE.LineBasicMaterial({ color: css('--a3-cyan'), transparent: true, opacity: 0.34 }),
+  )
+  slabRim.position.set(0, -0.04, 0)
+  root.add(slabRim)
+
+  addSprite(root, model.headline, { x: 0, y: 2.78, z: -2.05, color: css('--a3-gold'), height: 0.38, maxWidth: 4.6, font: 800 })
+  addSprite(root, model.subline, { x: 0, y: 2.38, z: -2.05, color: css('--a3-cyan-soft'), height: 0.25, maxWidth: 4.4, font: 600 })
+
+  const spacing = 0.56
+  const pos = new Map()
+  model.points.forEach((point) => {
+    pos.set(point.id, { x: (point.col - 3) * spacing, z: (point.row - 3) * spacing, row: point.row, col: point.col })
+  })
+
+  const edgeMat = new THREE.MeshBasicMaterial({ color: css('--a3-line'), transparent: true, opacity: 0.9 })
+  model.edges.forEach(([a, b]) => {
+    const pa = pos.get(a)
+    const pb = pos.get(b)
+    if (!pa || !pb) return
+    const horizontal = Math.abs(pa.row - pb.row) < 0.01
+    const length = Math.abs(horizontal ? pa.x - pb.x : pa.z - pb.z)
+    const mesh = new THREE.Mesh(
+      horizontal ? new THREE.BoxGeometry(length, 0.035, 0.055) : new THREE.BoxGeometry(0.055, 0.035, length),
+      edgeMat,
+    )
+    mesh.position.set((pa.x + pb.x) / 2, 0.06, (pa.z + pb.z) / 2)
+    root.add(mesh)
+  })
+
+  const pointGeo = new THREE.CylinderGeometry(0.095, 0.105, 0.05, 16)
+  const pointMat = new THREE.MeshStandardMaterial({
+    color: css('--a3-pod'), metalness: 0.4, roughness: 0.45,
+    emissive: new THREE.Color(css('--a3-cyan')), emissiveIntensity: 0.12,
+  })
+  const pieceGeo = new THREE.CylinderGeometry(0.15, 0.18, 0.19, 20)
+  const pieceMats = [0, 1].map((seat) => new THREE.MeshStandardMaterial({
+    color: teamColors[seat % teamColors.length], metalness: 0.38, roughness: 0.32,
+    emissive: new THREE.Color(teamColors[seat % teamColors.length]), emissiveIntensity: 0.24,
+  }))
+  const lastPoint = model.lastMove ? model.lastMove.point : ''
+  model.points.forEach((point) => {
+    const p = pos.get(point.id)
+    const base = new THREE.Mesh(pointGeo, pointMat)
+    base.position.set(p.x, 0.09, p.z)
+    root.add(base)
+    const owner = model.marks[point.id]
+    if (owner == null) return
+    const piece = new THREE.Mesh(pieceGeo, pieceMats[owner % pieceMats.length])
+    piece.position.set(p.x, 0.24, p.z)
+    piece.castShadow = true
+    root.add(piece)
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.19, 0.028, 8, 28),
+      new THREE.MeshBasicMaterial({ color: point.id === lastPoint ? css('--a3-gold') : teamColors[owner % teamColors.length], transparent: true, opacity: point.id === lastPoint ? 0.95 : 0.55 }),
+    )
+    ring.rotation.x = HALF_PI
+    ring.position.set(p.x, 0.115, p.z)
+    root.add(ring)
+  })
+
+  model.seats.forEach((seat, index) => {
+    const x = index === 0 ? -2.2 : 2.2
+    addSprite(root, seat.name, {
+      x, y: 1.05, z: 2.42,
+      color: seat.winner ? css('--a3-gold') : css('--a3-white'),
+      height: 0.34, maxWidth: 2.1, font: 800,
+    })
+    addSprite(root, seat.onboardLabel, { x, y: 0.69, z: 2.42, color: css('--a3-cyan-soft'), height: 0.23, maxWidth: 2.0, font: 700 })
+    addSprite(root, seat.stockLabel, { x, y: 0.41, z: 2.42, color: css('--a3-dim'), height: 0.22, maxWidth: 2.0, font: 600 })
+  })
+}
+
+function buildTak(group, model, { css, teamColors }) {
+  const root = new THREE.Group()
+  root.rotation.y = CAMERA_YAW
+  group.add(root)
+  addStageDisc(root, 4.4, css)
+
+  const slab = new THREE.Mesh(
+    new THREE.BoxGeometry(3.9, 0.2, 3.9),
+    new THREE.MeshStandardMaterial({ color: css('--a3-core'), metalness: 0.42, roughness: 0.46 }),
+  )
+  slab.position.set(0, -0.08, 0)
+  slab.receiveShadow = true
+  root.add(slab)
+  const slabRim = new THREE.LineSegments(
+    new THREE.EdgesGeometry(new THREE.BoxGeometry(3.94, 0.22, 3.94)),
+    new THREE.LineBasicMaterial({ color: css('--a3-gold'), transparent: true, opacity: 0.36 }),
+  )
+  slabRim.position.set(0, -0.06, 0)
+  root.add(slabRim)
+
+  addSprite(root, model.headline, { x: 0, y: 2.76, z: -2.05, color: css('--a3-gold'), height: 0.38, maxWidth: 4.6, font: 800 })
+  addSprite(root, model.subline, { x: 0, y: 2.36, z: -2.05, color: css('--a3-cyan-soft'), height: 0.24, maxWidth: 4.6, font: 600 })
+
+  const size = model.size
+  const spacing = Math.min(0.86, 3.15 / Math.max(1, size))
+  const origin = -((size - 1) * spacing) / 2
+  const boardXZ = (r, c) => ({ x: origin + c * spacing, z: origin + r * spacing })
+  const tileGeo = new THREE.BoxGeometry(spacing * 0.86, 0.055, spacing * 0.86)
+  const tileMat = new THREE.MeshStandardMaterial({
+    color: css('--a3-pod'), metalness: 0.42, roughness: 0.5,
+    emissive: new THREE.Color(css('--a3-cyan')), emissiveIntensity: 0.05,
+  })
+  const roadMat = new THREE.MeshStandardMaterial({
+    color: css('--a3-pod'), metalness: 0.45, roughness: 0.42,
+    emissive: new THREE.Color(css('--a3-gold')), emissiveIntensity: 0.26,
+  })
+  const roadCells = new Set(model.winningRoad.map(([r, c]) => `${r},${c}`))
+  const lastDest = new Set((model.lastMove?.to || []).map(([r, c]) => `${r},${c}`))
+  const lastFrom = model.lastMove?.from ? `${model.lastMove.from[0]},${model.lastMove.from[1]}` : ''
+
+  for (let r = 0; r < size; r += 1) {
+    for (let c = 0; c < size; c += 1) {
+      const { x, z } = boardXZ(r, c)
+      const key = `${r},${c}`
+      const tile = new THREE.Mesh(tileGeo, roadCells.has(key) ? roadMat : tileMat)
+      tile.position.set(x, 0.045, z)
+      tile.receiveShadow = true
+      root.add(tile)
+      const rim = new THREE.LineSegments(
+        new THREE.EdgesGeometry(tileGeo),
+        new THREE.LineBasicMaterial({ color: roadCells.has(key) || lastDest.has(key) || lastFrom === key ? css('--a3-gold') : css('--a3-cyan'), transparent: true, opacity: roadCells.has(key) ? 0.9 : lastDest.has(key) || lastFrom === key ? 0.72 : 0.24 }),
+      )
+      rim.position.copy(tile.position)
+      root.add(rim)
+    }
+  }
+
+  const pieceMats = [0, 1].map((seat) => new THREE.MeshStandardMaterial({
+    color: teamColors[seat % teamColors.length], metalness: 0.38, roughness: 0.34,
+    emissive: new THREE.Color(teamColors[seat % teamColors.length]), emissiveIntensity: 0.24,
+  }))
+  const wallMats = [0, 1].map((seat) => new THREE.MeshStandardMaterial({
+    color: css('--a3-white-soft'), metalness: 0.28, roughness: 0.46,
+    emissive: new THREE.Color(teamColors[seat % teamColors.length]), emissiveIntensity: 0.3,
+  }))
+  const capMats = [0, 1].map((seat) => new THREE.MeshStandardMaterial({
+    color: teamColors[seat % teamColors.length], metalness: 0.62, roughness: 0.24,
+    emissive: new THREE.Color(css('--a3-gold')), emissiveIntensity: 0.22,
+  }))
+  const flatGeo = new THREE.BoxGeometry(spacing * 0.62, 0.085, spacing * 0.62)
+  const wallGeo = new THREE.BoxGeometry(spacing * 0.62, 0.17, spacing * 0.16)
+  const capGeo = new THREE.CylinderGeometry(spacing * 0.3, spacing * 0.32, 0.1, 22)
+
+  for (let r = 0; r < size; r += 1) {
+    for (let c = 0; c < size; c += 1) {
+      const stack = model.board?.[r]?.[c] || []
+      if (!stack.length) continue
+      const { x, z } = boardXZ(r, c)
+      stack.forEach((piece, index) => {
+        const kind = piece[0]
+        const owner = Number(piece[piece.length - 1]) || 0
+        const geometry = kind === 'C' ? capGeo : kind === 'W' ? wallGeo : flatGeo
+        const material = kind === 'C' ? capMats[owner % 2] : kind === 'W' ? wallMats[owner % 2] : pieceMats[owner % 2]
+        const mesh = new THREE.Mesh(geometry, material)
+        const layer = 0.13 + index * 0.125
+        mesh.position.set(x, layer + (kind === 'C' ? 0.05 : kind === 'W' ? 0.085 : 0.042), z)
+        if (kind === 'W') mesh.rotation.y = (r + c) % 2 ? 0 : HALF_PI
+        mesh.castShadow = true
+        root.add(mesh)
+      })
+      if (lastDest.has(`${r},${c}`)) {
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(spacing * 0.42, 0.032, 8, 30),
+          new THREE.MeshBasicMaterial({ color: css('--a3-gold'), transparent: true, opacity: 0.85 }),
+        )
+        ring.rotation.x = HALF_PI
+        ring.position.set(x, 0.085, z)
+        root.add(ring)
+      }
+    }
+  }
+
+  model.seats.forEach((seat, index) => {
+    const x = index === 0 ? -2.05 : 2.05
+    addSprite(root, seat.name, {
+      x, y: 1.12, z: 2.12,
+      color: seat.winner ? css('--a3-gold') : css('--a3-white'),
+      height: 0.34, maxWidth: 2.1, font: 800,
+    })
+    addSprite(root, seat.stonesLabel, { x, y: 0.76, z: 2.12, color: css('--a3-cyan-soft'), height: 0.23, maxWidth: 2.0, font: 700 })
+    addSprite(root, seat.capsLabel, { x, y: 0.48, z: 2.12, color: css('--a3-dim'), height: 0.22, maxWidth: 2.0, font: 600 })
+  })
+}
+
 export function buildSpecialScene(group, model, ctx) {
   switch (model.kind) {
     case 'codenames':
@@ -1725,6 +2039,15 @@ export function buildSpecialScene(group, model, ctx) {
       break
     case 'prisoners':
       buildPrisoners(group, model, ctx)
+      break
+    case 'dots':
+      buildDots(group, model, ctx)
+      break
+    case 'morris':
+      buildMorris(group, model, ctx)
+      break
+    case 'tak':
+      buildTak(group, model, ctx)
       break
     default:
       break
