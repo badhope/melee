@@ -10,7 +10,8 @@ import { applyI18n, resolveLang, setLang, t } from './i18n.js'
 import { mountLangSwitch } from './nav.js'
 import { installFatalHandlers } from './fatal.js'
 import { buildArenaScene } from './arena3d-scenes.js'
-import { buildSpecialScene, CAMERA_YAW, SPECIAL_FOCUS_Y, SPECIAL_SCENE_SIZES, setModelTextureScale, spriteCacheStats } from './arena3d-models.js'
+import { buildSpecialScene, createArenaPod, CAMERA_YAW, SPECIAL_FOCUS_Y, SPECIAL_SCENE_SIZES, setModelTextureScale, spriteCacheStats } from './arena3d-models.js'
+import { createHaloArena } from './arena3d-arena.js'
 import { QUALITY_MODES, normalizeQualityMode, qualityEnvFromBrowser, qualitySettings, resolveQuality } from './arena3d-quality.js'
 
 installFatalHandlers()
@@ -44,7 +45,13 @@ let podGroup = null
 let abstractGroup = null
 let abstractLabel = null
 let specialGroup = null
+let arenaShell = null
+const seatAnchors = new Map()
+let focusedSeatIndex = null
+let playerSeatMap = []
+let seatPlayerMap = []
 let cameraTweenToken = 0
+let cameraTween = null
 let cameraFitScale = 1
 let currentCameraPreset = 'broadcast'
 const AUTO_ORBIT_SPEED = 0.8
@@ -116,33 +123,37 @@ if (!matchId) {
 function initThree() {
   // 画质档位在创建渲染器后统一套用：像素比、阴影像素、纹理超采样都由
   // arena3d-quality.js 的纯函数决定，页面只负责把参数落到 Three.js。
-  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' })
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' })
   renderer.shadowMap.autoUpdate = false
   renderer.toneMapping = THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.08
+  renderer.toneMappingExposure = 1.12
   stageHost.appendChild(renderer.domElement)
 
   scene = new THREE.Scene()
-  scene.background = new THREE.Color(css('--a3-space'))
-  scene.fog = new THREE.FogExp2(css('--a3-space'), 0.028)
+  scene.fog = new THREE.FogExp2(css('--a3-space'), 0.021)
 
   camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 160)
   scene.add(new THREE.AmbientLight(css('--a3-ambient'), 0.24))
   const hemi = new THREE.HemisphereLight(css('--a3-hemi'), css('--a3-ground'), 0.55)
   scene.add(hemi)
-  keyLight = new THREE.DirectionalLight(css('--a3-key'), 1.25)
-  keyLight.position.set(7, 12, 6)
-  keyLight.shadow.camera.left = -12
-  keyLight.shadow.camera.right = 12
-  keyLight.shadow.camera.top = 12
-  keyLight.shadow.camera.bottom = -12
+  keyLight = new THREE.DirectionalLight(css('--a3-key'), 1.45)
+  keyLight.position.set(9, 17, 8)
+  keyLight.shadow.camera.left = -17
+  keyLight.shadow.camera.right = 17
+  keyLight.shadow.camera.top = 17
+  keyLight.shadow.camera.bottom = -17
+  keyLight.shadow.camera.far = 60
   scene.add(keyLight)
-  const fill = new THREE.PointLight(css('--a3-cyan'), 18, 24, 2)
-  fill.position.set(-7, 5, -4)
+  const fill = new THREE.PointLight(css('--a3-cyan'), 28, 34, 2)
+  fill.position.set(-10, 4.5, -5)
   scene.add(fill)
-  const warm = new THREE.PointLight(css('--a3-gold'), 14, 22, 2)
-  warm.position.set(6, 3, -5)
+  const warm = new THREE.PointLight(css('--a3-gold'), 22, 30, 2)
+  warm.position.set(8, 3.8, -4)
   scene.add(warm)
+  // 转播环顶部暖光：给黄铜环和选手舱打出电影感轮廓光，不额外增加阴影开销。
+  const overhead = new THREE.PointLight(css('--a3-gold'), 42, 30, 2)
+  overhead.position.set(0, 8.6, 0)
+  scene.add(overhead)
 
   boardGroup = new THREE.Group()
   pieceLayer = new THREE.Group()
@@ -157,8 +168,8 @@ function initThree() {
   controls.enableDamping = true
   controls.dampingFactor = 0.075
   controls.enablePan = true
-  controls.minDistance = 5
-  controls.maxDistance = 32
+  controls.minDistance = 4
+  controls.maxDistance = 72
   controls.maxPolarAngle = 1.16
   controls.autoRotate = true
   controls.autoRotateSpeed = AUTO_ORBIT_SPEED
@@ -169,9 +180,11 @@ function initThree() {
   setupArenaExtras()
   attachQualityControl()
   applyRenderQuality(initialQualityMode(), { persist: false, rebuild: false })
+  arenaShell = createHaloArena({ css, quality: qualityLevel })
+  scene.add(arenaShell.group)
   // 用户一上手拖动/滚轮就取消正在进行的镜头补间，避免和手势抢镜头。
-  renderer.domElement.addEventListener('pointerdown', () => { cameraTweenToken += 1 })
-  renderer.domElement.addEventListener('wheel', () => { cameraTweenToken += 1 }, { passive: true })
+  renderer.domElement.addEventListener('pointerdown', () => { cameraTweenToken += 1; cameraTween = null })
+  renderer.domElement.addEventListener('wheel', () => { cameraTweenToken += 1; cameraTween = null }, { passive: true })
   window.addEventListener('resize', onResize)
   document.addEventListener('visibilitychange', syncVisibilityPause)
   syncVisibilityPause()
@@ -317,6 +330,16 @@ function exposeDebugApi() {
     setQuality(mode) {
       applyRenderQuality(mode, { persist: true, rebuild: true })
     },
+    get camera() {
+      return {
+        preset: currentCameraPreset,
+        focusedSeat: focusedSeatIndex,
+        anchors: [...seatAnchors.keys()],
+        position: camera ? camera.position.toArray().map((v) => Number(v.toFixed(2))) : [],
+        target: controls ? controls.target.toArray().map((v) => Number(v.toFixed(2))) : [],
+        autoRotate: Boolean(controls?.autoRotate),
+      }
+    },
   }
 }
 
@@ -340,7 +363,7 @@ function onResize() {
 /** 竖屏/窄窗口的水平视野更窄：按宽高比把机位整体后撤，别让卡桌或全息墙被裁掉。 */
 function updateCameraFit() {
   const aspect = camera?.aspect || 1.6
-  cameraFitScale = Math.min(2.3, Math.max(1, 1.55 / Math.max(aspect, 0.1)))
+  cameraFitScale = Math.min(2.5, Math.max(1, 1.55 / Math.max(aspect, 0.1)))
 }
 
 async function loadMatch() {
@@ -430,7 +453,8 @@ function sync() {
       ? String(board.reduce((sum, row) => sum + row.filter((cell) => cell != null && cell !== '' && cell !== '.' && cell !== '·').length, 0))
       : '0'
   }
-  updatePlayers(view.players || [])
+  if (!special) updatePlayers(view.players || [])
+  updateArenaState(special)
   setHud()
   renderCoachForm()
   renderTrace()
@@ -443,12 +467,51 @@ function rebuildSpecial(model) {
   if (abstractGroup) abstractGroup.visible = false
   clearGroup(specialGroup)
   specialGroup.visible = true
+  seatAnchors.clear()
+  lastPlayersKey = ''
   const kindChanged = lastSpecialKind !== model.kind
   lastSpecialKind = model.kind
   boardSize = SPECIAL_SCENE_SIZES[model.kind] || 8
   sceneFocusY = SPECIAL_FOCUS_Y[model.kind] ?? 0.1
   applyCameraConstraints(model.kind)
-  buildSpecialScene(specialGroup, model, { css, teamColors: TEAM_COLORS })
+  const playersNow = Array.isArray(view.players) ? view.players : []
+  const teamForSeat = (index) => {
+    if (model.kind === 'coup' && Array.isArray(model.seats) && model.seats[index]) {
+      const order = playersNow.indexOf(model.seats[index].name)
+      if (order >= 0) return TEAM_COLORS[order % TEAM_COLORS.length]
+    }
+    return TEAM_COLORS[index % TEAM_COLORS.length]
+  }
+  buildSpecialScene(specialGroup, model, {
+    css,
+    teamColors: TEAM_COLORS,
+    teamForSeat,
+    registerSeat: (index, world) => seatAnchors.set(index, world.clone()),
+  })
+  // 非 Coup 专用桌台仍使用旧的座椅逻辑：给它们补一圈近似锚点，座位聚焦与追光仍可用。
+  const seatCount = Array.isArray(model.seats) ? model.seats.length : 0
+  if (seatCount && seatAnchors.size < seatCount) {
+    const radius = Math.min(6.6, Math.max(4.4, boardSize * 0.74))
+    const offset = seatCount % 2 === 0 ? Math.PI / seatCount : 0
+    for (let index = 0; index < seatCount; index += 1) {
+      if (seatAnchors.has(index)) continue
+      const angle = -Math.PI / 2 + offset + (index / seatCount) * Math.PI * 2
+      seatAnchors.set(index, new THREE.Vector3(Math.cos(angle) * radius, 2.84, Math.sin(angle) * radius))
+    }
+  }
+  // HUD 选手列表按原始名单排序，Coup 座位会按 seed 轮转：保存双向映射，点击列表才能聚焦到正确的选手舱。
+  playerSeatMap = playersNow.map((_, playerIndex) => playerIndex)
+  seatPlayerMap = playersNow.map((_, seatIndex) => seatIndex)
+  if (model.kind === 'coup' && Array.isArray(model.seats) && model.seats.length) {
+    playerSeatMap = playersNow.map((name, playerIndex) => {
+      const seatIndex = model.seats.findIndex((seat) => seat.name === name)
+      return seatIndex >= 0 ? seatIndex : playerIndex
+    })
+    seatPlayerMap = model.seats.map((seat, seatIndex) => {
+      const playerIndex = playersNow.indexOf(seat.name)
+      return playerIndex >= 0 ? playerIndex : seatIndex
+    })
+  }
   markShadowsDirty()
   // 同一桌赛制在直播中每步都会重建道具，但镜头不能跟着每步弹回广播位。
   if (kindChanged) setCameraPreset('broadcast', true)
@@ -656,47 +719,80 @@ function attachCoachForm() {
 }
 
 function updatePlayers(players) {
-  const key = `${players.join('|')}@${boardSize}`
-  if (key === lastPlayersKey) return
+  const activeIndex = view.status === 'live' ? players.indexOf(view.activePlayer) : -1
+  const winnerIndex = view.status === 'ended' ? players.indexOf(view.winner) : -1
+  const key = `${players.join('|')}@${boardSize}@${view.status}@${activeIndex}@${winnerIndex}`
+  if (key === lastPlayersKey && seatAnchors.size) return
   lastPlayersKey = key
   clearGroup(podGroup)
-  const colors = TEAM_COLORS
-  // 小棋盘 pod 同时收半径和体积：3×3 不再让两个大圆盘挤满画面。
-  const radius = Math.min(11, Math.max(3.1, boardSize * (boardSize <= 4 ? 1.25 : 0.78)))
-  // 小棋盘（3×3、4×4）的座位凳和名字不能缩到看不见：下限抬到 0.45。
-  const scale = Math.min(1, Math.max(0.45, boardSize / 12))
+  seatAnchors.clear()
+  playerSeatMap = players.map((_, index) => index)
+  seatPlayerMap = players.map((_, index) => index)
+  const cell = cellSize(boardSize, boardSize)
+  const tableRadius = Math.max(boardSize * cell * 0.78, 3.6)
+  const radius = Math.min(9.5, Math.max(5.0, tableRadius + 1.55))
+  const count = players.length
+  const offset = count % 2 === 0 ? Math.PI / count : 0
+  const scale = count > 6 ? 0.84 : 0.96
   players.forEach((player, index) => {
-    const angle = players.length === 1 ? 0 : (Math.PI * 2 * index) / players.length - Math.PI / 2
+    const angle = count === 1 ? 0 : -Math.PI / 2 + offset + (Math.PI * 2 * index) / count
     const x = Math.cos(angle) * radius
     const z = Math.sin(angle) * radius
-    const color = new THREE.Color(colors[index % colors.length])
-    const pod = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.62 * scale, 0.72 * scale, 0.22 * scale, 32),
-      new THREE.MeshStandardMaterial({ color: css('--a3-pod'), metalness: 0.55, roughness: 0.3, emissive: color, emissiveIntensity: 0.14 }),
-    )
-    pod.position.set(x, 0.1 * scale, z)
-    pod.castShadow = true
+    const team = TEAM_COLORS[index % TEAM_COLORS.length]
+    const active = activeIndex === index
+    const winner = winnerIndex === index
+    const pod = createArenaPod({
+      x, z, team, css,
+      name: player,
+      sub: active ? t('watch.playerThinking') : t('arena3d.seat'),
+      active,
+      winner,
+      scale,
+    })
     podGroup.add(pod)
-    const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(0.58 * scale, 0.035 * scale, 8, 48),
-      new THREE.MeshBasicMaterial({ color }),
-    )
-    ring.rotation.x = Math.PI / 2
-    ring.position.set(x, 0.22 * scale, z)
-    podGroup.add(ring)
-    const beam = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.015 * scale, 0.015 * scale, 1.55 * scale, 8),
-      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.28 }),
-    )
-    beam.position.set(x, 0.95 * scale, z)
-    podGroup.add(beam)
-    const label = textSprite(player, { color: css('--a3-white'), height: 0.42 * scale, maxWidth: 2.4 * scale, font: 700 })
-    label.position.set(x, 1.32 * scale, z)
-    podGroup.add(label)
+    seatAnchors.set(index, new THREE.Vector3(x, 2.95 * scale, z))
   })
   markShadowsDirty()
 }
 
+function updateArenaState(specialModel) {
+  if (!arenaShell) return
+  const players = Array.isArray(view.players) ? view.players : []
+  let activeIndex = view.status === 'live' ? players.indexOf(view.activePlayer) : -1
+  let winnerIndex = view.status === 'ended' ? players.indexOf(view.winner) : -1
+  if (specialModel && Array.isArray(specialModel.seats)) {
+    const activeSeat = specialModel.seats.findIndex((seat) => seat.active && !seat.winner)
+    if (activeSeat >= 0) activeIndex = activeSeat
+    const winnerSeat = specialModel.seats.findIndex((seat) => seat.winner)
+    if (winnerSeat >= 0) winnerIndex = winnerSeat
+  }
+  if (winnerIndex < 0 && Number.isInteger(view.gameState?.winnerSeat)) winnerIndex = view.gameState.winnerSeat
+  let duelInfo = null
+  const pending = specialModel && specialModel.kind === 'coup' ? specialModel.pending : null
+  if (pending && view.status === 'live') {
+    if (pending.kind === 'challenge' && Number.isInteger(pending.claimSeat) && Number.isInteger(pending.responderSeat)) {
+      duelInfo = { from: pending.claimSeat, to: pending.responderSeat }
+    } else if (pending.kind === 'block' && Number.isInteger(pending.responderSeat)) {
+      const target = Number.isInteger(pending.actorSeat) ? pending.actorSeat : pending.targetSeat
+      if (Number.isInteger(target) && target !== pending.responderSeat) duelInfo = { from: pending.responderSeat, to: target }
+    }
+  }
+  let colors = TEAM_COLORS
+  if (specialModel && specialModel.kind === 'coup' && Array.isArray(specialModel.seats) && players.length) {
+    colors = specialModel.seats.map((seat, index) => {
+      const order = players.indexOf(seat.name)
+      return order >= 0 ? TEAM_COLORS[order % TEAM_COLORS.length] : TEAM_COLORS[index % TEAM_COLORS.length]
+    })
+  }
+  arenaShell.setScene({
+    anchors: seatAnchors,
+    colors,
+    activeIndex,
+    winnerIndex,
+    status: view.status || 'waiting',
+    duel: duelInfo,
+  })
+}
 function materialOf(board) {
   if (!Array.isArray(board) || !board.length) return null
   let white = 0
@@ -889,7 +985,7 @@ function rebuildBoard(rows, cols) {
 
   // 主光源随棋盘大小移动，避免大棋盘边缘发黑。
   const key = keyLight || scene.children.find((item) => item.isDirectionalLight)
-  if (key) key.position.set(boardRadius + 4, boardRadius * 1.7, boardRadius + 3)
+  if (key) key.position.set(boardRadius + 6, boardRadius * 1.9 + 2.5, boardRadius + 5)
   markShadowsDirty()
   setCameraPreset('broadcast', true)
 }
@@ -1051,6 +1147,8 @@ function loop() {
       item.done?.()
     }
   }
+  arenaShell?.update(now)
+  stepCameraTween(now)
   controls?.update()
   if (tweens.length && qualityProfile.shadows) renderer.shadowMap.needsUpdate = true
   renderer?.render(scene, camera)
@@ -1078,27 +1176,39 @@ function presetPose(name) {
   const r = Math.max(5, boardSize * 0.8)
   const focus = sceneFocusY
   if (name === 'broadcast') {
-    return { pos: [r * 1.55, r * 1.35, r * 1.9], target: [0, focus, 0] }
+    return { pos: [r * 1.78, r * 1.02, r * 2.55], target: [0, focus + 0.45, 0] }
+  }
+  if (name === 'close' && focusedSeatIndex !== null) {
+    const anchor = seatAnchors.get(playerSeatMap[focusedSeatIndex] ?? focusedSeatIndex)
+    if (!anchor) return null
+    // 反打机位：从对局桌内侧斜向看台，正对身份石碑与心智球，桌面和看台退成纵深。
+    const radius = Math.hypot(anchor.x, anchor.z) || 5.95
+    const seatAngle = Math.atan2(anchor.z, anchor.x)
+    const camAngle = seatAngle + 0.36
+    const camRadius = Math.max(0.5, radius * 0.14)
+    return {
+      pos: [Math.cos(camAngle) * camRadius, 3.15, Math.sin(camAngle) * camRadius],
+      target: [Math.cos(seatAngle) * radius * 0.95, 1.7, Math.sin(seatAngle) * radius * 0.95],
+    }
   }
   if (name === 'top') {
     if (lastSpecialKind === 'quiz') {
-      return { pos: orbitPosition(CAMERA_YAW, r * 1.55, r * 2.0, focus), target: [0, focus, 0] }
+      return { pos: orbitPosition(CAMERA_YAW, r * 1.7, r * 2.4, focus), target: [0, focus, 0] }
     }
     if (lastSpecialKind) {
-      // 沿广播方位抬高：代号词卡横平竖直；库恩/纯策略有姓名+筹码两行，抬高角度放低一点免得两行叠字。
+      // 环穹擂台顶视：机位抬到转播环上方足够高，让黄铜环在画面四周成圈而不遮挡桌心。
       const lower = lastSpecialKind === 'gops' || lastSpecialKind === 'kuhn'
-      // 代号俯视时 5×5 词卡桌纵向很高：整体再后撤 12%，免得桌沿钻进底部解说栏。
       const pull = lastSpecialKind === 'codenames' ? 1.12 : 1
       return {
-        pos: orbitPosition(CAMERA_YAW, r * (lower ? 1.5 : 1.05) * pull, r * (lower ? 1.9 : 2.45) * pull, focus),
+        pos: orbitPosition(CAMERA_YAW, r * (lower ? 0.95 : 0.78) * pull, r * (lower ? 3.55 : 3.75) * pull, focus),
         target: [0, focus, 0],
       }
     }
-    return { pos: [r * 0.36, r * 2.35, r * 1.12], target: [0, focus, 0] }
+    return { pos: [0, r * 3.6, r * 0.95], target: [0, focus, 0] }
   }
   if (name === 'side') {
     if (lastSpecialKind === 'quiz') {
-      return { pos: orbitPosition(Math.PI / 2, r * 2.25, r * 0.08, focus), target: [0, focus, 0] }
+      return { pos: orbitPosition(Math.PI / 2, r * 2.4, r * 0.08, focus), target: [0, focus, 0] }
     }
     if (lastSpecialKind === 'nim') {
       // 三只石盘沿 X 排开，从 +X 看会叠成一根柱子；换到另一侧斜前方。
@@ -1121,6 +1231,7 @@ function setCameraPreset(name, instant = false) {
   if (!camera || !controls) return
   controls.autoRotate = false
   cameraTweenToken += 1
+  cameraTween = null
   el('a3Auto')?.setAttribute('aria-pressed', 'false')
   for (const button of document.querySelectorAll('.a3-cam[data-camera]')) {
     button.classList.toggle('on', button.dataset.camera === name)
@@ -1132,11 +1243,13 @@ function setCameraPreset(name, instant = false) {
   const to = new THREE.Vector3(...pose.pos)
   // 竖屏时棋盘类需要整体后撤；专属桌台本身就是按屏幕宽度设计的，后撤太多
   // 会把海图/桌台缩成一小块（390×844 上只剩三分之一宽），因此只轻微补偿。
-  const fit = lastSpecialKind
-    ? (lastSpecialKind === 'coup'
-      ? Math.min(1.8, Math.max(1.05, cameraFitScale))
-      : Math.min(1.35, Math.max(1, cameraFitScale * 0.55)))
-    : cameraFitScale
+  const fit = name === 'close'
+    ? 1
+    : lastSpecialKind
+      ? (lastSpecialKind === 'coup'
+        ? Math.min(2.05, Math.max(1.05, cameraFitScale))
+        : Math.min(1.5, Math.max(1, cameraFitScale * 0.6)))
+      : Math.min(2.1, cameraFitScale)
   if (fit !== 1) to.sub(target).multiplyScalar(fit).add(target)
   if (instant) {
     camera.position.copy(to)
@@ -1148,24 +1261,28 @@ function setCameraPreset(name, instant = false) {
 }
 
 function tweenCamera(to, target) {
-  const token = ++cameraTweenToken
-  const from = camera.position.clone()
-  const fromTarget = controls.target.clone()
-  const start = performance.now()
-  const animate = () => {
-    if (token !== cameraTweenToken) return
-    const t = Math.min(1, (performance.now() - start) / 620)
-    const e = easeOutCubic(t)
-    camera.position.lerpVectors(from, to, e)
-    controls.target.lerpVectors(fromTarget, target, e)
-    controls.update()
-    if (t < 1) requestAnimationFrame(animate)
+  cameraTween = {
+    token: ++cameraTweenToken,
+    from: camera.position.clone(),
+    to: to.clone(),
+    fromTarget: controls.target.clone(),
+    toTarget: target.clone(),
+    start: performance.now(),
+    ms: 620,
   }
-  animate()
 }
 
-let focusedSeatIndex = null
-
+function stepCameraTween(now) {
+  if (!cameraTween || cameraTween.token !== cameraTweenToken) {
+    cameraTween = null
+    return
+  }
+  const t = Math.min(1, (now - cameraTween.start) / cameraTween.ms)
+  const e = easeOutCubic(t)
+  camera.position.lerpVectors(cameraTween.from, cameraTween.to, e)
+  controls.target.lerpVectors(cameraTween.fromTarget, cameraTween.toTarget, e)
+  if (t >= 1) cameraTween = null
+}
 function renderPlayerList() {
   const box = el('a3Players')
   if (!box) return
@@ -1192,9 +1309,12 @@ function renderPlayerList() {
 }
 
 function focusSeat(index) {
-  focusedSeatIndex = Number.isFinite(index) ? index : null
+  const next = Number.isFinite(index) ? index : null
+  const anchorKey = next === null ? null : (playerSeatMap[next] ?? next)
+  focusedSeatIndex = anchorKey !== null && seatAnchors.has(anchorKey) ? next : null
   renderPlayerList()
-  setCameraPreset('close')
+  if (focusedSeatIndex !== null) setCameraPreset('close')
+  else setCameraPreset('broadcast')
 }
 
 function toggleZen(force) {
@@ -1215,6 +1335,39 @@ function togglePanel(force) {
 
 function setupArenaExtras() {
   el('a3HudToggle')?.addEventListener('click', () => toggleZen())
+  // 直接点击 3D 擂台上的选手舱即可拉近反打；拖动镜头超过阈值时按环绕手势处理。
+  let downX = 0
+  let downY = 0
+  let downAt = 0
+  renderer?.domElement.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0) return
+    downX = event.clientX
+    downY = event.clientY
+    downAt = performance.now()
+  })
+  renderer?.domElement.addEventListener('pointerup', (event) => {
+    if (event.button !== 0 || !camera) return
+    if (performance.now() - downAt > 420) return
+    if (Math.hypot(event.clientX - downX, event.clientY - downY) > 9) return
+    const rect = renderer.domElement.getBoundingClientRect()
+    let best = null
+    let bestDist = Infinity
+    for (const [index, anchor] of seatAnchors.entries()) {
+      const point = new THREE.Vector3(anchor.x, anchor.y - 1.0, anchor.z).project(camera)
+      if (point.z < -1 || point.z > 1) continue
+      const sx = (point.x * 0.5 + 0.5) * rect.width + rect.left
+      const sy = (-point.y * 0.5 + 0.5) * rect.height + rect.top
+      const dist = Math.hypot(event.clientX - sx, event.clientY - sy)
+      const limit = Math.min(rect.width, rect.height) * 0.16
+      if (dist <= limit && dist < bestDist) {
+        best = index
+        bestDist = dist
+      }
+    }
+    if (best === null) return
+    const playerIndex = seatPlayerMap[best] ?? best
+    focusSeat(focusedSeatIndex === playerIndex ? null : playerIndex)
+  })
   el('a3InfoToggle')?.addEventListener('click', () => togglePanel())
   el('a3Players')?.addEventListener('click', (event) => {
     const row = event.target.closest?.('.a3-player')
@@ -1258,6 +1411,7 @@ function attachCameraButtons() {
   }
   el('a3Auto').addEventListener('click', () => {
     cameraTweenToken += 1
+    cameraTween = null
     controls.autoRotate = !controls.autoRotate
     el('a3Auto').setAttribute('aria-pressed', String(controls.autoRotate))
     if (controls.autoRotate) controls.autoRotateSpeed = AUTO_ORBIT_SPEED

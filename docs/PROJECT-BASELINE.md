@@ -2,7 +2,7 @@
 
 > 这是全团队唯一的信息锚点。基线版本以远程 `main` 已发布的提交为准；工作树里的未提交改动只能标为“进行中”，不能写成已交付。
 >
-> 远端基线：tag `v1.19.0`（非棋类专场：政变 Coup + Matchday Editorial 亮色编辑版界面与可交互 3D；发布提交以 tag 为准，精确 hash 以 `git rev-parse v1.19.0` 为准）
+> 远端基线：tag `v1.19.1`（环穹擂台：3D 赛场按概念图重建，含悬浮玻璃环形擂台、黄铜转播环、身份石碑选手舱、思考光束、交锋护盾与座位反打近景；发布提交以 tag 为准，精确 hash 以 `git rev-parse v1.19.1` 为准）
 > 基线日期：2026-12-26
 > 维护规则：每次发版同时更新本文件、`CHANGELOG.md` 与 `services/match/version.py`；三处版本必须一致。
 
@@ -11,8 +11,8 @@
 | 项 | 当前值 | 说明 |
 |---|---|---|
 | 产品定位 | AI 原生可视化对抗观赛平台 | 不是模型排行榜，也不是通用评测集；核心是“一场对抗如何发生、为什么发生、教练能否改变它” |
-| 已发布版本 | `1.19.0` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v1.19.0` 已同步；新增非棋类 Coup 政变（3–6 人隐藏身份 bluffing，原生确定性引擎 + 默认选手 + 专属 3D 圆桌与二维观战桌），总计 34 个 live 赛制，全部具备 3D 与二维观战画面；Matchday Editorial 界面改版（默认暖纸日场亮色、午夜转播台暗色、可交互 Three.js 首页舞台与观战 3D 视窗、3D 赛场玻璃 HUD 与快捷键、赛季/战报/导播/后台换装）；修复 Runner 原始思考导播 cue 对齐；未重打 Windows 二进制，安装包仍未签名 |
-| 工作树状态 | clean | 1.19.0 发布后工作树 clean |
+| 已发布版本 | `1.19.1` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v1.19.1` 已同步；在 1.19.0（Coup 政变 34 个 live 赛制 + Matchday Editorial 界面）基础上，按概念图重建「环穹擂台」3D 赛场：悬浮玻璃环形擂台、16 段黄铜转播环、黑曜石/黄铜选手舱与全息身份石碑、思考光束、Coup 质疑/阻挡交锋护盾、点击 3D 座位或名单反打近景、顶视/广播机位重适配、透明画布叠深空渐变；未重打 Windows 二进制，安装包仍未签名 |
+| 工作树状态 | clean | 1.19.1 发布后工作树 clean |
 | 运行时 | Python 3.12 / FastAPI / SQLite / SSE | 单进程可跑，Windows 安装包与 Linux 服务同一套代码 |
 | 前端 | 零构建静态页 + REST/SSE | `apps/web/` 直接挂服务根路径，无 npm 运行时依赖 |
 | 事件真相 | append-only event log | 直播、回放、战报、导播、OBS、嵌入页共用同一份事件流；引擎不决定画面 |
@@ -21,6 +21,7 @@
 | 1.13.4 门禁 | 1223 passed / 1 skipped | 行覆盖 93.23%、分支 85.56%；审计 49/49（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0、韧性 15/0、前端 38/38；ruff/bandit/许可证/契约/CVE/Docker 通过 |
 | 1.14.0 门禁 | 1316 passed / 1 skipped | 行覆盖 93.00%、分支 85.37%；审计 49/49（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0、韧性 15/0、前端 42/42；ruff/bandit/许可证/契约/CVE/Docker 通过 |
 | 1.19.0 gate | 1498 passed / 1 skipped | Lines 92.66%, branches 85.41%; UI audit 49/49 (Chromium; Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 20/0, acceptance 38/0 (34 games), resilience 15/0, frontend 54/54; ruff/bandit/licenses/contract/CVE/Docker passed |
+| 1.19.1 gate | 1504 passed / 1 skipped | Lines 92.64%, branches 85.39%; UI audit 49/49 (Chromium; Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 20/0, acceptance 38/0 (34 games), resilience 15/0, frontend 54/54; ruff/bandit/licenses/contract/CVE/Docker passed |
 | 1.18.0 门禁 | 1463 passed / 1 skipped | 行覆盖 92.48%、分支 85.19%；审计 49/49（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0（33 个赛制）、韧性 15/0、前端 53/53；ruff/bandit/许可证/契约/CVE/Docker 通过 |
 | 1.17.0 门禁 | 1423 passed / 1 skipped | 行覆盖 92.67%、分支 85.29%；审计 49/49（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0（30 个赛制）、韧性 15/0、前端 53/53；ruff/bandit/许可证/契约/CVE/Docker 通过 |
 | 1.16.0 门禁 | 1377 passed / 1 skipped | 行覆盖 92.85%、分支 85.22%；审计 49/49（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 巡检通过、验收 38/0（27 个赛制）、韧性 15/0、前端 50/50；ruff/bandit/许可证/契约/CVE/Docker 通过 |
@@ -158,6 +159,13 @@
 | 维护 | 全量门禁与三平台同步 | 每次发版必跑 | `scripts/verify_all.sh` 全绿；版本、双语 CHANGELOG、ROADMAP、基线、验收包同一批同步 |
 
 ## 4. 迭代规划路线图
+
+### 1.19.1 — 环穹擂台：3D 赛场按概念图重建（2026-12-26）
+
+- 新增 `apps/web/src/arena3d-arena.js`：悬浮台阶玻璃环形擂台（半径 12.4）、16 段实例化黄铜转播环与发光底条、玻璃围栏立柱与 96 段遥测灯、星尘/微尘、体积光柱、思考核心、当前座位高亮弧/追光柱、胜者金环、二次贝塞尔思考光束与 Coup 交锋护盾。
+- 新增 `createArenaPod` 雕塑感选手舱（全息身份石碑、黄铜环、心智球），Coup 与通用棋盘共用；Coup 座位外移到半径 5.95 并新增桌面嵌线/金币堆，座位颜色按 HUD 名单顺序映射；点击 3D 选手舱或名单反打近景（渲染循环内补间、拖拽取消），顶视机位抬到转播环上方。
+- `test_halo_arena.py` 5 条契约测试；Chromium 实测直播/交锋/近景/顶视/侧视与移动端；未重打 Windows 二进制。
+- 全量门禁见 1.19.1 行。
 
 ### 1.19.0 — 非棋类专场：政变 Coup + Matchday Editorial 界面（2026-12-26）
 

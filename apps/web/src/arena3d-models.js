@@ -1998,7 +1998,7 @@ function buildTak(group, model, { css, teamColors }) {
   })
 }
 
-function buildCoup(group, model, { css, teamColors }) {
+function buildCoup(group, model, { css, teamColors, registerSeat, teamForSeat }) {
   const roleColors = {
     duke: css('--coup-duke'),
     assassin: css('--coup-assassin'),
@@ -2012,8 +2012,8 @@ function buildCoup(group, model, { css, teamColors }) {
   addStageDisc(root, 5.25, css)
   addTable(root, 4.7, css)
 
-  addSprite(root, model.headline, { x: 0, y: 3.42, z: -2.35, color: css('--a3-gold'), height: 0.42, maxWidth: 5.8, font: 800 })
-  addSprite(root, model.subline, { x: 0, y: 2.96, z: -2.35, color: css('--a3-cyan-soft'), height: 0.27, maxWidth: 5.4, font: 600 })
+  addSprite(root, model.headline, { x: 0, y: 4.18, z: -2.35, color: css('--a3-gold'), height: 0.42, maxWidth: 5.8, font: 800 })
+  addSprite(root, model.subline, { x: 0, y: 3.76, z: -2.35, color: css('--a3-cyan-soft'), height: 0.27, maxWidth: 5.4, font: 600 })
 
   // 中央牌库：一摞深色牌背 + 剩余张数。
   const deckMat = new THREE.MeshStandardMaterial({ color: css('--a3-pod'), metalness: 0.35, roughness: 0.5, emissive: new THREE.Color(css('--a3-cyan')), emissiveIntensity: 0.1 })
@@ -2032,7 +2032,13 @@ function buildCoup(group, model, { css, teamColors }) {
   root.add(deckRing)
   addSprite(root, String(model.deckCount), { x: 0, y: 0.62, z: 0.02, color: css('--a3-gold'), height: 0.3, maxWidth: 0.8, font: 800 })
 
-  const slots = seatRing(model.seats.length, 4.0, 2.65)
+  // 新「环穹擂台」：选手舱退到对局桌外圈；偶数人错开半步避免挡住镜头中心。
+  const seatCount = model.seats.length
+  const seatOffset = seatCount % 2 === 0 ? Math.PI / seatCount : 0
+  const slots = Array.from({ length: seatCount }, (_, index) => {
+    const angle = -Math.PI / 2 + seatOffset + (index / seatCount) * Math.PI * 2
+    return { x: Math.cos(angle) * 5.95, z: Math.sin(angle) * 5.95 }
+  })
   const cardGeo = new THREE.BoxGeometry(0.46, 0.055, 0.66)
   const hiddenMat = new THREE.MeshStandardMaterial({ color: css('--coup-hidden'), metalness: 0.4, roughness: 0.42, emissive: new THREE.Color(css('--a3-cyan')), emissiveIntensity: 0.08 })
   const cardMats = {}
@@ -2041,34 +2047,20 @@ function buildCoup(group, model, { css, teamColors }) {
   }
   model.seats.forEach((seat, index) => {
     const { x, z } = slots[index]
-    const team = teamColors[index % teamColors.length]
-    addSeatBase(root, { x, z, team, winner: seat.winner, dim: !seat.alive, css })
-    if (seat.active || seat.responder) {
-      const halo = new THREE.Mesh(
-        new THREE.TorusGeometry(1.0, 0.04, 8, 56),
-        new THREE.MeshBasicMaterial({ color: seat.responder ? css('--a3-gold') : css('--a3-cyan'), transparent: true, opacity: 0.92 }),
-      )
-      halo.rotation.x = HALF_PI
-      halo.position.set(x, 0.06, z)
-      root.add(halo)
-    }
-    // 名字与金币抬高到座椅上方；存活状态不重复堆“暗牌”字样，只给已出局者留状态标签。
-    addSprite(root, seat.name, {
-      x, y: 2.12, z: z + 0.1,
-      color: seat.winner ? css('--a3-gold') : seat.alive ? css('--a3-white') : css('--a3-faint'),
-      height: 0.4, maxWidth: 2.5, font: 800,
-    })
-    addSprite(root, seat.coinsLabel, {
-      x, y: 1.72, z: z + 0.14,
-      color: seat.alive ? css('--a3-gold') : css('--a3-faint'),
-      height: 0.27, maxWidth: 2.1, font: 700,
-    })
-    if (!seat.alive) {
-      addSprite(root, seat.hiddenLabel, {
-        x, y: 1.36, z: z + 0.16,
-        color: css('--a3-faint'),
-        height: 0.23, maxWidth: 2.2, font: 600,
-      })
+    const team = teamForSeat ? teamForSeat(index) : teamColors[index % teamColors.length]
+    root.add(createArenaPod({
+      x, z, team, css,
+      name: seat.name,
+      sub: seat.coinsLabel,
+      extra: !seat.alive ? seat.hiddenLabel : '',
+      active: seat.active && !seat.winner,
+      responder: seat.responder,
+      winner: seat.winner,
+      dim: !seat.alive,
+    }))
+    if (registerSeat) {
+      const world = new THREE.Vector3(x, 2.84, z).applyAxisAngle(new THREE.Vector3(0, 1, 0), CAMERA_YAW)
+      registerSeat(index, world)
     }
 
     const length = Math.max(0.01, Math.hypot(x, z))
@@ -2076,8 +2068,9 @@ function buildCoup(group, model, { css, teamColors }) {
     const towardZ = -z / length
     const perpX = -towardZ
     const perpZ = towardX
-    const centerX = x + towardX * 1.0
-    const centerZ = z + towardZ * 1.0
+    // 卡牌落在桌面内侧，离桌沿留出空隙。
+    const centerX = x + towardX * 2.05
+    const centerZ = z + towardZ * 2.05
     const angle = Math.atan2(towardX, towardZ)
     seat.cards.forEach((card, cardIndex) => {
       const offset = cardIndex === 0 ? -0.29 : 0.29
@@ -2111,7 +2104,322 @@ function buildCoup(group, model, { css, teamColors }) {
       }
     })
   })
+  // 桌面黄铜/青色嵌线与放射刻度：让中央对局桌不再是单调绿盘。
+  const inlay = new THREE.Mesh(
+    new THREE.TorusGeometry(2.35, 0.024, 6, 80),
+    new THREE.MeshBasicMaterial({ color: css('--a3-gold'), transparent: true, opacity: 0.42 }),
+  )
+  inlay.rotation.x = HALF_PI
+  inlay.position.y = -0.032
+  root.add(inlay)
+  const innerInlay = new THREE.Mesh(
+    new THREE.TorusGeometry(1.25, 0.018, 6, 64),
+    new THREE.MeshBasicMaterial({ color: css('--a3-cyan'), transparent: true, opacity: 0.32 }),
+  )
+  innerInlay.rotation.x = HALF_PI
+  innerInlay.position.y = -0.03
+  root.add(innerInlay)
+  const spokePositions = []
+  for (let i = 0; i < 8; i += 1) {
+    const angle = (i / 8) * Math.PI * 2
+    spokePositions.push(Math.cos(angle) * 1.4, -0.032, Math.sin(angle) * 1.4)
+    spokePositions.push(Math.cos(angle) * 2.25, -0.032, Math.sin(angle) * 2.25)
+  }
+  const spokeGeo = new THREE.BufferGeometry()
+  spokeGeo.setAttribute('position', new THREE.Float32BufferAttribute(spokePositions, 3))
+  root.add(new THREE.LineSegments(spokeGeo, new THREE.LineBasicMaterial({ color: css('--a3-gold'), transparent: true, opacity: 0.2 })))
+
+  // 每位选手桌沿的一小摞金币（最多 4 枚，单次实例化）。
+  const coinGeo = new THREE.CylinderGeometry(0.085, 0.085, 0.034, 16)
+  const coinMat = new THREE.MeshStandardMaterial({ color: css('--a3-chip-gold'), metalness: 0.88, roughness: 0.28, emissive: new THREE.Color(css('--a3-gold')), emissiveIntensity: 0.22 })
+  const coinSpots = []
+  model.seats.forEach((seat, index) => {
+    const { x, z } = slots[index]
+    const length = Math.max(0.01, Math.hypot(x, z))
+    const towardX = -x / length
+    const towardZ = -z / length
+    const perpX = -towardZ
+    const perpZ = towardX
+    const count = Math.min(4, Math.max(0, Number(seat.coins) || 0))
+    for (let n = 0; n < count; n += 1) {
+      coinSpots.push({
+        x: x + towardX * 1.55 + perpX * 0.62 + (n % 2) * 0.07,
+        y: -0.015 + n * 0.036,
+        z: z + towardZ * 1.55 + perpZ * 0.62,
+      })
+    }
+  })
+  if (coinSpots.length) {
+    const coins = new THREE.InstancedMesh(coinGeo, coinMat, coinSpots.length)
+    const coinDummy = new THREE.Object3D()
+    coinSpots.forEach((spot, index) => {
+      coinDummy.position.set(spot.x, spot.y, spot.z)
+      coinDummy.updateMatrix()
+      coins.setMatrixAt(index, coinDummy.matrix)
+    })
+    coins.instanceMatrix.needsUpdate = true
+    coins.castShadow = true
+    root.add(coins)
+  }
 }
+
+
+// ---- 环穹擂台选手舱：黑曜石底座 + 黄铜环 + 半透明身份石碑 + 心智球 ----
+// 身份石碑的全息玻璃贴图：渐变、细扫描线与边框全部来自令牌色。
+const MONOLITH_CACHE = new Map()
+function monolithTexture(teamColor, css, dim) {
+  const cacheKey = `${teamColor}|${dim ? 1 : 0}`
+  const cached = MONOLITH_CACHE.get(cacheKey)
+  if (cached) return cached
+  const canvas = document.createElement('canvas')
+  canvas.width = 256
+  canvas.height = 384
+  const ctx = canvas.getContext('2d')
+  ctx.clearRect(0, 0, 256, 384)
+  const grad = ctx.createLinearGradient(0, 0, 0, 384)
+  grad.addColorStop(0, withAlpha(teamColor, dim ? 0.34 : 0.72))
+  grad.addColorStop(0.42, withAlpha(teamColor, dim ? 0.1 : 0.24))
+  grad.addColorStop(1, withAlpha(teamColor, dim ? 0.03 : 0.08))
+  ctx.fillStyle = grad
+  rr(ctx, 4, 4, 248, 376, 16)
+  ctx.fill()
+  // 细扫描线：让石碑像一块正在刷新的玻璃屏。
+  ctx.fillStyle = css('--a3-white')
+  for (let y = 16; y < 384; y += 14) {
+    ctx.globalAlpha = dim ? 0.025 : 0.07
+    ctx.fillRect(12, y, 232, 1.2)
+  }
+  ctx.globalAlpha = 1
+  ctx.lineWidth = 3
+  ctx.strokeStyle = withAlpha(teamColor, dim ? 0.32 : 0.85)
+  rr(ctx, 5, 5, 246, 374, 15)
+  ctx.stroke()
+  // 顶部身份条与底部光带。
+  ctx.fillStyle = withAlpha(css('--a3-gold'), dim ? 0.18 : 0.55)
+  ctx.fillRect(22, 20, 150, 4)
+  ctx.fillStyle = withAlpha(teamColor, dim ? 0.25 : 0.8)
+  ctx.fillRect(22, 356, 212, 5)
+  const texture = pixelTexture(canvas)
+  texture.userData = { shared: true }
+  if (MONOLITH_CACHE.size < 16) MONOLITH_CACHE.set(cacheKey, texture)
+  return texture
+}
+
+
+let POD_GLOW_TEX = null
+
+function podGlowTexture(css) {
+  if (POD_GLOW_TEX) return POD_GLOW_TEX
+  const canvas = document.createElement('canvas')
+  canvas.width = 256
+  canvas.height = 256
+  const ctx = canvas.getContext('2d')
+  const white = css('--a3-white')
+  const grad = ctx.createRadialGradient(128, 128, 3, 128, 128, 126)
+  grad.addColorStop(0, white)
+  grad.addColorStop(0.3, withAlpha(white, 0.7))
+  grad.addColorStop(0.68, withAlpha(white, 0.16))
+  grad.addColorStop(1, withAlpha(white, 0))
+  ctx.fillStyle = grad
+  ctx.fillRect(0, 0, 256, 256)
+  POD_GLOW_TEX = pixelTexture(canvas)
+  POD_GLOW_TEX.userData = { shared: true }
+  return POD_GLOW_TEX
+}
+
+/**
+ * 生成一个可复用的选手舱。坐标是舱体中心，舱体自动朝向擂台中心。
+ * 所有颜色从 arena3d.css 令牌读取，能在 Coup 专用桌和通用棋盘间复用。
+ */
+export function createArenaPod({
+  x = 0, z = 0,
+  team,
+  name = '',
+  sub = '',
+  extra = '',
+  active = false,
+  responder = false,
+  winner = false,
+  dim = false,
+  css,
+  scale = 1,
+  showOrb = true,
+  showMonolith = true,
+}) {
+  const pod = new THREE.Group()
+  pod.position.set(x, -0.20 + (winner ? 0.12 : active ? 0.07 : 0), z)
+  pod.scale.setScalar(scale)
+  const teamColor = team || css('--a3-cyan')
+  const dark = new THREE.Color(css('--a3-pod'))
+  const teamObj = new THREE.Color(teamColor)
+  const gold = css('--a3-gold')
+
+  // 底座：黑曜石台阶 + 黄铜包边 + 队伍色内圈。
+  const bottom = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.9, 1.04, 0.24, 36),
+    new THREE.MeshStandardMaterial({ color: css('--a3-pod'), metalness: 0.78, roughness: 0.32, emissive: teamObj, emissiveIntensity: dim ? 0.01 : 0.07 }),
+  )
+  bottom.position.y = 0.12
+  bottom.castShadow = true
+  bottom.receiveShadow = true
+  pod.add(bottom)
+  const upper = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.78, 0.9, 0.13, 36),
+    new THREE.MeshStandardMaterial({ color: css('--a3-stage'), metalness: 0.62, roughness: 0.34, emissive: teamObj, emissiveIntensity: dim ? 0.01 : 0.1 }),
+  )
+  upper.position.y = 0.3
+  upper.receiveShadow = true
+  pod.add(upper)
+  const rim = new THREE.Mesh(
+    new THREE.TorusGeometry(0.82, 0.044, 8, 48),
+    new THREE.MeshStandardMaterial({ color: gold, metalness: 0.9, roughness: 0.26, emissive: new THREE.Color(gold), emissiveIntensity: dim ? 0.02 : 0.15 }),
+  )
+  rim.rotation.x = HALF_PI
+  rim.position.y = 0.22
+  pod.add(rim)
+  const cushion = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.63, 0.7, 0.07, 32),
+    new THREE.MeshStandardMaterial({ color: css('--a3-stage'), metalness: 0.2, roughness: 0.72, emissive: teamObj, emissiveIntensity: dim ? 0.01 : 0.13 }),
+  )
+  cushion.position.y = 0.405
+  pod.add(cushion)
+  const teamRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.66, 0.03, 8, 48),
+    new THREE.MeshBasicMaterial({ color: teamColor, transparent: true, opacity: dim ? 0.22 : 0.85 }),
+  )
+  teamRing.rotation.x = HALF_PI
+  teamRing.position.y = 0.45
+  pod.add(teamRing)
+
+  if (active || responder || winner) {
+    const haloColor = winner || responder ? gold : teamColor
+    const halo = new THREE.Mesh(
+      new THREE.TorusGeometry(1.03, 0.042, 8, 64),
+      new THREE.MeshBasicMaterial({ color: haloColor, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false }),
+    )
+    halo.rotation.x = HALF_PI
+    halo.position.y = 0.46
+    pod.add(halo)
+    if (winner) {
+      const outer = new THREE.Mesh(
+        new THREE.TorusGeometry(1.2, 0.026, 6, 64),
+        new THREE.MeshBasicMaterial({ color: gold, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false }),
+      )
+      outer.rotation.x = HALF_PI
+      outer.position.y = 0.3
+      pod.add(outer)
+    }
+  }
+
+  // 环形看台方向：选手舱的石碑朝擂台中心立起，形成一圈“身份柱”。
+  const out = new THREE.Vector3(x, 0, z)
+  if (out.lengthSq() < 1e-6) out.set(0, 0, 1)
+  out.normalize()
+
+  if (showMonolith) {
+    const monolith = new THREE.Group()
+    monolith.position.set(out.x * 0.7, 0.42, out.z * 0.7)
+    monolith.rotation.y = Math.atan2(-x, -z)
+    const slabGeo = new THREE.BoxGeometry(1.8, 2.28, 0.06)
+    const slabMat = new THREE.MeshStandardMaterial({
+      color: css('--a3-pod'),
+      metalness: 0.7,
+      roughness: 0.26,
+      transparent: true,
+      opacity: dim ? 0.36 : 0.72,
+      depthWrite: false,
+      emissive: teamObj,
+      emissiveIntensity: dim ? 0.035 : active || responder ? 0.42 : 0.18,
+    })
+    const slab = new THREE.Mesh(slabGeo, slabMat)
+    slab.position.y = 1.15
+    monolith.add(slab)
+    const faceMat = new THREE.MeshBasicMaterial({
+      map: monolithTexture(teamColor, css, dim),
+      transparent: true,
+      opacity: dim ? 0.45 : 0.96,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+    })
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(1.74, 2.22), faceMat)
+    face.position.set(0, 1.15, 0.045)
+    monolith.add(face)
+    const edges = new THREE.LineSegments(
+      new THREE.EdgesGeometry(slabGeo),
+      new THREE.LineBasicMaterial({ color: teamColor, transparent: true, opacity: dim ? 0.5 : 0.9 }),
+    )
+    edges.position.y = 1.15
+    monolith.add(edges)
+    const bar = new THREE.Mesh(
+      new THREE.BoxGeometry(0.055, 1.95, 0.09),
+      new THREE.MeshBasicMaterial({ color: dim ? css('--a3-faint') : teamColor, transparent: true, opacity: dim ? 0.35 : 0.9 }),
+    )
+    bar.position.set(-0.81, 1.15, 0.045)
+    monolith.add(bar)
+    const cap = new THREE.Mesh(
+      new THREE.BoxGeometry(1.42, 0.035, 0.085),
+      new THREE.MeshBasicMaterial({ color: gold, transparent: true, opacity: dim ? 0.25 : 0.65 }),
+    )
+    cap.position.set(0, 2.25, 0.04)
+    monolith.add(cap)
+    pod.add(monolith)
+  }
+
+  // 名字、金币/状态文字浮在石碑前，始终面向镜头。
+  if (name) {
+    addSprite(pod, name, {
+      x: out.x * 0.56, y: 2.6, z: out.z * 0.56,
+      color: dim ? css('--a3-dim') : winner ? gold : css('--a3-white'),
+      height: 0.38, maxWidth: 2.15, font: 800,
+    })
+  }
+  if (sub) {
+    addSprite(pod, sub, {
+      x: out.x * 0.6, y: 2.22, z: out.z * 0.6,
+      color: dim ? css('--a3-faint') : active || responder ? gold : css('--a3-cyan-soft'),
+      height: 0.27, maxWidth: 1.95, font: 700,
+    })
+  }
+  if (extra) {
+    addSprite(pod, extra, {
+      x: out.x * 0.62, y: 1.9, z: out.z * 0.62,
+      color: css('--a3-dim'),
+      height: 0.24, maxWidth: 1.95, font: 600,
+    })
+  }
+
+  if (showOrb) {
+    const orb = new THREE.Group()
+    orb.position.set(0, 3.04, 0)
+    const sphere = new THREE.Mesh(
+      new THREE.SphereGeometry(0.18, 18, 12),
+      new THREE.MeshBasicMaterial({ color: dim ? css('--a3-faint') : teamColor, transparent: true, opacity: dim ? 0.32 : 1 }),
+    )
+    orb.add(sphere)
+    const halo = new THREE.Mesh(
+      new THREE.TorusGeometry(0.25, 0.018, 5, 32),
+      new THREE.MeshBasicMaterial({ color: dim ? css('--a3-faint') : gold, transparent: true, opacity: dim ? 0.2 : 0.82 }),
+    )
+    halo.rotation.x = HALF_PI
+    orb.add(halo)
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: podGlowTexture(css),
+      color: dim ? css('--a3-faint') : teamColor,
+      transparent: true,
+      opacity: dim ? 0.16 : 0.82,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }))
+    glow.scale.set(1.45, 1.45, 1)
+    orb.add(glow)
+    pod.add(orb)
+    pod.userData.orb = orb
+  }
+  pod.userData.team = teamColor
+  return pod
+}
+
 
 export function buildSpecialScene(group, model, ctx) {
   switch (model.kind) {

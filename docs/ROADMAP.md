@@ -6,7 +6,7 @@ Every item here has a **checkable acceptance criterion**. If you cannot test it,
 
 Versioning is [semantic](https://semver.org/): the current release line is **1.x**. A minor bump adds capability without breaking the event contract; a major bump would change the event schema or the API in a way existing clients cannot follow.
 
-## Where it stands after 1.19.0
+## Where it stands after 1.19.1
 
 The live loop is complete: rules → agents and coach → append-only log → 2D/3D watch, director, recap, clips and share surfaces. What remains is product closure around that loop. This table is the working map; the release column is the plan below.
 
@@ -156,6 +156,17 @@ These are decisions, not backlog. Re-adding them needs a new rationale.
 - Season points for multi-team formats — the standings model assumes two sides.
 
 ## Released
+
+### 1.19.1 — 2026-12-26
+
+**Halo Arena: the 3D stage rebuilt from the approved concept boards.**
+
+| Item | Acceptance | Result |
+|---|---|---|
+| Arena shell | Floating glass-ring arena, 16-segment brass broadcast halo, stepped terrace, telemetry lights, light cones and dust with zero console errors | `arena3d-arena.js` builds the shell once with instanced halo segments/strips, posts, ticks and coins; Coup, Chess, Twenty Questions and mobile views render without errors; active-seat arc/beam, winner gold ring and halo bob verified |
+| Pods & table | Sculptural obsidian/brass pods with holographic monoliths and orbs; Coup table gets inlays, coins and HUD-aligned colours | `createArenaPod` shared by Coup and generic boards; Coup seats on outer ring (r=5.95), team colours mapped to HUD player order despite seed rotation; monolith/sprite textures cached |
+| Interaction | Click a 3D pod or HUD row for reverse-angle close-up; drag cancels tween; top/side/broadcast presets refit; live thought beam and challenge/block duel shield animate | Chromium live/duel/close/top/side captures at 1440×900, mobile 390×844 Coup and Tic-Tac-Toe; in-loop camera tween and seat mapping verified; 5 contract tests in `test_halo_arena.py` |
+| Gate | Full suite green and docs synced | See the 1.19.1 row in PROJECT-BASELINE |
 
 ### 1.19.0 — 2026-12-26
 

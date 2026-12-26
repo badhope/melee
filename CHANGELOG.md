@@ -4,6 +4,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 The full history, including the early 0.x builds, lives in the [Chinese archive](docs/zh-CN/CHANGELOG.md). This file keeps the releases a reader is most likely to care about.
 
+## [1.19.1] — 2026-12-26
+
+### Added
+
+- **「环穹擂台 / Halo Arena」3D arena rebuilt from the approved concept boards.**
+  - New environment layer `apps/web/src/arena3d-arena.js`: floating stepped glass-ring arena (radius 12.4), 16-segment instanced brass broadcast halo with glowing underside strips and suspension cables, instanced glass-rail posts and 96 telemetry ticks, concentric brass/cyan inlays, deep-space dust and drifting gold motes, volumetric light cones, halo/under-glow sprites, central thought core, active-seat halo arc, winner gold ring, quadratic-Bezier thought beam with travelling particle, and a holographic duel shield + energy line for Coup challenges and blocks.
+  - Sculptural competitor pods (`createArenaPod` in `arena3d-models.js`): obsidian two-tier pedestal, brass rim, team-colour ring, cached holographic identity monolith (gradient, scanlines, accent bar), glow orb and sprites; used by Coup and all generic grid boards. Coup seats move to the outer ring (radius 5.95), get brass/cyan table inlays, eight radial spokes, instanced coin stacks (up to 4 per seat) and a raised phase headline.
+  - Interaction and camera: click any 3D pod or player row for a reverse-angle seat close-up (in-loop camera tween, drag/wheel cancels; second click/Esc returns to broadcast); top camera lifts above the broadcast halo; active seat arc/beam/thought stream follow the current player; winner ring and gold cone on end; Coup seat colours now follow HUD player order despite seed-rotated seating.
+  - The canvas is now transparent over a CSS nebula gradient; new `--a3-brass` / `--a3-brass-hi` tokens; bilingual orbit hint mentions click-to-focus. Performance guards: instanced halo segments/strips/posts/ticks/coins, cached sprite and monolith textures, DPR caps, shadow-map on demand and hidden-tab pause unchanged.
+- Tests: `services/match/tests/test_halo_arena.py` (5 contracts); Chromium verification of live/duel/close/top/side Coup, chess, Twenty Questions, mobile Coup and Tic-Tac-Toe with zero console errors.
+
+### Changed
+
+- Arena camera distance limit raised from 32 to 72 and broadcast/top/side presets refitted for the larger shell; seat focus now actually moves the camera (`presetPose('close')`).
+- No Windows binary was rebuilt; the installer stays unsigned.
+
 ## [1.19.0] — 2026-12-26
 
 ### Added

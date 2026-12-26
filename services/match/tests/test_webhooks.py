@@ -213,6 +213,14 @@ def test_redispatch_resends_and_records(hook_url, client):
     """手动重发：接收方修好后能补投，且同样留下记录。"""
     match_id = create(client, game="tic-tac-toe", seed=3)["matchId"]
     wait_ended(client, match_id)
+    # worker 在后台线程里自动投递终局 webhook；先等首条投递落账，否则手动重发
+    # 可能赶在后台线程写库前完成，summary.total 暂时只有 1 条而随机失败。
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline:
+        first = client.get(f"/webhooks/deliveries?match_id={match_id}").json()
+        if first["summary"]["total"] >= 1:
+            break
+        time.sleep(0.05)
     before = len(_Receiver.received)
 
     response = client.post("/webhooks/redispatch", json={"matchId": match_id})
