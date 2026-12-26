@@ -1,6 +1,7 @@
 // 「环穹擂台 / Halo Arena」环境层：环形悬浮看台、分段黄铜转播环、中央投影光柱、
 // 思考光束与交锋波纹。擂台外壳只建一次，棋盘与各赛制桌台仍由 arena3d.js / models 负责。
 import * as THREE from 'three'
+import { applyArenaMaps, pickArenaTexture } from './arena3d-textures.js'
 
 const HALO_RADIUS = 7.9
 const HALO_Y = 7.15
@@ -58,7 +59,8 @@ function ringTexture(white) {
   return texture
 }
 
-export function createHaloArena({ css, quality = 'high' }) {
+export function createHaloArena({ css, quality = 'high', textures = undefined }) {
+  const texOpts = textures === undefined ? { level: quality } : { pack: textures, level: quality }
   const gold = css('--a3-gold')
   const brassColor = css('--a3-brass') || gold
   const cyan = css('--a3-cyan')
@@ -109,19 +111,22 @@ export function createHaloArena({ css, quality = 'high' }) {
   group.add(baseGroup)
 
   const darkMetal = new THREE.MeshStandardMaterial({ color: css('--a3-pod'), metalness: 0.72, roughness: 0.36 })
-  const obsidian = new THREE.MeshStandardMaterial({ color: stageColor, metalness: 0.58, roughness: 0.46 })
   const brassColorHi = css('--a3-brass-hi') || gold
-  const brass = new THREE.MeshStandardMaterial({ color: brassColorHi, metalness: 0.72, roughness: 0.32, emissive: new THREE.Color(gold), emissiveIntensity: 0.06 })
-  const darkBrass = new THREE.MeshStandardMaterial({ color: brassColor, metalness: 0.78, roughness: 0.46, emissive: new THREE.Color(gold), emissiveIntensity: 0.025 })
+  const brass = new THREE.MeshStandardMaterial({ color: brassColorHi, metalness: 0.6, roughness: 0.32, emissive: new THREE.Color(gold), emissiveIntensity: 0.06 })
+  applyArenaMaps(brass, {
+    color: 'brassColor', normal: 'brassNormal', roughness: 'brassRough',
+    normalScale: 0.5, white,
+  }, texOpts)
   const glass = new THREE.MeshPhysicalMaterial({
     color: cyan,
     metalness: 0.2,
-    roughness: 0.08,
+    roughness: 0.1,
     transparent: true,
     opacity: 0.12,
     side: THREE.DoubleSide,
     depthWrite: false,
   })
+  applyArenaMaps(glass, { normal: 'glassNormal', roughness: 'glassRough', normalScale: 0.2 }, texOpts)
   const cyanLine = new THREE.MeshBasicMaterial({ color: cyan, transparent: true, opacity: 0.42 })
   const goldLine = new THREE.MeshBasicMaterial({ color: gold, transparent: true, opacity: 0.55 })
 
@@ -153,17 +158,30 @@ export function createHaloArena({ css, quality = 'high' }) {
     mesh.receiveShadow = true
     baseGroup.add(mesh)
   }
+  const floorMat = new THREE.MeshStandardMaterial({ color: css('--a3-stage'), metalness: 0.26, roughness: 0.38 })
+  applyArenaMaps(floorMat, {
+    color: 'floorColor', normal: 'floorNormal', roughness: 'floorRough', ao: 'floorAo',
+    normalScale: 0.34, aoIntensity: 0.9, white,
+  }, texOpts)
   const floor = new THREE.Mesh(
     new THREE.CylinderGeometry(ARENA_RADIUS - 0.15, ARENA_RADIUS - 0.05, 0.12, 96),
-    new THREE.MeshStandardMaterial({ color: css('--a3-stage'), metalness: 0.52, roughness: 0.38 }),
+    floorMat,
   )
   floor.position.y = -0.27
   floor.receiveShadow = true
   baseGroup.add(floor)
   // 内圈深色玻璃平台：反射转播环的冷暖光，让看台不是一块纯黑地面。
+  const terraceMat = new THREE.MeshStandardMaterial({
+    color: css('--a3-core'), metalness: 0.28, roughness: 0.34,
+    emissive: new THREE.Color(cyan), emissiveIntensity: 0.03, side: THREE.DoubleSide,
+  })
+  applyArenaMaps(terraceMat, {
+    color: 'floorColor', normal: 'floorNormal', roughness: 'floorRough', ao: 'floorAo',
+    normalScale: 0.34, aoIntensity: 0.9, white,
+  }, texOpts)
   const terrace = new THREE.Mesh(
     new THREE.RingGeometry(6.45, 11.95, 96),
-    new THREE.MeshStandardMaterial({ color: css('--a3-core'), metalness: 0.68, roughness: 0.26, emissive: new THREE.Color(cyan), emissiveIntensity: 0.03, side: THREE.DoubleSide }),
+    terraceMat,
   )
   terrace.rotation.x = -Math.PI / 2
   terrace.position.y = -0.195
@@ -200,8 +218,23 @@ export function createHaloArena({ css, quality = 'high' }) {
   railTop.rotation.x = HALF_PI
   railTop.position.y = 0.5
   baseGroup.add(railTop)
+  // 玻璃围栏外层再叠一圈极淡的蚀刻刻线，让透明材质在暗场里有可读的玻璃质感。
+  const glassEtchMap = pickArenaTexture(textures === undefined ? undefined : textures, quality, 'glassEtch')
+  if (glassEtchMap) {
+    const railEtch = new THREE.Mesh(
+      new THREE.CylinderGeometry(ARENA_RADIUS - 0.145, ARENA_RADIUS - 0.145, 0.68, 72, 1, true),
+      new THREE.MeshBasicMaterial({
+        map: glassEtchMap, color: cyan, transparent: true, opacity: 0.24,
+        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+      }),
+    )
+    railEtch.position.y = 0.15
+    railEtch.renderOrder = 1
+    baseGroup.add(railEtch)
+  }
   const postGeo = new THREE.BoxGeometry(0.07, 0.82, 0.07)
   const postMat = new THREE.MeshStandardMaterial({ color: gold, metalness: 0.86, roughness: 0.3 })
+  applyArenaMaps(postMat, { normal: 'brassNormal', normalScale: 0.4 }, texOpts)
   const posts = new THREE.InstancedMesh(postGeo, postMat, 24)
   const dummy = new THREE.Object3D()
   for (let i = 0; i < 24; i += 1) {

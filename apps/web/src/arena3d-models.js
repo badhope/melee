@@ -4,6 +4,7 @@
 // 数据口径、轮次修正、不展示底牌等规则仍留在模型层。
 
 import * as THREE from 'three'
+import { applyArenaMaps, currentArenaTexture } from './arena3d-textures.js'
 
 const FONT = '"Noto Sans SC","Microsoft YaHei","Segoe UI",system-ui,sans-serif'
 const SPRITE_CACHE = new Map()
@@ -2168,14 +2169,17 @@ function buildCoup(group, model, { css, teamColors, registerSeat, teamForSeat })
 // 身份石碑的全息玻璃贴图：渐变、细扫描线与边框全部来自令牌色。
 const MONOLITH_CACHE = new Map()
 function monolithTexture(teamColor, css, dim) {
-  const cacheKey = `${teamColor}|${dim ? 1 : 0}`
+  const scale = Math.max(1, Math.min(2, MODEL_TEXTURE_SCALE))
+  const panelEtch = currentArenaTexture('panelEtch')
+  const cacheKey = `${scale}|${panelEtch ? 'e' : 'n'}|${teamColor}|${dim ? 1 : 0}`
   const cached = MONOLITH_CACHE.get(cacheKey)
   if (cached) return cached
   const canvas = document.createElement('canvas')
-  canvas.width = 256
-  canvas.height = 384
+  canvas.width = 256 * scale
+  canvas.height = 384 * scale
   const ctx = canvas.getContext('2d')
   ctx.clearRect(0, 0, 256, 384)
+  ctx.scale(scale, scale)
   const grad = ctx.createLinearGradient(0, 0, 0, 384)
   grad.addColorStop(0, withAlpha(teamColor, dim ? 0.34 : 0.72))
   grad.addColorStop(0.42, withAlpha(teamColor, dim ? 0.1 : 0.24))
@@ -2190,6 +2194,25 @@ function monolithTexture(teamColor, css, dim) {
     ctx.fillRect(12, y, 232, 1.2)
   }
   ctx.globalAlpha = 1
+  // 面板蚀刻底纹直接合进这张动态 Canvas：少一个透明平面 draw call，
+  // 文字仍由独立精灵绘制在前景，发亮/变色/胜者状态继续走原有材质。
+  if (panelEtch?.image) {
+    const pattern = document.createElement('canvas')
+    pattern.width = 256
+    pattern.height = 384
+    const pctx = pattern.getContext('2d')
+    pctx.drawImage(panelEtch.image, 0, 0, 256, 384)
+    pctx.globalCompositeOperation = 'multiply'
+    pctx.fillStyle = teamColor
+    pctx.fillRect(0, 0, 256, 384)
+    ctx.save()
+    rr(ctx, 5, 5, 246, 374, 15)
+    ctx.clip()
+    ctx.globalCompositeOperation = 'lighter'
+    ctx.globalAlpha = dim ? 0.1 : 0.26
+    ctx.drawImage(pattern, 0, 0)
+    ctx.restore()
+  }
   ctx.lineWidth = 3
   ctx.strokeStyle = withAlpha(teamColor, dim ? 0.32 : 0.85)
   rr(ctx, 5, 5, 246, 374, 15)
@@ -2201,7 +2224,7 @@ function monolithTexture(teamColor, css, dim) {
   ctx.fillRect(22, 356, 212, 5)
   const texture = pixelTexture(canvas)
   texture.userData = { shared: true }
-  if (MONOLITH_CACHE.size < 16) MONOLITH_CACHE.set(cacheKey, texture)
+  if (MONOLITH_CACHE.size < 32) MONOLITH_CACHE.set(cacheKey, texture)
   return texture
 }
 
@@ -2255,24 +2278,40 @@ export function createArenaPod({
   const gold = css('--a3-gold')
 
   // 底座：黑曜石台阶 + 黄铜包边 + 队伍色内圈。
+  const white = css('--a3-white')
+  const bottomMat = new THREE.MeshStandardMaterial({ color: css('--a3-pod'), metalness: 0.42, roughness: 0.36, emissive: teamObj, emissiveIntensity: dim ? 0.01 : 0.07 })
+  applyArenaMaps(bottomMat, {
+    color: 'floorColor', normal: 'floorNormal', roughness: 'floorRough',
+    normalScale: 0.3, white,
+  })
   const bottom = new THREE.Mesh(
     new THREE.CylinderGeometry(0.9, 1.04, 0.24, 36),
-    new THREE.MeshStandardMaterial({ color: css('--a3-pod'), metalness: 0.78, roughness: 0.32, emissive: teamObj, emissiveIntensity: dim ? 0.01 : 0.07 }),
+    bottomMat,
   )
   bottom.position.y = 0.12
   bottom.castShadow = true
   bottom.receiveShadow = true
   pod.add(bottom)
+  const upperMat = new THREE.MeshStandardMaterial({ color: css('--a3-stage'), metalness: 0.42, roughness: 0.38, emissive: teamObj, emissiveIntensity: dim ? 0.01 : 0.1 })
+  applyArenaMaps(upperMat, {
+    color: 'floorColor', normal: 'floorNormal', roughness: 'floorRough',
+    normalScale: 0.28, white,
+  })
   const upper = new THREE.Mesh(
     new THREE.CylinderGeometry(0.78, 0.9, 0.13, 36),
-    new THREE.MeshStandardMaterial({ color: css('--a3-stage'), metalness: 0.62, roughness: 0.34, emissive: teamObj, emissiveIntensity: dim ? 0.01 : 0.1 }),
+    upperMat,
   )
   upper.position.y = 0.3
   upper.receiveShadow = true
   pod.add(upper)
+  const rimMat = new THREE.MeshStandardMaterial({ color: gold, metalness: 0.72, roughness: 0.26, emissive: new THREE.Color(gold), emissiveIntensity: dim ? 0.02 : 0.15 })
+  applyArenaMaps(rimMat, {
+    color: 'brassColor', normal: 'brassNormal', roughness: 'brassRough',
+    normalScale: 0.42, white,
+  })
   const rim = new THREE.Mesh(
     new THREE.TorusGeometry(0.82, 0.044, 8, 48),
-    new THREE.MeshStandardMaterial({ color: gold, metalness: 0.9, roughness: 0.26, emissive: new THREE.Color(gold), emissiveIntensity: dim ? 0.02 : 0.15 }),
+    rimMat,
   )
   rim.rotation.x = HALF_PI
   rim.position.y = 0.22
@@ -2331,6 +2370,7 @@ export function createArenaPod({
       emissive: teamObj,
       emissiveIntensity: dim ? 0.035 : active || responder ? 0.42 : 0.18,
     })
+    applyArenaMaps(slabMat, { normal: 'panelNormal', normalScale: 0.32 })
     const slab = new THREE.Mesh(slabGeo, slabMat)
     slab.position.y = 1.15
     monolith.add(slab)

@@ -12,6 +12,7 @@ import { installFatalHandlers } from './fatal.js'
 import { buildArenaScene } from './arena3d-scenes.js'
 import { buildSpecialScene, createArenaPod, CAMERA_YAW, SPECIAL_FOCUS_Y, SPECIAL_SCENE_SIZES, setModelTextureScale, spriteCacheStats } from './arena3d-models.js'
 import { createHaloArena } from './arena3d-arena.js'
+import { loadArenaTexturePack, setArenaTexturePack, setArenaTextureLevel, arenaTextureStatus } from './arena3d-textures.js'
 import { QUALITY_MODES, normalizeQualityMode, qualityEnvFromBrowser, qualitySettings, resolveQuality } from './arena3d-quality.js'
 
 installFatalHandlers()
@@ -21,6 +22,7 @@ configure()
 
 const params = new URLSearchParams(location.search)
 const matchId = params.get('match') || localStorage.getItem('melee.currentMatch') || ''
+const texturesDisabled = ['0', 'off', 'false'].includes(String(params.get('textures') || '').toLowerCase())
 const stageHost = el('arenaStage')
 const WHITE_GLYPHS = new Set(['♔', '♕', '♖', '♗', '♘', '♙'])
 const BLACK_GLYPHS = new Set(['♚', '♛', '♜', '♝', '♞', '♟'])
@@ -46,6 +48,8 @@ let abstractGroup = null
 let abstractLabel = null
 let specialGroup = null
 let arenaShell = null
+let arenaTexturePack = null
+let arenaTextureLoadMs = 0
 const seatAnchors = new Map()
 let focusedSeatIndex = null
 let playerSeatMap = []
@@ -180,8 +184,7 @@ function initThree() {
   setupArenaExtras()
   attachQualityControl()
   applyRenderQuality(initialQualityMode(), { persist: false, rebuild: false })
-  arenaShell = createHaloArena({ css, quality: qualityLevel })
-  scene.add(arenaShell.group)
+  // 环穹外壳在 loadMatch 里等贴图包就绪后再挂载，避免无贴图闪一下再重编译。
   // 用户一上手拖动/滚轮就取消正在进行的镜头补间，避免和手势抢镜头。
   renderer.domElement.addEventListener('pointerdown', () => { cameraTweenToken += 1; cameraTween = null })
   renderer.domElement.addEventListener('wheel', () => { cameraTweenToken += 1; cameraTween = null }, { passive: true })
@@ -264,6 +267,7 @@ function applyRenderQuality(mode, { persist = true, rebuild = true } = {}) {
     }
   }
   setModelTextureScale(qualityProfile.textureScale)
+  setArenaTextureLevel(qualityLevel)
   if (stageHost) {
     stageHost.dataset.quality = qualityLevel
     stageHost.dataset.qualityMode = qualityMode
@@ -279,11 +283,23 @@ function applyRenderQuality(mode, { persist = true, rebuild = true } = {}) {
   }
   syncQualitySelect()
   if (rebuild && !loading) {
-    // 纹理超采样倍率随档位变化：强制重建当前场景，让新生成的文字精灵变清晰。
+    // 纹理超采样倍率与贴图档随画质变化：重建环穹外壳与当前场景，让贴图/文字同步切换。
     lastSceneKey = ''
     lastBoardKey = ''
+    mountArenaShell()
     sync()
   }
+}
+
+/** 挂载或按画质重建环穹擂台外壳；旧外壳只释放自己的几何/材质，不释放共享贴图。 */
+function mountArenaShell() {
+  if (arenaShell) {
+    scene.remove(arenaShell.group)
+    arenaShell.dispose?.()
+    arenaShell = null
+  }
+  arenaShell = createHaloArena({ css, quality: qualityLevel, textures: arenaTexturePack })
+  scene.add(arenaShell.group)
 }
 
 function attachQualityControl() {
@@ -317,6 +333,9 @@ function exposeDebugApi() {
         canvasHeight: renderer?.domElement?.height || 0,
         spriteCache: spriteCacheStats(),
       }
+    },
+    get textures() {
+      return { ...arenaTextureStatus(), loadMs: arenaTextureLoadMs }
     },
     get stats() {
       if (!renderer) return null
@@ -385,6 +404,18 @@ async function loadMatch() {
     if (sceneInfo.finished) view.status = 'ended'
     else if (sceneInfo.status === 'live' && view.status === 'waiting') view.status = 'live'
     lastBoardKey = ''
+    const textureStart = performance.now()
+    if (texturesDisabled) {
+      arenaTexturePack = null
+    } else {
+      arenaTexturePack = await Promise.race([
+        loadArenaTexturePack(),
+        new Promise((resolve) => { setTimeout(() => resolve(null), 6000) }),
+      ])
+    }
+    arenaTextureLoadMs = Math.round(performance.now() - textureStart)
+    setArenaTexturePack(arenaTexturePack, qualityLevel)
+    mountArenaShell()
     loading = false
     sync()
     attachCoachForm()

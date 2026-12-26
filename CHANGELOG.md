@@ -4,6 +4,24 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 The full history, including the early 0.x builds, lives in the [Chinese archive](docs/zh-CN/CHANGELOG.md). This file keeps the releases a reader is most likely to care about.
 
+## [1.19.2] — 2026-12-27
+
+### Added
+
+- **Halo Arena HD texture pack — four material families, twelve generated maps baked into colour / normal / roughness / static AO.**
+  - New `apps/web/src/arena3d-textures.js` loads `apps/web/assets/arena/*.jpg` (12 files, 2.07 MB): brushed brass (colour / normal / roughness), obsidian floor + terrace (colour / normal / roughness / static AO), etched glass rail (colour etch / normal / roughness, 16× wrapped around the rail) and holographic monolith panel etch / normal.
+  - The static AO map is baked from permanent arena geometry (central table contact, inner brass/glass ring seams, step edge, 24 rail posts, outer rim); normal and roughness maps are derived from 1536 px generated HD material sources. All maps stay same-origin under CSP `img-src 'self' data:`.
+  - Quality tiers: **high** applies all 12 maps; **medium** applies base colour + roughness + AO + glass/panel etch (7 maps, normal maps skipped); **low** keeps the procedural materials with zero extra texture sampling. Changing quality rebuilds the shell and pods with shared pack textures marked `userData.shared` so scene rebuilds do not release them.
+  - Monolith dynamic Canvas doubles to 512×768 on high, composites the tinted panel etch into the same Canvas (no extra transparent plane; team colours, active/winner glow and name sprites stay live); the glass rail gets an additive etched overlay; floor, terrace, pod bases/upper/rim and rail posts receive PBR maps by tier.
+  - Debug / benchmark hooks: `?textures=0|off|false` disables the pack for A/B runs; `window.__arena3dDebug.textures` reports the active level, loaded / applied / expected keys and load milliseconds.
+- Tests: `services/match/tests/test_halo_textures.py` — 4 contracts covering asset dimensions and the 2.5 MB budget, manifest / tier / PBR wiring and no hard-coded colours, shell / pod / lifecycle integration, and same-origin serving plus CSP; `test_halo_arena.py` updated for the textured shell signature.
+
+### Changed
+
+- Measured in headless Chromium / SwiftShader at 1440×900 on the ended Coup scene (interleaved A/B, median of 2 trials): draw calls 146 → 148 (+2), triangles 41,370 → 41,658 (+288, +0.7%), GPU texture objects 23 → 34 on high (+11) and 23 → 29 on medium (+6), 21 → 21 on low; 12 texture requests total 2,068,142 bytes with local pack load 101–208 ms. Software-renderer FPS: high 0.47 → 0.33, medium 1.61 → 0.94; low uses the identical procedural pipeline and its 2.08 vs 1.73 spread is measurement noise. High/medium PBR sampling costs software FPS; low remains the zero-extra-sampling performance tier.
+- Chromium checks on Coup live/ended/close-up, Chess, Twenty Questions and mobile Coup/Chess/Tic-Tac-Toe: zero page errors, zero horizontal overflow; runtime quality switching medium → high → low → medium keeps applied maps in sync (12 / 0 / 7).
+- No Windows binary was rebuilt; the installer stays unsigned until a code-signing certificate is issued.
+
 ## [1.19.1] — 2026-12-26
 
 ### Added

@@ -48,7 +48,8 @@ def test_arena3d_wires_halo_shell_fx_and_in_loop_camera_tween():
     js = read(SRC / "arena3d.js")
     assert "import { createHaloArena } from './arena3d-arena.js'" in js
     assert "createArenaPod" in js
-    assert "arenaShell = createHaloArena({ css, quality: qualityLevel })" in js
+    assert "arenaShell = createHaloArena({ css, quality: qualityLevel, textures: arenaTexturePack })" in js
+    assert "mountArenaShell()" in js
     assert "arenaShell?.update(now)" in js
     assert "stepCameraTween(now)" in js
     assert "stepCameraTween" in js and "cameraTween = {" in js

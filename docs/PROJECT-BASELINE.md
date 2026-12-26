@@ -2,8 +2,8 @@
 
 > 这是全团队唯一的信息锚点。基线版本以远程 `main` 已发布的提交为准；工作树里的未提交改动只能标为“进行中”，不能写成已交付。
 >
-> 远端基线：tag `v1.19.1`（环穹擂台：3D 赛场按概念图重建，含悬浮玻璃环形擂台、黄铜转播环、身份石碑选手舱、思考光束、交锋护盾与座位反打近景；发布提交以 tag 为准，精确 hash 以 `git rev-parse v1.19.1` 为准）
-> 基线日期：2026-12-26
+> 远端基线：tag `v1.19.2`（环穹擂台高清质感贴图包：拉丝黄铜 / 黑曜石地面 / 蚀刻玻璃 / 身份石碑四类 12 张生成式高清贴图、法线/粗糙度与静态 AO 烘焙，高/中/低画质分档；发布提交以 tag 为准，精确 hash 以 `git rev-parse v1.19.2` 为准）
+> 基线日期：2026-12-27
 > 维护规则：每次发版同时更新本文件、`CHANGELOG.md` 与 `services/match/version.py`；三处版本必须一致。
 
 ## 1. 当前核心状态
@@ -11,8 +11,8 @@
 | 项 | 当前值 | 说明 |
 |---|---|---|
 | 产品定位 | AI 原生可视化对抗观赛平台 | 不是模型排行榜，也不是通用评测集；核心是“一场对抗如何发生、为什么发生、教练能否改变它” |
-| 已发布版本 | `1.19.1` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v1.19.1` 已同步；在 1.19.0（Coup 政变 34 个 live 赛制 + Matchday Editorial 界面）基础上，按概念图重建「环穹擂台」3D 赛场：悬浮玻璃环形擂台、16 段黄铜转播环、黑曜石/黄铜选手舱与全息身份石碑、思考光束、Coup 质疑/阻挡交锋护盾、点击 3D 座位或名单反打近景、顶视/广播机位重适配、透明画布叠深空渐变；未重打 Windows 二进制，安装包仍未签名 |
-| 工作树状态 | clean | 1.19.1 发布后工作树 clean |
+| 已发布版本 | `1.19.2` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v1.19.2` 已同步；在 1.19.1「环穹擂台」基础上加入高清质感贴图包：拉丝黄铜、黑曜石地面/环台、蚀刻玻璃围栏、全息身份石碑面板四类 12 张生成式高清贴图（2.07 MB），含法线 / 粗糙度 / 静态 AO 烘焙，high 12 张、medium 7 张、low 程序化回退；无贴图采样低画质路径、`?textures=off` A/B 入口与 `__arena3dDebug.textures` 诊断；未重打 Windows 二进制，安装包仍未签名 |
+| 工作树状态 | clean | 1.19.2 发布后工作树 clean |
 | 运行时 | Python 3.12 / FastAPI / SQLite / SSE | 单进程可跑，Windows 安装包与 Linux 服务同一套代码 |
 | 前端 | 零构建静态页 + REST/SSE | `apps/web/` 直接挂服务根路径，无 npm 运行时依赖 |
 | 事件真相 | append-only event log | 直播、回放、战报、导播、OBS、嵌入页共用同一份事件流；引擎不决定画面 |
@@ -22,6 +22,7 @@
 | 1.14.0 门禁 | 1316 passed / 1 skipped | 行覆盖 93.00%、分支 85.37%；审计 49/49（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0、韧性 15/0、前端 42/42；ruff/bandit/许可证/契约/CVE/Docker 通过 |
 | 1.19.0 gate | 1498 passed / 1 skipped | Lines 92.66%, branches 85.41%; UI audit 49/49 (Chromium; Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 20/0, acceptance 38/0 (34 games), resilience 15/0, frontend 54/54; ruff/bandit/licenses/contract/CVE/Docker passed |
 | 1.19.1 gate | 1504 passed / 1 skipped | Lines 92.64%, branches 85.39%; UI audit 49/49 (Chromium; Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 20/0, acceptance 38/0 (34 games), resilience 15/0, frontend 54/54; ruff/bandit/licenses/contract/CVE/Docker passed |
+| 1.19.2 gate | 1509 passed / 1 skipped | Lines 92.64%, branches 85.39%; UI audit 49/49 (Chromium; Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 20/0, acceptance 38/0 (34 games), resilience 15/0, frontend 54/54; ruff/bandit/licenses/contract/CVE/Docker passed |
 | 1.18.0 门禁 | 1463 passed / 1 skipped | 行覆盖 92.48%、分支 85.19%；审计 49/49（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0（33 个赛制）、韧性 15/0、前端 53/53；ruff/bandit/许可证/契约/CVE/Docker 通过 |
 | 1.17.0 门禁 | 1423 passed / 1 skipped | 行覆盖 92.67%、分支 85.29%；审计 49/49（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0（30 个赛制）、韧性 15/0、前端 53/53；ruff/bandit/许可证/契约/CVE/Docker 通过 |
 | 1.16.0 门禁 | 1377 passed / 1 skipped | 行覆盖 92.85%、分支 85.22%；审计 49/49（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 巡检通过、验收 38/0（27 个赛制）、韧性 15/0、前端 50/50；ruff/bandit/许可证/契约/CVE/Docker 通过 |
@@ -159,6 +160,13 @@
 | 维护 | 全量门禁与三平台同步 | 每次发版必跑 | `scripts/verify_all.sh` 全绿；版本、双语 CHANGELOG、ROADMAP、基线、验收包同一批同步 |
 
 ## 4. 迭代规划路线图
+
+### 1.19.2 — 环穹擂台高清质感贴图包（2026-12-27）
+
+- 新增 `apps/web/src/arena3d-textures.js` 与 `apps/web/assets/arena/`：12 张生成式高清材质图（2.07 MB），拉丝黄铜（色彩/法线/粗糙度）、黑曜石地面与环台（色彩/法线/粗糙度/静态 AO）、蚀刻玻璃围栏（蚀刻/法线/粗糙度，16× 圆周重复）、全息石碑面板（蚀刻/法线）。
+- 静态 AO 按永久几何烘焙（中央桌台、内环切缝、台阶、24 根围栏立柱、外缘）；high 应用 12 张、medium 7 张（跳过法线）、low 0 张保持程序化；`userData.shared` 保护共享贴图；高画质身份石碑动态 Canvas 512×768 并把按队伍色染色的面板蚀刻合进同图，去掉额外透明平面。
+- 实测（Chromium/SwiftShader 1440×900，Coup 终局 A/B 中位数）：draw calls 146→148、三角面 41,370→41,658、GPU 纹理对象 23→34（high）/29（medium）/21（low）、贴图加载 101–208 ms；软件渲染 FPS high 0.47→0.33、medium 1.61→0.94、low 同管线噪声 2.08 对 1.73；移动端与多赛制零页面报错、零横向溢出。
+- 新增 `services/match/tests/test_halo_textures.py` 4 条契约；`test_halo_arena.py` 更新外壳签名；`?textures=off` 与 `window.__arena3dDebug.textures` 支持性能对比；全量门禁见 1.19.2 行。
 
 ### 1.19.1 — 环穹擂台：3D 赛场按概念图重建（2026-12-26）
 

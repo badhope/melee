@@ -6,7 +6,7 @@ Every item here has a **checkable acceptance criterion**. If you cannot test it,
 
 Versioning is [semantic](https://semver.org/): the current release line is **1.x**. A minor bump adds capability without breaking the event contract; a major bump would change the event schema or the API in a way existing clients cannot follow.
 
-## Where it stands after 1.19.1
+## Where it stands after 1.19.2
 
 The live loop is complete: rules → agents and coach → append-only log → 2D/3D watch, director, recap, clips and share surfaces. What remains is product closure around that loop. This table is the working map; the release column is the plan below.
 
@@ -14,7 +14,7 @@ The live loop is complete: rules → agents and coach → append-only log → 2D
 |---|---|---|---|
 | Rules, games & imports | 34 verified games (Coup added in 1.19.0; Clobber, Five in a Row and Chess Openings in 1.18.0), legal-move checks, imports and external agents | Go, Stratego, Catan, Dark Hex, Diplomacy and remaining benchmark gaps; tournament formats beyond round-robin, reusable rosters, multi-table scheduling | 1.24 |
 | Agents & coach | Scripted bots, BYOK protocols, HTTPAgent, MCP/A2A, live coach | Preflight doctor, per-match cost/latency insights, redacted diagnostic bundle | 1.23 |
-| Watch & 3D | All 34 games have 2D + 3D views (Coup adds a dedicated podium round table); auto/low/medium/high quality tiers; HiDPI supersampling, on-demand shadows, hidden-tab pause, instanced board tiles and battleship tiles, cached 3D text sprites | Full LOD/pooling, mobile 3D touch gestures, 30-minute soak and load baseline | 1.21 |
+| Watch & 3D | All 34 games have 2D + 3D views (Coup adds a dedicated podium round table); Halo Arena HD texture pack (1.19.2): 12 maps / baked static AO / high-medium-low tiers; HiDPI supersampling, on-demand shadows, hidden-tab pause, instanced board tiles and battleship tiles, cached 3D text sprites | Full LOD/pooling, mobile 3D touch gestures, 30-minute soak and load baseline | 1.21 |
 | Replay & distribution | Highlights, share cards, OG pages, embed page, OBS overlay | Link to an exact event, vertical captioned clips, versioned embed SDK | 1.22 |
 | Seasons & operations | Round-robin season, timed starts, archive, scheduler | Knockout and Swiss formats, concurrency cap, team snapshots | 1.24 |
 | Ops & observability | Auth, quotas, rate limits, metrics, tracing, backup script | Alert rules and dashboard, restore drill, shared media lifecycle, load baseline | 1.25 |
@@ -156,6 +156,17 @@ These are decisions, not backlog. Re-adding them needs a new rationale.
 - Season points for multi-team formats — the standings model assumes two sides.
 
 ## Released
+
+### 1.19.2 — 2026-12-27
+
+**Halo Arena HD texture pack: generated HD materials on real 3D geometry.**
+
+| Item | Acceptance | Result |
+|---|---|---|
+| Texture pack | Four material families — brushed brass, obsidian floor/terrace, etched glass rail, holographic monolith panel — with colour / normal / roughness and baked static AO; no extra CDN or CSP relaxation | 12 JPG maps (2.07 MB) in `apps/web/assets/arena/`; AO baked from permanent arena geometry; four contracts in `test_halo_textures.py`; same-origin serving verified |
+| Quality tiers & live state | High applies all 12 maps, medium 7, low stays procedural; runtime quality switches rebuild cleanly; dynamic names, team colours, active/winner glow remain real 3D/canvas state | `arena3d-textures.js` manifest + tiers; monolith Canvas 512×768 on high with tinted etch composited inline; Chromium quality switch medium→high→low→medium yields 12/0/7 applied maps with zero errors; `?textures=off` and `__arena3dDebug.textures` for A/B |
+| Performance | Report real draw calls, triangles, texture objects, load time and software-render FPS with an honest caveat | Calls 146→148, triangles +0.7%, textures 23→34 high / 23→29 medium / 21→21 low, pack load 101–208 ms; SwiftShader FPS high 0.47→0.33, medium 1.61→0.94, low identical-pipeline noise 2.08 vs 1.73; mobile 390×844 Coup/Chess/Tic-Tac-Toe zero overflow |
+| Gate | Full suite green and docs synced | See the 1.19.2 row in PROJECT-BASELINE |
 
 ### 1.19.1 — 2026-12-26
 
