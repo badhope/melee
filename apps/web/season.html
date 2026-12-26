@@ -8,77 +8,79 @@
 <script src="./src/theme-boot.js"></script>
 <link rel="stylesheet" href="./src/theme.css">
 <style>
-.board{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,.9fr);gap:16px;margin-top:16px}
-@media (max-width:900px){.board{grid-template-columns:minmax(0,1fr)}}
-/* 积分榜每列都是定宽，窄屏下把网格轨道压到 min-content 会撑出横向滚动。 */
+.wrap{max-width:1320px;padding:30px 48px 64px}
+.season-kicker{font-family:var(--mono);font-size:9px;letter-spacing:.12em;color:var(--faint);text-transform:uppercase;display:flex;align-items:center;gap:9px}
+.season-kicker::before{content:"";width:20px;height:1px;background:currentColor;display:inline-block;opacity:.7}
+#title{font-family:var(--serif);font-size:clamp(36px,4.4vw,56px);font-weight:900;line-height:1.08;letter-spacing:-.045em;margin:10px 0 8px!important}
+#subtitle{font-size:13px;color:var(--faint)}
+#btnNewSeason,#btnRun{height:40px;padding:0 18px;font-size:12.5px}
+#nextUp{margin-top:16px!important;padding:11px 16px!important;border:1px solid var(--line);border-left:3px solid var(--b);border-radius:8px;background:var(--panel-2);display:flex;align-items:center;gap:8px}
+.season-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin-top:18px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.skpi{padding:12px 20px 11px;border:0;border-right:1px solid var(--line);border-radius:0;background:transparent}
+.skpi:first-child{padding-left:0}
+.skpi:last-child{border-right:0}
+.skpi b{display:block;font-family:var(--serif);font-size:32px;font-weight:700;line-height:1.2;letter-spacing:-.025em;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.skpi span{display:block;font-family:var(--mono);font-size:8px;letter-spacing:.09em;text-transform:uppercase;color:var(--faint);margin-top:2px}
+.board{display:grid;grid-template-columns:minmax(0,1fr) 390px;gap:40px;margin-top:20px}
+@media (max-width:960px){.board{grid-template-columns:1fr;gap:24px}}
 .board > div{min-width:0}
-.board .card{min-width:0}
-.rank{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line-soft)}
-.rank:last-child{border-bottom:none}
-.rank .no{width:26px;font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums}
-.rank .no.top{color:var(--b);font-weight:800}
-.rank .nm{flex:1;color:var(--txt);font-weight:600;font-size:13.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rank .bar{width:110px;height:5px;border-radius:3px;background:var(--track);overflow:hidden;flex:none}
-.rank .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--a),var(--a-hover))}
-.rank .w{width:30px;text-align:right;color:var(--ok);font-variant-numeric:tabular-nums}
-.rank .l{width:30px;text-align:right;color:var(--bad);font-variant-numeric:tabular-nums}
-.rank .r{width:58px;text-align:right;color:var(--dim);font-variant-numeric:tabular-nums;font-size:12.5px}
-.thead{display:flex;gap:12px;font-size:10px;letter-spacing:.1em;color:var(--faint);text-transform:uppercase;padding-bottom:8px;border-bottom:1px solid var(--line-soft)}
+.board .card{min-width:0;background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none;padding:14px 0 0}
+.board .card h2{font-family:var(--serif);font-size:20px;font-weight:800;margin-bottom:10px}
+#standings{min-height:80px}
+.thead{display:flex;gap:12px;font-family:var(--mono);font-size:8px;letter-spacing:.08em;color:var(--faint);text-transform:uppercase;padding:0 8px 8px;border-bottom:1px solid var(--line)}
 .thead span:nth-child(1){width:26px}
 .thead span:nth-child(2){flex:1}
 .thead span:nth-child(3){width:110px;flex:none}
 .thead span:nth-child(4),.thead span:nth-child(5){width:30px;text-align:right}
 .thead span:nth-child(6){width:58px;text-align:right}
-.fixture{display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid var(--line-soft);font-size:12.5px;color:var(--dim);border-radius:6px}
-.fixture:hover{background:var(--panel-2)}
-.fixture:last-child{border-bottom:none}
-.fixture .rd{width:38px;color:var(--faint);font-size:11px;flex:none}
-.fixture .vs{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.fixture .when{font-size:11px;color:var(--faint);flex:none}
-.fixture.played{opacity:.55}
-.season-list{display:flex;flex-direction:column;gap:8px}
-.season-item{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:10px;border:1px solid var(--line);
-  background:var(--panel);cursor:pointer;transition:border-color .15s;text-align:left}
+.rank{display:flex;align-items:center;gap:12px;padding:10px 8px;border-bottom:1px solid var(--line);border-radius:0}
+.rank:last-child{border-bottom:0}
+.rank .no{width:30px;font-family:var(--serif);font-size:20px;font-weight:700;color:var(--faint);font-variant-numeric:tabular-nums}
+.rank .no.top{color:var(--b)}
+.rank .nm{flex:1;color:var(--txt);font-family:var(--serif);font-size:17px;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rank .bar{width:110px;height:3px;border-radius:99px;background:var(--track);overflow:hidden;flex:none}
+.rank .bar i{display:block;height:100%;background:var(--a)}
+.rank .w{width:28px;text-align:right;color:var(--ok);font-family:var(--mono);font-size:10.5px;font-variant-numeric:tabular-nums}
+.rank .l{width:28px;text-align:right;color:var(--bad);font-family:var(--mono);font-size:10.5px;font-variant-numeric:tabular-nums}
+.rank .r{width:58px;text-align:right;color:var(--dim);font-family:var(--mono);font-size:10px;font-variant-numeric:tabular-nums}
+#fixtures{max-height:390px!important;overflow:auto;padding-right:4px}
+.fixtures{display:grid;grid-template-columns:1fr;gap:7px}
+.fcard{display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:7px;border:1px solid var(--line);background:var(--panel);font-size:11.5px;color:var(--dim);box-shadow:none}
+.fcard.played{opacity:.52}
+.fcard .rd{flex:none;font-family:var(--mono);font-size:8px;letter-spacing:.06em;color:var(--faint);border:1px solid var(--line);border-radius:5px;padding:2px 6px}
+.fcard .vs{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--txt);font-family:var(--serif);font-size:14px;font-weight:600}
+.fcard .vs b{color:var(--ok);font-weight:700}
+.fcard .when{flex:none;font-family:var(--mono);font-size:8.5px;color:var(--faint)}
+.season-list{display:flex;flex-direction:column;gap:7px}
+.season-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:7px;border:1px solid var(--line);background:var(--panel);cursor:pointer;text-align:left;box-shadow:none}
 .season-item:hover{border-color:var(--line-strong)}
 .season-item.on{border-color:var(--a);box-shadow:inset 2px 0 0 var(--a)}
-.season-item .n{font-size:13.5px;font-weight:650;color:var(--txt)}
-.season-item .m{font-size:11px;color:var(--faint);margin-top:2px}
-.season-item .p{margin-left:auto;font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums}
-.progress{height:4px;border-radius:2px;background:var(--track);overflow:hidden;margin-top:8px}
+.season-item .n{font-family:var(--serif);font-size:16px;font-weight:700;color:var(--txt)}
+.season-item .m{font-size:9.5px;color:var(--faint);margin-top:1px;font-family:var(--mono)}
+.season-item .p{margin-left:auto;font-family:var(--mono);font-size:9px;color:var(--dim);font-variant-numeric:tabular-nums}
+.progress{height:2px;border-radius:2px;background:var(--track);overflow:hidden;margin-top:6px}
 .progress i{display:block;height:100%;background:var(--a)}
-.rival{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line-soft);font-size:12.5px;color:var(--dim)}
+.rival{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line-soft);font-size:11.5px;color:var(--dim)}
 .rival:last-child{border-bottom:none}
-.rival .score{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--txt)}
-/* 窄屏：积分榜的定宽列会把选手名挤成一条竖线，这里压缩条形图与列宽。
-   注意必须写在 .rank 规则之后——同优先级下后写的胜出。 */
-@media (max-width:520px){
-  .rank{gap:8px}
+.rival .score{margin-left:auto;font-family:var(--mono);font-size:10px;font-variant-numeric:tabular-nums;color:var(--txt)}
+.muted{font-size:11.5px}
+@media (max-width:860px){
+  .wrap{padding:18px 16px 52px}
+  #title{font-size:36px}
+  .season-kpis{grid-template-columns:repeat(2,1fr);border-bottom:0}
+  .skpi{padding:11px 12px;border-bottom:1px solid var(--line)}
+  .skpi:nth-child(odd){padding-left:0;border-right:1px solid var(--line)}
+  .skpi:nth-child(even){border-right:0}
+  .skpi b{font-size:25px}
+  .rank{gap:8px;padding:9px 4px}
   .rank .bar{width:48px}
-  .rank .w,.rank .l{width:22px}
-  .rank .r{width:44px;font-size:11.5px}
-  .thead{gap:8px}
+  .rank .w,.rank .l{width:20px}
+  .rank .r{width:42px;font-size:9px}
+  .thead{gap:8px;padding:0 4px 8px}
   .thead span:nth-child(3){width:48px}
-  .thead span:nth-child(4),.thead span:nth-child(5){width:22px}
-  .thead span:nth-child(6){width:44px}
+  .thead span:nth-child(4),.thead span:nth-child(5){width:20px}
+  .thead span:nth-child(6){width:42px}
 }
-/* 赛季 KPI：赛季页原先只有一行副标题文字，关键数字都埋在积分榜里 */
-.season-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:16px}
-@media (max-width:760px){.season-kpis{grid-template-columns:repeat(2,1fr)}}
-.skpi{padding:13px 15px;border-radius:12px;border:1px solid var(--line);background:linear-gradient(180deg,var(--card-top),var(--card-bottom))}
-.skpi b{display:block;font-size:22px;font-weight:750;font-variant-numeric:tabular-nums;letter-spacing:-.02em;
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.skpi span{font-size:10.5px;color:var(--faint);letter-spacing:.08em}
-/* 赛程卡片：一场一张，比平铺行更容易一眼看出"哪场没打" */
-.fixtures{display:grid;grid-template-columns:1fr;gap:8px}
-.fcard{display:flex;align-items:center;gap:10px;padding:11px 13px;border-radius:10px;border:1px solid var(--line);
-  background:var(--panel);font-size:12.5px;color:var(--dim)}
-.fcard.played{opacity:.58}
-.fcard .rd{flex:none;font-size:10px;letter-spacing:.1em;color:var(--faint);border:1px solid var(--line);
-  border-radius:5px;padding:2px 6px}
-.fcard .vs{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--txt)}
-.fcard .vs b{color:var(--ok);font-weight:600}
-.fcard .when{flex:none;font-size:11px;color:var(--faint)}
-.fcard.todo{border-color:var(--line)}
 </style>
 </head>
 <body>
@@ -86,7 +88,7 @@
 <div class="wrap">
   <div style="display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap">
     <div>
-      <div class="muted" style="letter-spacing:.2em;font-size:10.5px">SEASON</div>
+      <div class="season-kicker">SEASON · ROUND ROBIN</div>
       <h1 id="title" style="margin-top:6px" data-i18n="season.heading">Season</h1>
       <p class="muted" id="subtitle" style="margin-top:4px" data-i18n="season.loading">Loading…</p>
     </div>

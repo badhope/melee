@@ -42,6 +42,7 @@ ROSTERS: dict[str, dict[str, list[str]]] = {
         "clobber": ["夹击", "反吃"],
         "five-in-a-row": ["连珠", "冲四"],
         "chess-openings": ["开局", "变例"],
+        "coup": ["公爵", "刺客", "队长", "大使"],
     },
     "en": {
         "twenty-questions": ["Grey Falcon", "Inkstone"],
@@ -77,6 +78,7 @@ ROSTERS: dict[str, dict[str, list[str]]] = {
         "clobber": ["Pincer", "Recapture"],
         "five-in-a-row": ["Fiveline", "Open Four"],
         "chess-openings": ["Opening", "Variation"],
+        "coup": ["Duke", "Assassin", "Captain", "Ambassador"],
     },
 }
 

@@ -4,6 +4,33 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 The full history, including the early 0.x builds, lives in the [Chinese archive](docs/zh-CN/CHANGELOG.md). This file keeps the releases a reader is most likely to care about.
 
+## [1.19.0] — 2026-12-26
+
+### Added
+
+- **Non-chess headliner: Coup (`coup`) — a 3–6 player hidden-identity bluffing tabletop game, bringing the registry to 34 live games.**
+  - Native deterministic engine `services/match/engine/coup.py`: 15 cards (3 each of Duke, Assassin, Captain, Ambassador, Contessa), 2 coins + 2 hidden influence cards per player, seat order rotated by seed; actions `[income] [foreign_aid] [tax] [exchange] [coup T] [assassinate T] [steal T]`, responses `[pass] [challenge]`, blocks `[block ROLE]`, losses `[reveal idx]`, exchanges `[keep ROLE ...]`; tax +3, coup −7, assassinate −3, steal up to 2; forced coup at ≥10 coins; last player with unrevealed cards wins; 400-turn fallback ranks by remaining cards and coins.
+  - Hidden-information boundary: `public_state().gameState.hands` exposes `role: null` for hidden cards (showdown reveal only when the game ends); `observe()` gives only the viewer's real hand; `thought_visibility` keeps thoughts private.
+  - Default `CoupAgent` (deterministic, zero illegal moves across 3/4/6-player simulations), prompt profile, bilingual labels, theme `--game-34` / glyph `♛`, demo rosters and acceptance checks (34 games).
+- **Dedicated Coup 3D arena table and 2D watch table**: circular table with a deck stack and remaining count, per-seat coins, role-coloured revealed cards, colour-coded seat podiums, active/responder halos, phase headlines (claim / challenge / block / lose / exchange / over) and a final showdown reveal; hidden cards use compact backs with no duplicated label clutter; the 390×844 six-seat 2D layout is checked with zero horizontal overflow.
+- Tests: `services/match/tests/test_coup.py` (20 engine, agent, hidden-information, elimination, forfeit, phase-window and deck-reshuffle tests); `apps/web/test/arena3d-scenes.test.mjs` adds a Coup scene-model test (frontend 54 tests); Chromium smoke covers live and ended 2D/3D plus the six-seat mobile view.
+- **Matchday Editorial interface redesign — light day-session paper by default, night-broadcast dark theme one click away.**
+  - New light-first theme tokens (warm paper `#F2EDE3`, ink serif headlines, deep green accent) and a midnight broadcast dark theme; rewritten top bar, buttons, cards and editorial typography in `theme.css`; homepage, watch page, 3D arena, season, recap, director and admin pages all restyled with preserved functional hooks.
+  - `apps/web/src/mini-stage.js`: zero-dependency Three.js mini stage shared by the homepage hero and an on-demand 3D pane on the watch page. Drag to orbit, wheel / `+` `-` to zoom, arrow keys, double-click reset, DPR capped at 1.5 (1.25 on coarse pointers), IntersectionObserver + `visibilitychange` pause, reduced-motion static frame, WebGL fallback, `dispose()` and `window.__meleeHero3d.stats()` metrics (60 draw calls / 12.9k triangles for the default four-seat stage).
+  - 3D arena HUD: glass player dossier with clickable seats, camera shortcuts `1–5`, immersive mode `h`, mobile dossier `p`, fullscreen `f`, `Esc` cleanup; mobile Coup camera fit widened so all seats stay in frame; `/scene` state seeds the table before the first `state.change` event.
+- Tests: `services/match/tests/test_editorial_ui.py` (5 editorial UI contract tests); Chromium UI audit 49/49; light/dark contrast 26/26; bilingual UI check 20/0; frontend 54/54.
+
+### Fixed
+
+- Runner raw-thought `thought.delta` events now trigger `director.cue` in lockstep with `on_thought` callbacks and offline `apply_director`, keeping live and replay camera cues identical for agents whose raw output is long.
+- Coup final-showdown cards that become visible through a non-null `role` in the public state are rendered face-up even when `revealed` is still false.
+
+### Changed
+
+- `benchmarks.py` marks Coup live under Classic tabletop (34 live games with TextArena); `scripts/acceptance.py` expects 34 games; `test_games_parity.py` uses `CoupAgent`; `test_benchmark_games_batch4.py` tracks the new count.
+- `scripts/_demo.py`, `scripts/seed_demo.py`, `apps/web/src/i18n.js`, `api.js` and `theme.css` include Coup labels, roster names and theme token.
+- No Windows binary was rebuilt; the installer stays unsigned until a code-signing certificate is issued.
+
 ## [1.18.0] — 2026-12-26
 
 ### Added

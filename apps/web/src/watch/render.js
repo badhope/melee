@@ -89,11 +89,25 @@ export function renderSides(shown) {
   const half = Math.ceil(players.length / 2)
   litRender(html`${players.slice(0, half).map((p, i) => playerCard(p, i, shown))}`, el('sideLeft'))
   litRender(html`${players.slice(half).map((p, i) => playerCard(p, i + half, shown))}`, el('sideRight'))
+  dispatchWatch3d(shown)
+}
+
+let lastWatch3dKey = ''
+function dispatchWatch3d(shown) {
+  const players = (shown.players || []).map((p) => String(p))
+  const activePlayer = shown.activePlayer
+  const activeIndex = Math.max(0, players.indexOf(activePlayer))
+  const key = JSON.stringify([players, activeIndex, shown.status, shown.gameKind])
+  if (key === lastWatch3dKey) return
+  lastWatch3dKey = key
+  window.dispatchEvent(new CustomEvent('melee:watch-state', {
+    detail: { players, activeIndex, status: shown.status, game: shown.gameKind },
+  }))
 }
 
 export function renderArena(shown) {
   const isQuiz = shown.gameKind === 'twenty-questions'
-  el('gameLabel').textContent = 'TRANSMISSION · ' + gameMeta(shown.gameKind).label
+  el('gameLabel').innerHTML = `<span class="tl-kick">TRANSMISSION</span><span class="tl-game">${gameMeta(shown.gameKind).label}</span>`
   renderProvenance(shown)
 
   litRender(
@@ -138,6 +152,7 @@ export function renderArena(shown) {
   if (shown.gameKind === 'dots-and-boxes') return renderDots(shown)
   if (shown.gameKind === 'nine-mens-morris') return renderMorris(shown)
   if (shown.gameKind === 'tak') return renderTak(shown)
+  if (shown.gameKind === 'coup') return renderCoup(shown)
   return renderBoard(shown)
 }
 
@@ -584,6 +599,28 @@ function renderTak(shown) {
             })}</div>
           </div>`
         }))}
+      </div>
+    </div>`,
+    historyTarget(),
+  )
+}
+
+function renderCoup(shown) {
+  const model = buildArenaScene(shown, t)
+  if (!model) return tableWaiting()
+  litRender(
+    html`<div class="tableBoard coupBoard">
+      <div class="tableMeta">
+        <span class="chip">${model.headline}</span>
+        <span class="chip">${model.subline}</span>
+        <span class="chip">${t('watch.coup.deck', { n: model.deckCount })}</span>
+      </div>
+      <div class="coupTable">
+        ${model.seats.map((seat) => html`<div class="coupSeat ${seat.winner ? 'win' : ''} ${seat.alive ? '' : 'out'} ${seat.active ? 'turn' : ''} ${seat.responder ? 'respond' : ''}">
+          <div class="coupWho"><b>${seat.name}</b><span class="coupCoins">${seat.coinsLabel}</span></div>
+          <div class="coupCards">${seat.cards.map((card) => html`<span class="coupCard ${card.revealed ? `revealed r-${card.role}` : 'hidden'}">${card.label}</span>`)}</div>
+          <div class="coupMeta">${seat.hiddenLabel}</div>
+        </div>`)}
       </div>
     </div>`,
     historyTarget(),

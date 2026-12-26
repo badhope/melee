@@ -34,7 +34,7 @@ def test_batch4_games_are_registered_with_provenance(game_id):
 def test_live_catalogue_tracks_available_games():
     from services.match import benchmarks
 
-    expected = 33 if adapter.is_available() else 32
+    expected = 34 if adapter.is_available() else 33
     assert len(registry.available()) == expected
     data = benchmarks.catalog()
     assert data["liveGames"] == expected == len(registry.available())
@@ -128,6 +128,24 @@ def test_clobber_capture_removes_target_and_ends_when_no_moves():
     assert result.next_state["finished"] is True
     assert result.next_state["winner"] == "A"
     assert "没有可吃" in result.next_state["endReason"]
+
+
+def test_clobber_rejects_malformed_moves_forfeits_and_reports_unknown_viewer():
+    game = Clobber()
+    with pytest.raises(ValueError):
+        game.init(seed=0, players=["A"], config={})
+    state = game.init(seed=0, players=["A", "B"], config={})
+    with pytest.raises(KeyError):
+        game.observe(state, "ghost")
+    for bad in ("[0 0 0]", "[a b c d]", "[0 0 9 9]"):
+        result = game.apply(state, "A", Move("guess", bad))
+        assert not result.legal and "动作格式" in result.reason
+    forfeited = game.apply(state, "A", Move("forfeit", ""))
+    assert forfeited.legal, forfeited.reason
+    assert forfeited.next_state["finished"] is True
+    assert forfeited.next_state["winner"] == "B"
+    assert game.legal_moves(forfeited.next_state, "A") == []
+    assert game.current_player(forfeited.next_state) is None
 
 
 # ---------------------------------------------------------------- Five in a Row

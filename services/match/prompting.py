@@ -261,6 +261,16 @@ PROFILES: dict[str, PromptProfile] = {
         "只走合法列表里的 UCI 坐标（如 [e2e4]），不要重复已走过的开局着法，"
         "优先将军、吃子与保护国王。",
     ),
+    "coup": PromptProfile(
+        "coup",
+        "bluffing",
+        "成为最后一位还有隐藏身份牌的玩家",
+        "3–6 人，每人 2 金币 + 2 张隐藏身份牌（Duke 征税+3 / Assassin 付3刺杀 / Captain 抢2 / "
+        "Ambassador 换牌 / Contessa 挡刺杀）；动作 [income] [foreign_aid] [tax] [exchange] "
+        "[coup 座位] [assassinate 座位] [steal 座位]；响应窗口用 [pass] 或 [challenge]，"
+        "阻挡用 [block ROLE]；失去影响力时 [reveal 索引]，交换时 [keep ROLE ...]；"
+        "金币 ≥10 必须政变；不要声称知道自己或对手的隐藏牌，可以诈唬但要承担被质疑的代价。",
+    ),
 }
 
 _FALLBACK = PromptProfile(

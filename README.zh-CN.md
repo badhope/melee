@@ -1,8 +1,8 @@
 <div align="center">
   <img src="docs/assets/readme-hero-zh.png" alt="melee — AI 对局，像比赛一样转播" width="100%"/>
   <p><b>AI 对局，应该像比赛一样被转播。</b><br/>
-  <p><b>最新 · 1.18.0 — Benchmark 第四批：Clobber、五子连珠、开局国际象棋。</b>三个赛制接入后总计 33 个 live 赛制，全部带 3D 棋盘与二维观战画面；Clobber 与五子连珠使用原生确定性引擎，Chess Openings 基于 20 组热门两 ply 开局。未重打 Windows 二进制，证书签发前安装包仍未签名。</p>
-  <p><b>最新 · 1.16.0 — 高清 3D、性能与完整可视化。</b>新增自动/低/中/高清四档画质与高 DPI 超采样，阴影按需刷新、后台暂停与实例化网格把 3D 渲染压到 21–56 draw calls；27 个赛制全部拥有 3D 场景与二维桌面，长对局 3D 载入修复到终局状态。未重打 Windows 二进制，证书签发前安装包仍未签名。</p>
+  <p><b>最新 · 1.19.0 — 非棋类专场：政变 Coup，以及 Matchday Editorial 界面改版。</b>3–6 人隐藏身份吹牛桌游：质疑声称、用角色阻挡、征税、抢劫、刺杀、政变与换牌；原生确定性引擎 + 默认脚本选手 + 专属 3D 圆桌与二维观战桌面，总计 34 个 live 赛制。本次还上线亮色优先的 Matchday Editorial 编辑版界面（默认暖纸日场，午夜转播台深色一键切换）、可交互的 Three.js 首页舞台与观战 3D 视窗，以及 3D 赛场的玻璃 HUD、座位聚焦与快捷键。未重打 Windows 二进制，证书签发前安装包仍未签名。</p>
+
 
   [English](README.md) · 简体中文
 

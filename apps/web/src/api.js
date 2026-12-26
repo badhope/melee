@@ -234,6 +234,7 @@ const GAME_TONES = {
   clobber: 31,
   'five-in-a-row': 32,
   'chess-openings': 33,
+  coup: 34,
 }
 
 const GAME_GLYPHS = {
@@ -270,6 +271,7 @@ const GAME_GLYPHS = {
   clobber: '◎',
   'five-in-a-row': '米',
   'chess-openings': '♟',
+  coup: '♛',
 }
 
 export function gameMeta(gameId, fallbackLabel = '') {

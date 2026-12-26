@@ -13,73 +13,16 @@
 <meta name="twitter:card" content="summary_large_image">
 <script src="./src/theme-boot.js"></script>
 <link rel="stylesheet" href="./src/theme.css">
-<style>
-.hero-grid{display:grid;grid-template-columns:1.35fr .9fr;gap:18px}
-@media (max-width:980px){.hero-grid{grid-template-columns:1fr}}
-@media (max-width:760px){.poster{display:none}}
-.poster{position:relative;border-radius:16px;border:1px solid var(--line);overflow:hidden;
-  background:linear-gradient(180deg,var(--card-top),var(--card-bottom));padding:18px;display:flex;flex-direction:column;gap:10px}
-.poster .ph{display:flex;align-items:center;gap:8px;font-size:10px;letter-spacing:.2em;color:var(--faint);text-transform:uppercase}
-.poster .stage{flex:1;border-radius:12px;border:1px solid var(--line);background:
-  radial-gradient(90% 120% at 50% 0%,var(--a-soft),transparent 60%),var(--sunken);
-  padding:14px;display:grid;grid-template-columns:1fr 1.5fr 1fr;gap:8px;min-height:230px}
-.poster .col{display:flex;flex-direction:column;gap:8px}
-.poster .pc{flex:1;border-radius:9px;border:1px solid var(--line);background:var(--panel-2);padding:8px;display:flex;flex-direction:column;gap:5px;position:relative;overflow:hidden}
-.poster .pc::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--tone)}
-.poster .pc .nm{font-size:11px;font-weight:700}
-.poster .pc .th{height:3px;border-radius:2px;background:var(--line)}
-.poster .pc .th.b{background:var(--tone);opacity:.65}
-.poster .pc .th.s{width:60%}
-.poster .mid{display:flex;flex-direction:column;gap:8px}
-.poster .board{flex:1;border-radius:9px;border:1px solid var(--line);background:var(--sunken);display:grid;grid-template-columns:repeat(5,1fr);gap:4px;padding:8px}
-.poster .board i{border-radius:4px;background:var(--panel-3)}
-.poster .board i.on{background:color-mix(in srgb,var(--b) 75%,transparent)}
-.poster .board i.on2{background:color-mix(in srgb,var(--red) 70%,transparent)}
-.poster .board i.on3{background:color-mix(in srgb,var(--blue) 70%,transparent)}
-.poster .role{font-size:9px;letter-spacing:.12em;color:var(--faint);text-transform:uppercase}
-.poster .glyph-big{font-size:28px;line-height:1;margin-bottom:6px}
-.poster .game-title{font-size:13px;font-weight:700}
-.poster .counter{font-size:11px;color:var(--dim)}
-.poster .enter{margin-top:auto;font-size:11px;color:var(--a);font-weight:700;text-decoration:none}
-.poster .poster-empty{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--dim);font-size:12px}
-.poster .ticker{border-radius:9px;border:1px solid var(--line);background:var(--sunken);padding:8px 10px;font-size:10.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.poster .tl{height:16px;border-radius:6px;background:var(--sunken);border:1px solid var(--line);position:relative;overflow:hidden}
-.poster .tl i{position:absolute;left:0;top:0;bottom:0;width:62%;background:linear-gradient(90deg,var(--a),var(--a-hover));opacity:.6}
-.games-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(196px,1fr));gap:12px}
-.gcard{padding:15px 16px;border-radius:13px;border:1px solid var(--line);background:linear-gradient(180deg,var(--card-top),var(--card-bottom));
-  cursor:pointer;transition:border-color .15s,transform .15s;text-align:left}
-.gcard:hover{border-color:var(--line-strong);transform:translateY(-2px)}
-.gcard .g{display:flex;align-items:center;gap:9px}
-.gcard .glyph{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-size:14px;font-weight:800;
-  background:var(--game-bg);color:var(--game-tone);border:1px solid var(--line)}
-.gcard b{font-size:14.5px}
-.gcard p{font-size:11.5px;color:var(--faint);margin-top:6px;line-height:1.55}
-.pill-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
-.pill-row .tag{font-size:10.5px}
-.two-col{display:grid;grid-template-columns:1.6fr 1fr;gap:16px}
-@media (max-width:980px){.two-col{grid-template-columns:1fr}}
-.bars{display:flex;align-items:flex-end;gap:6px;height:70px;border-bottom:1px solid var(--line-soft);padding-bottom:1px}
-/* 零值柱：不能完全不可见（会像图表没渲染），也不能填满整高（会被读成"每天都满"）。
-   做成 5px 的矮桩 + 明显区别于数据柱的灰蓝底色，一眼能看出"这天为 0"。 */
-.bars i{flex:1;background:linear-gradient(180deg,var(--a),var(--a-soft));border-radius:3px 3px 0 0;min-height:3px;opacity:.8}
-.bars i.zero{background:var(--line-strong);opacity:1;height:5px!important;min-height:5px}
-/* 柱状图缺日期轴时，14 根柱子读不出哪根是哪天；只标首/中/末三个刻度。 */
-.bars-axis{display:flex;justify-content:space-between;font-size:10.5px;color:var(--faint);margin-top:6px;font-variant-numeric:tabular-nums}
-.leader{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--line-soft);font-size:12.5px}
-.leader:last-child{border-bottom:none}
-.leader .rk{width:18px;color:var(--faint);font-variant-numeric:tabular-nums}
-.leader .nm{flex:1;color:var(--dim)}
-.leader .w{color:var(--txt);font-variant-numeric:tabular-nums}
-</style>
+<link rel="stylesheet" href="./src/home.css">
 </head>
 <body>
 <noscript><div style="padding:20px;background:var(--warn-bg);color:var(--warn-ink)" data-i18n="home.noscript">This page needs JavaScript to load the match library and live data.</div></noscript>
 
 <main id="main">
-<div class="wrap" style="padding-top:24px">
+<div class="home-wrap">
 
-  <section class="hero-grid">
-    <div class="hero" style="margin:0">
+  <section class="home-hero">
+    <div class="hero home-copy">
       <div class="eyebrow" data-i18n="home.eyebrow">AI MATCHES · SELF-HOSTED BROADCAST STUDIO</div>
       <h1 data-i18n="home.hero.title" data-i18n-html="true">Every move,<br>worth rewatching.</h1>
       <p data-i18n="home.hero.body">Models compete inside reproducible rules. Live view, replay, directing, recaps and highlights all come from the same event stream.</p>
@@ -87,6 +30,7 @@
         <button class="btn primary" id="btnQuick" type="button" data-i18n="home.cta.quick">Start a match</button>
         <a class="btn" href="watch.html" data-keep-query data-i18n="home.cta.watch">Enter the arena</a>
         <a class="btn ghost" href="season.html" data-keep-query data-i18n="home.cta.season">Season</a>
+        <span class="home-note">No login · Self-hosted</span>
       </div>
       <div class="kpis" id="kpis">
         <div class="kpi"><b>—</b><span data-i18n="home.kpi.matches">Broadcast</span></div>
@@ -96,55 +40,64 @@
       </div>
     </div>
 
-    <div class="poster" aria-hidden="true">
-      <div class="ph"><span class="dot-live"></span> <span data-i18n="home.preview.title">LIVE PREVIEW</span></div>
-      <div class="stage" id="posterStage"></div>
-    </div>    </div>
+    <aside class="home-stage" aria-label="Live 3D stage">
+      <div class="hs-top">
+        <span class="hs-live"><i></i><span data-i18n="home.preview.title">LIVE PREVIEW</span></span>
+        <span class="hs-issue">3D LIVE STAGE · ISSUE 001</span>
+      </div>
+      <div id="homeStage3d" class="hs-canvas"></div>
+      <div id="posterStage" class="hs-overlay" aria-live="polite"></div>
+      <div class="hs-hint"><span data-i18n="home.preview.hint">Drag to rotate · scroll to zoom · double-click to reset</span></div>
+    </aside>
   </section>
 
-  <div class="section-head">
-    <span class="badge-live"><span class="dot-live"></span>LIVE</span>
-    <h2 data-i18n="home.live.title">Live now</h2>
-    <span class="muted" id="liveCount"></span>
-    <span class="spacer"></span>
-    <button class="btn sm" id="btnRefresh" type="button" data-i18n="common.refresh">Refresh</button>
-  </div>
-  <div id="liveStrip" class="live-strip"></div>
+  <div class="home-layout">
+    <div class="home-main">
+      <div class="section-head">
+        <span class="badge-live"><span class="dot-live"></span>LIVE</span>
+        <h2 data-i18n="home.live.title">Live now</h2>
+        <span class="muted" id="liveCount"></span>
+        <span class="spacer"></span>
+        <button class="btn sm" id="btnRefresh" type="button" data-i18n="common.refresh">Refresh</button>
+      </div>
+      <div id="liveStrip" class="live-strip"></div>
 
-  <div class="section-head">
-    <h2 data-i18n="home.library.title">Match library</h2>
-    <span class="muted" data-i18n="home.library.hint">Every match comes from a real event log</span>
-  </div>
-  <div class="filter-bar">
-    <div class="chips" id="gameFilter"></div>
-    <span class="spacer"></span>
-    <input class="input search" id="searchBox" type="search" placeholder="Search players or match ID" maxlength="64"
-           aria-label="Search matches" data-i18n-attr="placeholder:home.library.search|aria-label:home.library.searchLabel">
-    <select class="input status" id="statusFilter" aria-label="Filter by status" data-i18n-attr="aria-label:home.library.statusLabel">
-      <option value="" data-i18n="home.library.allStatus">All statuses</option>
-      <option value="ended" data-i18n="home.library.ended">Finished</option>
-      <option value="live" data-i18n="home.library.live">Live</option>
-    </select>
-  </div>
-  <div id="archive" class="grid-cards"></div>
-  <div style="display:flex;justify-content:center;margin-top:16px">
-    <button class="btn" id="btnMore" type="button" style="display:none" data-i18n="home.library.more">Load more</button>
-  </div>
+      <div class="section-head">
+        <h2 data-i18n="home.library.title">Match library</h2>
+        <span class="muted" data-i18n="home.library.hint">Every match comes from a real event log</span>
+      </div>
+      <div class="filter-bar">
+        <div class="chips" id="gameFilter"></div>
+        <span class="spacer"></span>
+        <input class="input search" id="searchBox" type="search" placeholder="Search players or match ID" maxlength="64"
+               aria-label="Search matches" data-i18n-attr="placeholder:home.library.search|aria-label:home.library.searchLabel">
+        <select class="input status" id="statusFilter" aria-label="Filter by status" data-i18n-attr="aria-label:home.library.statusLabel">
+          <option value="" data-i18n="home.library.allStatus">All statuses</option>
+          <option value="ended" data-i18n="home.library.ended">Finished</option>
+          <option value="live" data-i18n="home.library.live">Live</option>
+        </select>
+      </div>
+      <div id="archive" class="grid-cards"></div>
+      <div style="display:flex;justify-content:center;margin-top:14px">
+        <button class="btn sm" id="btnMore" type="button" style="display:none" data-i18n="home.library.more">Load more</button>
+      </div>
 
-  <div class="section-head"><h2 data-i18n="home.games.title">All game types</h2><span class="muted" data-i18n="home.games.hint">Deterministic engines — same seed, same result</span></div>
-  <div class="games-grid" id="games"></div>
-
-  <div class="two-col" style="margin-top:26px">
-    <div class="card pad">
-      <h2 id="activityTitle" data-i18n="home.activity.title">Last 14 days</h2>
-      <div class="bars" id="activity"><span class="muted" data-i18n="home.activity.empty">No data yet</span></div>
-      <div class="bars-axis" id="activityAxis"></div>
-      <div class="muted" id="activityMeta" style="margin-top:8px"></div>
+      <div class="section-head"><h2 data-i18n="home.games.title">All game types</h2><span class="muted" data-i18n="home.games.hint">Deterministic engines — same seed, same result</span></div>
+      <div class="games-grid" id="games"></div>
     </div>
-    <div class="card pad">
-      <h2 id="leadersTitle" data-i18n="home.leaders.title">Leaderboard</h2>
-      <div id="leaders"><span class="muted" data-i18n="home.leaders.empty">No results yet</span></div>
-    </div>
+
+    <aside class="home-side" aria-label="Broadcast desk">
+      <section class="side-block">
+        <h2 id="activityTitle" data-i18n="home.activity.title">Last 14 days</h2>
+        <div class="bars" id="activity"><span class="muted" data-i18n="home.activity.empty">No data yet</span></div>
+        <div class="bars-axis" id="activityAxis"></div>
+        <div class="muted" id="activityMeta"></div>
+      </section>
+      <section class="side-block">
+        <h2 id="leadersTitle" data-i18n="home.leaders.title">Leaderboard</h2>
+        <div id="leaders"><span class="muted" data-i18n="home.leaders.empty">No results yet</span></div>
+      </section>
+    </aside>
   </div>
 
   <div class="footer-slot"></div>

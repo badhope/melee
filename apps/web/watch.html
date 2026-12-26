@@ -13,7 +13,7 @@
 
 <a class="skip-link" href="#main" data-i18n="nav.skip">Skip to main content</a>
 <div id="topbar">
-  <a class="brand" href="index.html" data-keep-query aria-label="melee home"><img class="mark" src="brand-mark.svg" alt="" width="24" height="24" aria-hidden="true"></a>
+  <a class="brand" href="index.html" data-keep-query aria-label="melee home"><img class="mark" src="brand-mark.svg" alt="" width="24" height="24" aria-hidden="true"><b>MELEE</b></a>
   <nav class="nav">
     <a href="index.html" data-keep-query data-i18n="nav.home">Home</a>
     <a href="watch.html" class="on" aria-current="page" data-keep-query data-i18n="nav.watch">Watch</a>
@@ -73,11 +73,21 @@
             <span class="t" id="panelTitle" data-i18n="watch.history.title">Public questions</span>
             <span class="n" id="panelMeta"></span>
             <div class="bar"><i id="bar" style="width:100%"></i></div>
+            <button class="zoomReset paneBtn" id="btnPane3d" type="button" aria-pressed="false"
+              data-i18n-attr="title:watch.pane3d.hint">3D</button>
             <button class="zoomReset" id="zoomReset" type="button" hidden
               data-i18n-attr="aria-label:watch.board.zoomReset|title:watch.board.zoomReset">1.0×</button>
           </div>
           <div class="history" id="historyList">
             <div class="zoomContent" id="zoomContent"></div>
+          </div>
+          <div class="stage3dPane" id="stage3dPane" hidden>
+            <div id="watchStage3d" class="watch3d-canvas"></div>
+            <div class="stage3dOverlay">
+              <span class="mono stage3dTag" data-i18n="watch.pane3d.title">3D stage</span>
+              <span class="stage3dHint" data-i18n="watch.pane3d.hint">Drag to rotate · scroll to zoom · double-click to reset</span>
+              <button class="btn sm" id="btnPane2d" type="button" data-i18n="watch.pane3d.back2d">2D table</button>
+            </div>
           </div>
         </div>
         <div class="coachbox" id="coachPanel" hidden>

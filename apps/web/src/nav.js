@@ -52,9 +52,11 @@ export function mountTopbar({ active = '', tools = null } = {}) {
   mark.width = 22
   mark.height = 22
   mark.setAttribute('aria-hidden', 'true')
-  const slash = document.createElement('span')
-  slash.textContent = '/'
-  brand.append(mark, document.createTextNode(`${t('common.brand')} `), slash, document.createTextNode(` ${t('common.brandSuffix')}`))
+  const word = document.createElement('b')
+  word.textContent = t('common.brand')
+  const suffix = document.createElement('small')
+  suffix.textContent = `/ ${t('common.brandSuffix')}`
+  brand.append(mark, word, suffix)
   bar.appendChild(brand)
 
   const nav = document.createElement('nav')

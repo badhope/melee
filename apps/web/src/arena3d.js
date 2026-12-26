@@ -166,6 +166,7 @@ function initThree() {
 
   updateCameraFit()
   attachCameraButtons()
+  setupArenaExtras()
   attachQualityControl()
   applyRenderQuality(initialQualityMode(), { persist: false, rebuild: false })
   // 用户一上手拖动/滚轮就取消正在进行的镜头补间，避免和手势抢镜头。
@@ -355,6 +356,8 @@ async function loadMatch() {
     // createView 的默认皮肤是 twenty-questions；长对局尾部快照可能没有
     // match.created，因此赛制以 /scene 为准，不能等默认值兜底。
     view.gameKind = sceneInfo.game || view.gameKind
+    // /scene 自带当前权威状态：直播开场第一条 state.changed 之前也能直接摆出专用桌台。
+    if (sceneInfo.gameState) view.gameState = sceneInfo.gameState
     view.imported = Boolean(view.imported || sceneInfo.source === 'import' || sceneInfo.source?.imported)
     if (sceneInfo.finished) view.status = 'ended'
     else if (sceneInfo.status === 'live' && view.status === 'waiting') view.status = 'live'
@@ -477,6 +480,7 @@ function setHud() {
   statusEl.className = 'a3-pill ' + status
   const meta = gameMeta(view.gameKind)
   el('a3Game').textContent = meta.label
+  renderPlayerList()
   el('a3Turn').textContent = `${t('arena3d.turn')} ${view.turnIndex ?? 0}`
   el('a3Events').textContent = String(events.length)
   const last = view.gameState?.lastMove
@@ -1129,7 +1133,9 @@ function setCameraPreset(name, instant = false) {
   // 竖屏时棋盘类需要整体后撤；专属桌台本身就是按屏幕宽度设计的，后撤太多
   // 会把海图/桌台缩成一小块（390×844 上只剩三分之一宽），因此只轻微补偿。
   const fit = lastSpecialKind
-    ? Math.min(1.35, Math.max(1, cameraFitScale * 0.55))
+    ? (lastSpecialKind === 'coup'
+      ? Math.min(1.8, Math.max(1.05, cameraFitScale))
+      : Math.min(1.35, Math.max(1, cameraFitScale * 0.55)))
     : cameraFitScale
   if (fit !== 1) to.sub(target).multiplyScalar(fit).add(target)
   if (instant) {
@@ -1156,6 +1162,94 @@ function tweenCamera(to, target) {
     if (t < 1) requestAnimationFrame(animate)
   }
   animate()
+}
+
+let focusedSeatIndex = null
+
+function renderPlayerList() {
+  const box = el('a3Players')
+  if (!box) return
+  const players = Array.isArray(view.players) ? view.players : []
+  const rows = players.map((player, index) => {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'a3-player'
+    button.dataset.seat = String(index)
+    if (view.activePlayer === player && view.status === 'live') button.classList.add('active')
+    if (focusedSeatIndex === index) button.classList.add('focused')
+    const dot = document.createElement('i')
+    dot.style.background = TEAM_COLORS[index % TEAM_COLORS.length]
+    const name = document.createElement('b')
+    name.textContent = String(player)
+    const meta = document.createElement('span')
+    meta.textContent = view.activePlayer === player && view.status === 'live'
+      ? t('watch.playerThinking')
+      : t('arena3d.seat')
+    button.append(dot, name, meta)
+    return button
+  })
+  box.replaceChildren(...rows)
+}
+
+function focusSeat(index) {
+  focusedSeatIndex = Number.isFinite(index) ? index : null
+  renderPlayerList()
+  setCameraPreset('close')
+}
+
+function toggleZen(force) {
+  const on = typeof force === 'boolean' ? force : !document.body.classList.contains('a3-zen')
+  document.body.classList.toggle('a3-zen', on)
+  const button = el('a3HudToggle')
+  if (button) {
+    button.setAttribute('aria-pressed', String(on))
+    button.textContent = t(on ? 'arena3d.exitZen' : 'arena3d.zen')
+  }
+}
+
+function togglePanel(force) {
+  const on = typeof force === 'boolean' ? force : !document.body.classList.contains('a3-panel-open')
+  document.body.classList.toggle('a3-panel-open', on)
+  el('a3InfoToggle')?.setAttribute('aria-pressed', String(on))
+}
+
+function setupArenaExtras() {
+  el('a3HudToggle')?.addEventListener('click', () => toggleZen())
+  el('a3InfoToggle')?.addEventListener('click', () => togglePanel())
+  el('a3Players')?.addEventListener('click', (event) => {
+    const row = event.target.closest?.('.a3-player')
+    if (!row) return
+    const index = Number(row.dataset.seat)
+    focusSeat(focusedSeatIndex === index ? null : index)
+  })
+  document.querySelectorAll('.a3-cam[data-camera]').forEach((button, index) => {
+    button.title = `${button.textContent} (${index + 1})`
+  })
+  if (el('a3Auto')) el('a3Auto').title = `${el('a3Auto').textContent} (5)`
+  document.addEventListener('keydown', (event) => {
+    const target = event.target
+    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) return
+    if (event.metaKey || event.ctrlKey || event.altKey) return
+    const key = event.key.toLowerCase()
+    if (key === '1') setCameraPreset('broadcast')
+    else if (key === '2') setCameraPreset('top')
+    else if (key === '3') setCameraPreset('side')
+    else if (key === '4') setCameraPreset('free')
+    else if (key === '5') el('a3Auto')?.click()
+    else if (key === 'h') toggleZen()
+    else if (key === 'p') togglePanel()
+    else if (key === 'f') {
+      try {
+        if (document.fullscreenElement) document.exitFullscreen()
+        else document.documentElement.requestFullscreen?.()
+      } catch { /* fullscreen may be blocked; no-op */ }
+    } else if (key === 'escape') {
+      if (document.body.classList.contains('a3-zen')) toggleZen(false)
+      if (document.body.classList.contains('a3-panel-open')) togglePanel(false)
+      if (focusedSeatIndex !== null) focusSeat(null)
+    } else return
+    event.preventDefault()
+  })
 }
 
 function attachCameraButtons() {

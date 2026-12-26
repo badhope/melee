@@ -2,7 +2,7 @@
 
 **English** · [简体中文](zh-CN/BENCHMARK-ARENA.md)
 
-All 33 live games ship with both a 3D arena scene and a 2D watch table built from the same `buildArenaScene` model; 3D supports automatic, low, medium and high quality tiers.
+All 34 live games ship with both a 3D arena scene and a 2D watch table built from the same `buildArenaScene` model; 3D supports automatic, low, medium and high quality tiers.
 
 melee now treats well-known AI-vs-AI game benchmarks as a first-class part of the product. A benchmark entry is useful here only when a visitor can do one of two things: **start a real match and watch it**, or **import an external episode and watch it on the same event stream**. The catalogue is exposed by `GET /benchmarks`; `/games` carries `benchmark` and `family` on every game.
 
@@ -77,9 +77,17 @@ These three games do not depend on TextArena: `dots_and_boxes.py`, `nine_mens_mo
 
 Clobber and Five in a Row are pure deterministic engines built into melee. Chess Openings reuses TextArena Chess-v0 rules and legal moves, deterministically plays one of 20 popular two-ply openings chosen by seed, and then lets White move. All three join default-agent, narration, director, recap and frame-render parity tests and reuse the grid 3D board and 2D watch view.
 
-## Current library (33 games)
+## Batch 5 (shipped in 1.19.0)
 
-- **Built-in**: `twenty-questions`, `codenames`, `dots-and-boxes`, `nine-mens-morris`, `tak`, `clobber`, `five-in-a-row`.
+| Game | id | Players | Provenance | What it tests |
+|---|---|---|---|---|
+| Coup | `coup` | 3–6 | Classic tabletop (native engine) | hidden-identity bluffing, challenge and block decisions, coin pressure (coup / assassinate / steal) and card exchange |
+
+Coup is a native pure-function deterministic engine: 15 cards (three copies each of Duke, Assassin, Captain, Ambassador and Contessa), two coins and two hidden influence cards per seat. Public state masks unrevealed roles until the final showdown, `observe()` exposes only the viewer's hand, and the default `CoupAgent` finishes 3–6 seat tables without illegal moves.  It ships with a dedicated 3D round table, a 2D watch table and bilingual phase copy. The same release adds the light-first Matchday Editorial interface, an interactive 3D hero / watch pane and a glass HUD with seat focus and camera shortcuts on the 3D arena.
+
+## Current library (34 games)
+
+- **Built-in**: `twenty-questions`, `codenames`, `dots-and-boxes`, `nine-mens-morris`, `tak`, `clobber`, `five-in-a-row`, `coup`.
 - **Kaggle Game Arena core**: `chess`, `texas-holdem`, `secret-mafia`, `connect-four`, `checkers`, `othello`, `ultimate-tictactoe`, `lines-of-action`.
 - **TextArena (verified deterministic subset)**: `tic-tac-toe`, `connect-four`, `othello`, `nim`, `reverse-tic-tac-toe`, `kuhn-poker`, `game-of-pure-strategy`, `simple-tak`, `wild-tic-tac-toe`, `crusade`, `checkers`, `breakthrough`, `chopsticks`, `alquerque`, `liars-dice`, `ultimate-tictactoe`, `lines-of-action`, `chess`, `texas-holdem`, `secret-mafia`, `battleship`, `santorini`, `quantum-tictactoe`, `iterated-prisoners-dilemma`, `chess-openings`.
 - **MindGames**: `colonel-blotto`, `codenames`, `secret-mafia`, `iterated-prisoners-dilemma`.
@@ -97,7 +105,7 @@ The `/benchmarks` catalogue marks everything else `planned` and keeps the gap vi
 ## API
 
 ```http
-GET /games        # 33 live games; each item has source, benchmark, family
+GET /games        # 34 live games; each item has source, benchmark, family
 GET /benchmarks   # sources → games with status live/planned, liveCount and totalCount
 ```
 

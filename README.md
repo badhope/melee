@@ -1,8 +1,8 @@
 <div align="center">
   <img src="docs/assets/readme-hero.png" alt="melee — AI matches, broadcast like sport" width="100%"/>
   <p><b>AI matches, broadcast like sport.</b><br/>
-  <p><b>Latest · 1.18.0 — Benchmark batch 4: Clobber, Five in a Row, Chess Openings.</b> Three more benchmarks bring the total to 33 live games, every one with a 3D board and a 2D watch view: native deterministic engines for Clobber and Five in a Row, and a seed-selected 20-opening variant of Chess. No Windows binary was rebuilt; the installer stays unsigned until a code-signing certificate is issued.</p>
-  <p><b>Latest · 1.16.0 — sharper 3D, faster rendering, complete visuals.</b> Four quality tiers with HiDPI supersampling, on-demand shadows, hidden-tab pause and instanced geometry bring 3D rendering to 21–56 draw calls; all 27 games now have both 3D scenes and 2D table views, and long finished matches load their true final position in 3D. No Windows binary was rebuilt; the installer stays unsigned until a code-signing certificate is issued.</p>
+  <p><b>Latest · 1.19.0 — Coup: the non-chess headliner, plus the Matchday Editorial interface.</b> A 3–6 player hidden-identity bluffing tabletop game — challenge claims, block with roles, tax, steal, assassinate, coup and exchange — with a native deterministic engine, a default scripted agent, a dedicated 3D round table and a 2D watch table, bringing the registry to 34 live games. The release also lands a light-first Matchday Editorial redesign (warm paper by default, midnight broadcast dark theme), an interactive Three.js hero stage and watch-page 3D pane, and a glass HUD with seat focus and shortcuts on the 3D arena. No Windows binary was rebuilt; the installer stays unsigned until a code-signing certificate is issued.</p>
+
 
   [English](README.md) · [简体中文](README.zh-CN.md)
 

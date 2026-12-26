@@ -173,3 +173,103 @@ body.arena3d-body{
   .a3-game{font-size:15px}
   .a3-back{padding:6px 10px;font-size:11px;white-space:nowrap}
 }
+
+/* =====================================================================
+   Matchday Editorial · 3D 全屏舞台（1.19）
+   只改 HUD 形态，不改变 Three.js 场景与镜头约束契约。
+   ===================================================================== */
+body.arena3d-body{
+  background:
+    radial-gradient(ellipse at 50% 8%, rgba(40,76,122,.32), transparent 56%),
+    radial-gradient(ellipse at 10% 92%, rgba(241,196,106,.09), transparent 44%),
+    var(--a3-bg);
+  font-family:var(--sans,ui-sans-serif,system-ui,sans-serif);
+  color-scheme:dark;
+}
+.a3-top{height:64px;padding:0 24px;gap:16px;background:linear-gradient(180deg,rgba(5,8,13,.94),rgba(5,8,13,.45) 68%,transparent)}
+.a3-brand{font-family:var(--serif,"Noto Serif SC","Songti SC",Georgia,serif);font-weight:900;font-size:21px;letter-spacing:-.02em;gap:8px}
+.a3-brand b{font-family:var(--mono,Consolas,monospace);font-size:8.5px;letter-spacing:.14em;padding:3px 7px;border-color:rgba(241,196,106,.45);background:rgba(241,196,106,.08)}
+.a3-mark{width:25px;height:25px;filter:none}
+.a3-title{flex-direction:row;align-items:baseline;gap:12px;margin-left:6px}
+.a3-kicker{font-family:var(--mono,Consolas,monospace);font-size:8.5px;letter-spacing:.12em;color:var(--a3-faint)}
+.a3-game{font-family:var(--serif,"Noto Serif SC","Songti SC",Georgia,serif);font-size:22px;font-weight:800;letter-spacing:-.02em;line-height:1.1}
+.a3-top-actions{gap:9px}
+.a3-conn{font-family:var(--mono,Consolas,monospace);font-size:8.5px;letter-spacing:.1em;padding:4px 9px;border:1px solid var(--a3-line);border-radius:99px;background:rgba(8,12,19,.5)}
+.a3-back{font:inherit;font-size:11px;font-weight:600;border:1px solid rgba(255,255,255,.18);border-radius:99px;padding:7px 13px;background:rgba(8,12,19,.5);backdrop-filter:blur(12px);cursor:pointer;transition:border-color .15s,color .15s,background .15s}
+.a3-back:hover{border-color:var(--a3-gold);color:var(--a3-gold)}
+.a3-back[aria-pressed="true"]{border-color:var(--a3-gold);color:var(--a3-gold);background:rgba(241,196,106,.14)}
+.a3-mobile-only{display:none}
+.a3-cameras{right:22px;top:88px;width:102px;gap:6px}
+.a3-cam{font-family:var(--sans,ui-sans-serif,system-ui,sans-serif);font-size:11px;font-weight:500;border-radius:9px;padding:9px 10px;background:rgba(8,13,20,.52);border:1px solid rgba(255,255,255,.12);color:#b8c6d7;backdrop-filter:blur(14px);transition:border-color .15s,color .15s,background .15s,transform .15s}
+.a3-cam:hover{border-color:rgba(241,196,106,.62);color:var(--a3-gold);transform:translateX(-1px)}
+.a3-cam.on{border-color:var(--a3-gold);color:var(--a3-gold);background:rgba(241,196,106,.14)}
+.a3-cam[aria-pressed="true"]{border-color:var(--a3-cyan);color:var(--a3-cyan);background:rgba(103,213,255,.10)}
+.a3-quality{color:var(--a3-cyan-soft)}
+.a3-panel{left:24px;top:92px;width:266px;border-radius:14px;padding:15px 15px 12px;background:rgba(8,13,20,.62);border:1px solid rgba(255,255,255,.11);backdrop-filter:blur(18px);box-shadow:0 18px 48px rgba(0,0,0,.34);max-height:calc(100vh - 118px);transition:opacity .2s,transform .2s}
+.a3-pill{font-family:var(--mono,Consolas,monospace);font-size:8.5px;letter-spacing:.1em;padding:4px 8px}
+.a3-pill.live{color:var(--a3-green);border-color:rgba(74,222,128,.45);box-shadow:none}
+.a3-pill.ended{color:var(--a3-gold);border-color:rgba(241,196,106,.45)}
+.a3-muted{font-family:var(--mono,Consolas,monospace);font-size:8.5px;letter-spacing:.04em;color:var(--a3-faint)}
+.a3-players{margin-top:11px;display:grid;gap:3px}
+.a3-player{appearance:none;width:100%;display:flex;align-items:center;gap:8px;font:inherit;font-size:12px;color:#DCE5F0;background:transparent;border:1px solid transparent;border-radius:7px;padding:7px 8px;cursor:pointer;text-align:left;transition:background .15s,border-color .15s}
+.a3-player:hover{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.09)}
+.a3-player.active{background:rgba(103,213,255,.10);border-color:rgba(103,213,255,.4)}
+.a3-player.focused{background:rgba(241,196,106,.12);border-color:rgba(241,196,106,.55)}
+.a3-player i{width:7px;height:7px;border-radius:50%;flex:none;box-shadow:0 0 0 3px rgba(255,255,255,.06)}
+.a3-player b{font-family:var(--serif,"Noto Serif SC","Songti SC",Georgia,serif);font-size:15px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.a3-player span{margin-left:auto;font-family:var(--mono,Consolas,monospace);font-size:7.5px;letter-spacing:.08em;color:var(--a3-faint);text-transform:uppercase;white-space:nowrap}
+.a3-stats{border-top-color:rgba(255,255,255,.1);padding-top:9px;margin-top:10px}
+.a3-stats div span{font-family:var(--mono,Consolas,monospace);font-size:7.5px;letter-spacing:.09em;color:var(--a3-faint)}
+.a3-stats div b{font-size:11px;font-weight:500;color:#E6EDF6}
+.a3-coach,.a3-trace{border-top-color:rgba(255,255,255,.1)}
+.a3-kicker{color:var(--a3-faint)}
+.a3-coachform select,.a3-coachform textarea{background:rgba(4,9,15,.55);border-color:rgba(255,255,255,.14);color:#E6EDF6;border-radius:7px}
+.a3-coachsend{border-color:rgba(241,196,106,.5);background:rgba(241,196,106,.14);color:var(--a3-gold);border-radius:99px}
+.a3-coachfeed{color:#AAB9CB}
+.a3-thought{background:rgba(4,9,15,.35);border-left-color:rgba(255,255,255,.18)}
+.a3-thought.active{border-left-color:var(--a3-cyan);background:rgba(103,213,255,.08)}
+.a3-timeline li{font-size:9px}
+.a3-hint{margin-top:9px;padding-top:8px;border-top:1px solid rgba(255,255,255,.08);font-family:var(--mono,Consolas,monospace);font-size:8px;letter-spacing:.02em;color:var(--a3-faint)}
+
+.a3-bottom{
+  bottom:22px;width:min(720px,calc(100vw - 380px));padding:13px 20px 12px;
+  background:rgba(7,11,17,.82);backdrop-filter:blur(18px);
+  border:1px solid rgba(255,255,255,.13);border-radius:13px;box-shadow:0 14px 40px rgba(0,0,0,.32);
+  display:flex;align-items:center;gap:16px;
+}
+.a3-bottom .a3-kicker{flex:none;font-family:var(--mono,Consolas,monospace);font-size:8px;letter-spacing:.1em;color:var(--a3-gold);border-right:1px solid rgba(255,255,255,.15);padding-right:14px;margin:0;line-height:1.8;text-align:center;min-width:44px}
+.a3-bottom p{margin:0;font-family:var(--serif,"Noto Serif SC","Songti SC",Georgia,serif);font-size:16px;font-weight:600;line-height:1.45;color:#F0F3F8;flex:1}
+.a3-loading{border-radius:99px;background:rgba(8,12,19,.78);border-color:rgba(255,255,255,.16);font-family:var(--mono,Consolas,monospace);font-size:10px;letter-spacing:.05em}
+.a3-error{border-radius:14px;background:rgba(10,15,23,.94);border-color:rgba(255,255,255,.16)}
+
+/* 沉浸模式：隐藏控制面板与镜头栏，只保留舞台 + 底部字幕 */
+body.a3-zen .a3-panel,body.a3-zen .a3-cameras{opacity:0;pointer-events:none;transform:translateX(-10px)}
+body.a3-zen .a3-panel{transform:translateX(-14px)}
+body.a3-zen .a3-top{opacity:.28;transition:opacity .2s}
+body.a3-zen .a3-top:hover,body.a3-zen .a3-top:focus-within{opacity:1}
+body.a3-zen .a3-bottom{bottom:28px}
+
+@media (max-width:900px){
+  .a3-panel{width:238px;top:78px;left:12px}
+  .a3-cameras{right:12px;top:78px;width:92px}
+  .a3-bottom{width:calc(100vw - 24px);bottom:12px;padding:10px 13px;gap:10px}
+  .a3-bottom p{font-size:13.5px}
+  .a3-top{height:58px;padding:0 12px;gap:8px}
+  .a3-title{flex-direction:column;align-items:flex-start;gap:1px;margin-left:0}
+  .a3-game{font-size:17px}
+  .a3-back{padding:6px 10px;font-size:10.5px}
+}
+@media (max-width:700px){
+  .a3-mobile-only{display:inline-flex}
+  .a3-title{display:none}
+  .a3-brand{font-size:19px}
+  .a3-top-actions{margin-left:auto;gap:5px}
+  .a3-panel{display:none}
+  .a3-zen .a3-cameras{opacity:0;pointer-events:none}
+  body.a3-panel-open .a3-panel{display:block;left:12px;right:12px;top:104px;width:auto;max-height:56vh;z-index:6}
+  body.a3-panel-open .a3-cameras{opacity:.25}
+  .a3-cameras{top:64px}
+  .a3-top-actions{gap:6px}
+  .a3-back{padding:6px 9px;font-size:10px}
+  .a3-bottom{bottom:10px}
+}

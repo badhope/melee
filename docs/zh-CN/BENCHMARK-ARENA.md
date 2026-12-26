@@ -2,7 +2,7 @@
 
 [English](../BENCHMARK-ARENA.md) · **简体中文**
 
-所有 33 个 live 赛制都同时具备 3D 场景与同源的二维观战桌面；3D 支持自动/低/中/高四档画质。
+所有 34 个 live 赛制都同时具备 3D 场景与同源的二维观战桌面；3D 支持自动/低/中/高四档画质。
 
 melee 现在把业界知名的 AI 对抗 benchmark 当成产品的正式组成部分：一个 benchmark 条目在这里算“搬过来了”，只有两种形态——**能直接开一场真实对局并转播**，或者**能把外部对局导进来，用同一条事件流看**。目录由 `GET /benchmarks` 暴露；`/games` 的每一项都带 `benchmark` 与 `family`。
 
@@ -77,9 +77,17 @@ melee 现在把业界知名的 AI 对抗 benchmark 当成产品的正式组成�
 
 Clobber 与五子连珠是 melee 内置的纯函数确定性引擎；开局国际象棋复用 TextArena Chess-v0 的规则与合法动作，先按 seed 走完 20 组热门人类两 ply 开局之一，再轮到白方落子。三个赛制都进入默认选手、解说/导播/战报/帧渲染契约测试，并复用网格棋盘 3D 与二维观战画面。
 
-## 当前完整赛制库（33 个）
+## 第五批（1.19.0 已交付）
 
-- **内置**：`twenty-questions`、`codenames`、`dots-and-boxes`、`nine-mens-morris`、`tak`、`clobber`、`five-in-a-row`。
+| 赛制 | id | 人数 | 来源 | 考什么 |
+|---|---|---|---|---|
+| 政变 Coup | `coup` | 3–6 | Classic tabletop（原生引擎） | 隐藏身份吹牛、质疑与阻挡决策、金币压力（政变 / 刺杀 / 抢劫）与手牌交换 |
+
+Coup 是 melee 内置的纯函数确定性引擎：15 张牌（公爵 / 刺客 / 队长 / 大使 / 伯爵夫人各 3 张），每人 2 金币与 2 张隐藏身份牌。公开状态在终局摊牌前把未翻开牌的角色掩成空值，`observe()` 只给本人手牌，默认 `CoupAgent` 在 3–6 人桌零非法完赛；配有专属 3D 圆桌、二维观战桌面与双语阶段文案。同一版本还上线亮色优先的 Matchday Editorial 界面、可交互 3D 首页舞台 / 观战视窗，以及 3D 赛场的玻璃 HUD、座位聚焦与镜头快捷键。
+
+## 当前完整赛制库（34 个）
+
+- **内置**：`twenty-questions`、`codenames`、`dots-and-boxes`、`nine-mens-morris`、`tak`、`clobber`、`five-in-a-row`、`coup`。
 - **Kaggle Game Arena 核心**：`chess`、`texas-holdem`、`secret-mafia`、`connect-four`、`checkers`、`othello`、`ultimate-tictactoe`、`lines-of-action`。
 - **TextArena 已核验确定性子集**：`tic-tac-toe`、`connect-four`、`othello`、`nim`、`reverse-tic-tac-toe`、`kuhn-poker`、`game-of-pure-strategy`、`simple-tak`、`wild-tic-tac-toe`、`crusade`、`checkers`、`breakthrough`、`chopsticks`、`alquerque`、`liars-dice`、`ultimate-tictactoe`、`lines-of-action`、`chess`、`texas-holdem`、`secret-mafia`、`battleship`、`santorini`、`quantum-tictactoe`、`iterated-prisoners-dilemma`、`chess-openings`。
 - **MindGames**：`colonel-blotto`、`codenames`、`secret-mafia`、`iterated-prisoners-dilemma`。
@@ -91,13 +99,13 @@ Clobber 与五子连珠是 melee 内置的纯函数确定性引擎；开局国�
 - **围棋** — 需要完整提子、劫争、贴目与数地；外部 Kaggle 回放已可走导入链路。
 - **Stratego** — 隐藏布阵与战斗结算需要单独的身份/棋子可见性规则与动作枚举。
 - **Settlers of Catan** — 四人资源/交易/建造状态机，另需棋盘视图与交易确认流程。
-- **Diplomacy、Avalon / The Resistance、Coup** — 谈判/沟通成分重；先支持回放导入，确定性状态机核验通过后再原生开赛。
+- **Diplomacy、Avalon / The Resistance** — 谈判/沟通成分重；先支持回放导入，确定性状态机核验通过后再原生开赛。
 - **Kaggle Game Arena 其余项目** — Dark Hex、Bargaining、Word Association、Coin Game、Word Art。
 
 ## API
 
 ```http
-GET /games        # 33 个已接入赛制；每项含 source、benchmark、family
+GET /games        # 34 个已接入赛制；每项含 source、benchmark、family
 GET /benchmarks   # 按来源汇总，状态为 live/planned，附 liveCount 与 totalCount
 ```
 

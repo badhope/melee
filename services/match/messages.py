@@ -352,6 +352,7 @@ MESSAGES: dict[str, dict[str, str]] = {
     "game.clobber": {"en": "Clobber", "zh": "Clobber"},
     "game.five-in-a-row": {"en": "Five in a Row", "zh": "五子连珠"},
     "game.chess-openings": {"en": "Chess Openings", "zh": "开局国际象棋"},
+    "game.coup": {"en": "Coup", "zh": "政变 Coup"},
 }
 
 

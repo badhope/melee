@@ -8,6 +8,7 @@ import { onFatal } from './fatal.js'
 import { trapFocus } from './a11y.js'
 import { getLang, t } from './i18n.js'
 import { bootstrapPage, shareLink } from './ui.js'
+import { mountMiniStage } from './mini-stage.js'
 
 bootstrapPage({
   active: 'home',
@@ -30,6 +31,16 @@ const state = {
   archive: [],
   live: [],
 }
+
+// 首页主视觉：一块可拖动 / 可缩放的轻量 Three.js 舞台。离屏或后台标签自动暂停。
+const heroStage = mountMiniStage(el('homeStage3d'), { maxDpr: 1.5, zoom: true, ariaLabel: 'Interactive 3D arena stage' })
+window.__meleeHero3d = heroStage
+window.addEventListener('pagehide', () => heroStage?.dispose())
+function setHeroStage(players, activeIndex = 0) {
+  if (!heroStage || heroStage.fallback) return
+  heroStage.setState({ players: players || [], activeIndex })
+}
+setHeroStage([])
 
 function toneStyle(meta) {
   return `--game-tone:${meta.tone};--game-bg:${meta.bg}`
@@ -56,39 +67,26 @@ function renderPoster() {
   const stage = el('posterStage')
   const item = state.live[0]
   if (!item) {
+    setHeroStage([])
     litRender(
-      html`<div class="poster-empty"><span class="glyph-big">◇</span><span>${t('home.preview.noLive')}</span><a class="btn sm" href="#quickModal">${t('home.preview.start')}</a></div>`,
+      html`<div class="poster-live empty"><span class="glyph-big">◇</span><span>${t('home.preview.noLive')}</span><a class="enter" href="#quickModal">${t('home.preview.start')} →</a></div>`,
       stage,
     )
     return
   }
-  const meta = gameMeta(item.game)
   const players = item.players || []
+  setHeroStage(players, 0)
   litRender(
-    html`<div class="col">
-        <div class="pc" style="--tone:var(--tone-a)">
-          <div class="role">${t('home.preview.first')}</div>
-          <div class="nm">${players[0] || '—'}</div>
-        </div>
-      </div>
-      <div class="mid">
-        <div style="border-radius:9px;border:1px solid var(--line);background:var(--sunken);padding:10px 12px">
-          <div class="glyph-big">${meta.glyph}</div>
-          <div class="game-title">${labelOf({ gameId: item.game })}</div>
-          <div class="counter">${t('home.live.events', { count: item.events })} · ${t('home.preview.live')}</div>
-        </div>
-        <div class="ticker">${players.join(' vs ')}</div>
-        <div class="tl"><i style="width:100%"></i></div>
-        <a class="enter" href="watch.html?match=${encodeURIComponent(item.matchId)}" data-keep-query>${t('home.preview.watch')} →</a>
-      </div>
-      <div class="col">
-        <div class="pc" style="--tone:var(--tone-b)">
-          <div class="role">${t('home.preview.second')}</div>
-          <div class="nm">${players[1] || '—'}</div>
-        </div>
-      </div>`,
+    html`<div class="poster-live">
+      <div class="pl-k">● ${t('home.preview.title')} · ${labelOf({ gameId: item.game })}</div>
+      <h2>${labelOf({ gameId: item.game })}</h2>
+      <div class="pl-players">${players.join(' · ')}</div>
+      <div class="pl-meta">${t('home.live.events', { count: item.events })} · ${relativeTime(item.createdAt)}</div>
+      <a class="enter" href="watch.html?match=${encodeURIComponent(item.matchId)}" data-keep-query>${t('home.preview.watch')} →</a>
+    </div>`,
     stage,
   )
+  propagateQuery()
 }
 
 function renderLive() {

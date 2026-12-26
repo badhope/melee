@@ -528,3 +528,79 @@ test('tak keeps stack order, reserves and winning road for 2D and 3D', () => {
   assert.match(model.seats[0].capsLabel, /^watch\.tak\.caps n:0/)
   assert.match(model.subline, /^watch\.tak\.road/)
 })
+
+test('coup builds a 3-6 seat table with hidden hands, coins, pending claim and final reveal', () => {
+  const hands = [
+    [{ role: null, revealed: false }, { role: null, revealed: false }],
+    [{ role: 'duke', revealed: true }, { role: null, revealed: false }],
+    [{ role: null, revealed: false }, { role: null, revealed: false }],
+    [{ role: null, revealed: false }, { role: null, revealed: false }],
+  ]
+  const live = buildArenaScene({
+    gameKind: 'coup',
+    status: 'live',
+    seats: ['甲', '乙', '丙', '丁'],
+    gameState: {
+      playerCount: 4,
+      coins: [2, 5, 0, 7],
+      hands,
+      alive: [true, true, false, true],
+      deckCount: 7,
+      phase: 'challenge',
+      turnSeat: 3,
+      pending: {
+        kind: 'challenge',
+        claimSeat: 3,
+        claimRole: 'duke',
+        responderSeat: 0,
+        actorSeat: 3,
+        actionKind: 'tax',
+        targetSeat: null,
+        blockerSeat: null,
+      },
+      lastAction: { seat: 3, kind: 'tax', target: null },
+    },
+  }, t)
+  assert.equal(live.kind, 'coup')
+  assert.equal(live.items, 8)
+  assert.equal(live.deckCount, 7)
+  assert.equal(live.seats.length, 4)
+  assert.equal(live.seats[0].responder, true)
+  assert.equal(live.seats[3].active, true)
+  assert.equal(live.seats[2].alive, false)
+  assert.equal(live.seats[0].cards[0].label, 'watch.coup.role.hidden')
+  assert.equal(live.seats[1].cards[0].label, 'watch.coup.role.duke')
+  assert.equal(live.seats[1].cards[0].revealed, true)
+  assert.equal(live.seats[1].cards[1].label, 'watch.coup.role.hidden')
+  assert.equal(live.seats[2].hiddenLabel, 'watch.coup.eliminated')
+  assert.equal(live.seats[0].coinsLabel, 'watch.coup.coins n:2')
+  assert.match(live.headline, /^watch\.coup\.challenge .*responder:甲.*claim:watch\.coup\.role\.duke/)
+  assert.match(live.subline, /^watch\.coup\.claim .*seat:丁.*role:watch\.coup\.role\.duke/)
+
+  const ended = buildArenaScene({
+    gameKind: 'coup',
+    status: 'ended',
+    seats: ['甲', '乙', '丙'],
+    winner: '甲',
+    gameState: {
+      playerCount: 3,
+      coins: [4, 0, 0],
+      hands: [
+        [{ role: 'duke', revealed: false }, { role: 'contessa', revealed: false }],
+        [{ role: 'assassin', revealed: true }, { role: 'captain', revealed: true }],
+        [{ role: 'ambassador', revealed: true }, { role: 'duke', revealed: true }],
+      ],
+      alive: [true, false, false],
+      deckCount: 5,
+      phase: 'over',
+      turnSeat: 0,
+      pending: null,
+      lastAction: { seat: 0, kind: 'coup', target: 2 },
+    },
+  }, t)
+  assert.equal(ended.headline, 'watch.coup.phase.over')
+  assert.equal(ended.seats[0].winner, true)
+  assert.equal(ended.seats[0].cards[0].label, 'watch.coup.role.duke')
+  assert.equal(ended.seats[0].cards[0].revealed, true)
+  assert.equal(ended.seats[1].winner, false)
+})

@@ -41,6 +41,7 @@ export const SPECIAL_SCENE_SIZES = {
   dots: 7.2,
   morris: 6.9,
   tak: 6.9,
+  coup: 8.2,
 }
 
 export const SPECIAL_FOCUS_Y = {
@@ -61,6 +62,7 @@ export const SPECIAL_FOCUS_Y = {
   dots: 0.2,
   morris: 0.25,
   tak: 0.42,
+  coup: 0.7,
 }
 
 function rr(ctx, x, y, w, h, r) {
@@ -1996,6 +1998,121 @@ function buildTak(group, model, { css, teamColors }) {
   })
 }
 
+function buildCoup(group, model, { css, teamColors }) {
+  const roleColors = {
+    duke: css('--coup-duke'),
+    assassin: css('--coup-assassin'),
+    captain: css('--coup-captain'),
+    ambassador: css('--coup-ambassador'),
+    contessa: css('--coup-contessa'),
+  }
+  const root = new THREE.Group()
+  root.rotation.y = CAMERA_YAW
+  group.add(root)
+  addStageDisc(root, 5.25, css)
+  addTable(root, 4.7, css)
+
+  addSprite(root, model.headline, { x: 0, y: 3.42, z: -2.35, color: css('--a3-gold'), height: 0.42, maxWidth: 5.8, font: 800 })
+  addSprite(root, model.subline, { x: 0, y: 2.96, z: -2.35, color: css('--a3-cyan-soft'), height: 0.27, maxWidth: 5.4, font: 600 })
+
+  // 中央牌库：一摞深色牌背 + 剩余张数。
+  const deckMat = new THREE.MeshStandardMaterial({ color: css('--a3-pod'), metalness: 0.35, roughness: 0.5, emissive: new THREE.Color(css('--a3-cyan')), emissiveIntensity: 0.1 })
+  for (let layer = 0; layer < 4; layer += 1) {
+    const card = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.045, 0.74), deckMat)
+    card.position.set(0, -0.02 + layer * 0.05, 0)
+    card.rotation.y = CAMERA_YAW
+    root.add(card)
+  }
+  const deckRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.5, 0.025, 8, 36),
+    new THREE.MeshBasicMaterial({ color: css('--a3-gold'), transparent: true, opacity: 0.7 }),
+  )
+  deckRing.rotation.x = HALF_PI
+  deckRing.position.set(0, 0.22, 0)
+  root.add(deckRing)
+  addSprite(root, String(model.deckCount), { x: 0, y: 0.62, z: 0.02, color: css('--a3-gold'), height: 0.3, maxWidth: 0.8, font: 800 })
+
+  const slots = seatRing(model.seats.length, 4.0, 2.65)
+  const cardGeo = new THREE.BoxGeometry(0.46, 0.055, 0.66)
+  const hiddenMat = new THREE.MeshStandardMaterial({ color: css('--coup-hidden'), metalness: 0.4, roughness: 0.42, emissive: new THREE.Color(css('--a3-cyan')), emissiveIntensity: 0.08 })
+  const cardMats = {}
+  for (const [role, color] of Object.entries(roleColors)) {
+    cardMats[role] = new THREE.MeshStandardMaterial({ color, metalness: 0.35, roughness: 0.36, emissive: new THREE.Color(color), emissiveIntensity: 0.25 })
+  }
+  model.seats.forEach((seat, index) => {
+    const { x, z } = slots[index]
+    const team = teamColors[index % teamColors.length]
+    addSeatBase(root, { x, z, team, winner: seat.winner, dim: !seat.alive, css })
+    if (seat.active || seat.responder) {
+      const halo = new THREE.Mesh(
+        new THREE.TorusGeometry(1.0, 0.04, 8, 56),
+        new THREE.MeshBasicMaterial({ color: seat.responder ? css('--a3-gold') : css('--a3-cyan'), transparent: true, opacity: 0.92 }),
+      )
+      halo.rotation.x = HALF_PI
+      halo.position.set(x, 0.06, z)
+      root.add(halo)
+    }
+    // 名字与金币抬高到座椅上方；存活状态不重复堆“暗牌”字样，只给已出局者留状态标签。
+    addSprite(root, seat.name, {
+      x, y: 2.12, z: z + 0.1,
+      color: seat.winner ? css('--a3-gold') : seat.alive ? css('--a3-white') : css('--a3-faint'),
+      height: 0.4, maxWidth: 2.5, font: 800,
+    })
+    addSprite(root, seat.coinsLabel, {
+      x, y: 1.72, z: z + 0.14,
+      color: seat.alive ? css('--a3-gold') : css('--a3-faint'),
+      height: 0.27, maxWidth: 2.1, font: 700,
+    })
+    if (!seat.alive) {
+      addSprite(root, seat.hiddenLabel, {
+        x, y: 1.36, z: z + 0.16,
+        color: css('--a3-faint'),
+        height: 0.23, maxWidth: 2.2, font: 600,
+      })
+    }
+
+    const length = Math.max(0.01, Math.hypot(x, z))
+    const towardX = -x / length
+    const towardZ = -z / length
+    const perpX = -towardZ
+    const perpZ = towardX
+    const centerX = x + towardX * 1.0
+    const centerZ = z + towardZ * 1.0
+    const angle = Math.atan2(towardX, towardZ)
+    seat.cards.forEach((card, cardIndex) => {
+      const offset = cardIndex === 0 ? -0.29 : 0.29
+      const cx = centerX + perpX * offset
+      const cz = centerZ + perpZ * offset
+      const material = card.revealed ? (cardMats[card.role] || hiddenMat) : hiddenMat
+      const mesh = new THREE.Mesh(cardGeo, material)
+      mesh.position.set(cx, 0.06, cz)
+      mesh.rotation.y = angle
+      mesh.castShadow = true
+      root.add(mesh)
+      const edge = new THREE.LineSegments(
+        new THREE.EdgesGeometry(cardGeo),
+        new THREE.LineBasicMaterial({ color: card.revealed ? css('--a3-white-soft') : css('--a3-gold'), transparent: true, opacity: card.revealed ? 0.55 : 0.6 }),
+      )
+      edge.position.copy(mesh.position)
+      edge.rotation.copy(mesh.rotation)
+      root.add(edge)
+      if (card.revealed) {
+        addSprite(root, card.label, {
+          x: cx, y: 0.38, z: cz,
+          color: css('--a3-white'),
+          height: 0.16, maxWidth: 0.9, font: 700,
+        })
+      } else {
+        addSprite(root, '?', {
+          x: cx, y: 0.34, z: cz,
+          color: css('--a3-gold'),
+          height: 0.2, maxWidth: 0.4, font: 800,
+        })
+      }
+    })
+  })
+}
+
 export function buildSpecialScene(group, model, ctx) {
   switch (model.kind) {
     case 'codenames':
@@ -2048,6 +2165,9 @@ export function buildSpecialScene(group, model, ctx) {
       break
     case 'tak':
       buildTak(group, model, ctx)
+      break
+    case 'coup':
+      buildCoup(group, model, ctx)
       break
     default:
       break

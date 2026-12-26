@@ -50,9 +50,9 @@ def test_theme_css_defines_both_palettes():
     assert '[data-theme="dark"]' in css
     # 亮色必须是默认：:root 里不能出现深色底
     light_block = css.split(':root{', 1)[1].split('}', 1)[0]
-    assert "--bg:#F4F6FB" in light_block, "默认（无 data-theme）不是亮色"
+    assert "--bg:#F2EDE3" in light_block, "默认（无 data-theme）不是日场纸面亮色"
     dark_block = css.split('[data-theme="dark"]{', 1)[1].split("\n}", 1)[0]
-    assert "--bg:#07090D" in dark_block, "深色主题缺少底色令牌"
+    assert "--bg:#080B10" in dark_block, "深色主题缺少夜场底色令牌"
 
 
 def test_pages_have_a_theme_switch():

@@ -114,7 +114,7 @@ SOURCES: list[dict[str, Any]] = [
             {"name": "Go", "status": "planned", "note": "TextArena 未提供 Go 环境；需要完整提子、劫争与数地规则，当前先支持外部回放导入。"},
             {"name": "Diplomacy", "status": "planned", "note": "自由谈判 + 同时落子；先支持外部对局回放，原生对弈另做。"},
             {"name": "Avalon / The Resistance", "status": "planned"},
-            {"name": "Coup", "status": "planned"},
+            {"name": "Coup", "gameId": "coup", "note": "3–6 人隐藏身份 bluffing；原生确定性引擎（15 张身份牌、质疑/阻挡/政变/交换）。"},
             {"name": "Stratego", "status": "planned"},
             {"name": "Catan", "status": "planned"},
         ],

@@ -15,6 +15,7 @@ from . import textarena_adapter
 from .base import Game
 from .clobber import Clobber
 from .codenames import Codenames
+from .coup import Coup
 from .dots_and_boxes import DotsAndBoxes
 from .five_in_a_row import FiveInARow
 from .nine_mens_morris import NineMensMorris
@@ -32,6 +33,8 @@ _REGISTRY: dict[str, Callable[[], Game]] = {
     # 1.18.0 Benchmark 竞技场第四批：Clobber 与五子连珠（Chess Openings 走 TextArena 适配器）
     "clobber": Clobber,
     "five-in-a-row": FiveInARow,
+    # 1.19.0 非棋类专场：政变 Coup（3–6 人隐藏身份 bluffing）
+    "coup": Coup,
 }
 
 
@@ -155,6 +158,17 @@ def catalog() -> list[dict[str, Any]]:
                     "source": "builtin",
                     "benchmark": "Kaggle Game Arena",
                     "family": "strategy",
+                }
+            )
+        elif game_id == "coup":
+            out.append(
+                {
+                    "gameId": game_id,
+                    "label": "政变 Coup",
+                    "players": [3, 6],
+                    "source": "builtin",
+                    "benchmark": "Classic tabletop",
+                    "family": "bluffing",
                 }
             )
         else:

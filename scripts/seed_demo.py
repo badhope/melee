@@ -70,6 +70,7 @@ def main() -> int:
         "clobber",
         "five-in-a-row",
         "chess-openings",
+        "coup",
     )
     for seed, game in enumerate(order):
         names = roster[game]

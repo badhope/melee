@@ -38,6 +38,10 @@ def default_agent(player_id: str, game_id: str) -> Any:
         from .agents.scripted import CodenamesAgent
 
         return CodenamesAgent(player_id)
+    if game_id == "coup":
+        from .agents.scripted import CoupAgent
+
+        return CoupAgent(player_id)
     return BoardAgent(player_id, game_id)
 
 

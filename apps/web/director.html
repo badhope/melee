@@ -8,50 +8,53 @@
 <script src="./src/theme-boot.js"></script>
 <link rel="stylesheet" href="./src/theme.css">
 <style>
-.layout{display:grid;grid-template-columns:290px 1fr 340px;gap:0;height:calc(100vh - 56px)}
-@media (max-width:1000px){.layout{grid-template-columns:1fr;height:auto}}
-.col{overflow:auto;padding:16px 18px;border-right:1px solid var(--line-soft);min-height:0}
-.col:last-child{border-right:none;border-left:1px solid var(--line-soft)}
-.mi{padding:11px 13px;border-radius:9px;border:1px solid var(--line);background:var(--panel);cursor:pointer;margin-bottom:8px;
-  transition:border-color .15s;width:100%;text-align:left}
+html,body{height:100%}
+body{overflow:hidden}
+.topbar{height:64px}
+.layout{display:grid;grid-template-columns:280px minmax(0,1fr) 310px;gap:0;height:calc(100vh - 64px);background:var(--bg)}
+@media (max-width:1000px){.layout{grid-template-columns:1fr;height:auto}body{overflow:auto}}
+.col{overflow:auto;padding:16px 18px;border-right:1px solid var(--line);min-height:0;scrollbar-width:thin}
+.col:last-child{border-right:0;border-left:1px solid var(--line)}
+.col h2{font-family:var(--serif);font-size:19px;font-weight:800;margin:0 0 11px;letter-spacing:-.02em}
+.col h2[style*="margin-top:22px"]{font-family:var(--mono);font-size:8px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);font-weight:500}
+.mi{padding:10px 11px;border-radius:8px;border:1px solid var(--line);background:var(--panel);cursor:pointer;margin-bottom:7px;transition:border-color .15s,background .15s;width:100%;text-align:left;box-shadow:none}
 .mi:hover{border-color:var(--line-strong)}
-.mi.on{border-color:var(--a);box-shadow:inset 2px 0 0 var(--a)}
-.mi .id{font-family:var(--mono);font-size:11px;color:var(--faint)}
-.mi .p{font-size:13px;color:var(--txt);margin-top:3px}
-.mi .m{font-size:11px;color:var(--faint);margin-top:4px;display:flex;gap:10px}
-.shots{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
-.shot{padding:12px 10px;border-radius:9px;border:1px solid var(--line);background:var(--panel);cursor:pointer;text-align:center;font-size:12.5px;color:var(--dim)}
+.mi.on{border-color:var(--b);background:color-mix(in srgb,var(--b) 8%,var(--panel));box-shadow:inset 2px 0 0 var(--b)}
+.mi .id{font-family:var(--mono);font-size:9px;color:var(--faint)}
+.mi .p{font-family:var(--serif);font-size:16px;font-weight:700;color:var(--txt);margin-top:2px;line-height:1.3}
+.mi .m{font-family:var(--mono);font-size:8px;color:var(--faint);margin-top:4px;display:flex;gap:8px}
+#refresh{margin-top:8px;width:100%}
+.hotkeys{font-family:var(--mono);font-size:9px;color:var(--faint);line-height:2.1}
+.hotkeys kbd{display:inline-block;min-width:20px;text-align:center;padding:1px 6px;border-radius:5px;border:1px solid var(--line);background:var(--panel);font-family:var(--mono);font-size:9px;color:var(--dim)}
+.field-row{display:flex;gap:7px;margin-bottom:9px}
+.field-row .input{flex:1;height:34px;font-size:12px;border-radius:8px;background:var(--panel)}
+.field-row .btn{height:34px;font-size:11.5px;padding:0 13px}
+.shots{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:12px}
+.shot{padding:10px 8px;border-radius:8px;border:1px solid var(--line);background:var(--panel);cursor:pointer;text-align:left;font-size:11.5px;color:var(--dim);transition:border-color .15s,background .15s}
 .shot:hover{border-color:var(--line-strong);background:var(--panel-2)}
 .shot.on{border-color:var(--a);background:var(--a-soft);color:var(--a)}
-.shot small{display:block;font-size:10px;color:var(--faint);margin-top:3px}
+.shot small{display:block;font-family:var(--mono);font-size:8px;color:var(--faint);margin-top:3px}
 .shot.on small{color:var(--a)}
-.field-row{display:flex;gap:8px;margin-bottom:10px}
-.field-row .input{flex:1}
-.log{font-family:var(--mono);font-size:11.5px;line-height:1.75;color:var(--dim);white-space:pre-wrap;word-break:break-all;
-  background:var(--sunken);border:1px solid var(--line-soft);border-radius:10px;padding:10px 12px;height:240px;overflow:auto}
+.log{font-family:var(--mono);font-size:10px;line-height:1.8;color:var(--dim);white-space:pre-wrap;word-break:break-all;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;height:240px;overflow:auto}
 .log b{color:var(--a)}
 .log .t{color:var(--faint)}
-.cue-row{padding:8px 10px;border-radius:7px;background:var(--sunken);border:1px solid var(--line-soft);margin-bottom:6px;font-size:11.5px}
-.cue-row .k{color:var(--a)}
-.manual{color:var(--b)}
-.dir-kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}
-.dkpi{padding:12px 13px;border-radius:11px;border:1px solid var(--line);background:linear-gradient(180deg,var(--card-top),var(--card-bottom))}
-.dkpi b{display:block;font-size:24px;font-weight:750;font-variant-numeric:tabular-nums;line-height:1.15}
-.dkpi span{font-size:10px;letter-spacing:.1em;color:var(--faint)}
-.hotkeys{font-size:11px;color:var(--faint);line-height:1.9}
-.hotkeys kbd{display:inline-block;min-width:20px;text-align:center;padding:1px 6px;border-radius:5px;border:1px solid var(--line);
-  background:var(--panel);font-family:var(--mono);font-size:10.5px;color:var(--dim)}
-/* 手机端：触屏没有键盘，快捷键区是纯噪音；场次列表压缩成可横滑的一排。 */
+.cue-row{padding:8px 10px;border-radius:7px;background:var(--panel);border:1px solid var(--line);margin-bottom:6px;font-family:var(--mono);font-size:9px;line-height:1.6}
+.cue-row .k{color:var(--a);font-weight:600}
+.cue-row .manual{color:var(--b)}
+.dir-kpis{display:grid;grid-template-columns:1fr 1fr;gap:0;margin-bottom:16px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.dkpi{padding:10px 12px;border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);border-radius:0;background:transparent}
+.dkpi:nth-child(even){border-right:0}
+.dkpi:nth-last-child(-n+2){border-bottom:0}
+.dkpi b{display:block;font-family:var(--serif);font-size:27px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2}
+.dkpi span{font-family:var(--mono);font-size:8px;letter-spacing:.08em;color:var(--faint);text-transform:uppercase}
+#status{font-family:var(--mono);font-size:9px;color:var(--faint)}
 @media (max-width:1000px){
-  .col{padding:12px 14px;border-right:none;border-left:none;border-bottom:1px solid var(--line-soft)}
-  .col:last-child{border-left:none}
+  .col{padding:12px 14px;border-right:0;border-left:0!important;border-bottom:1px solid var(--line)}
   .hotkeys-block{display:none}
   #matchList{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
   #matchList .mi{min-width:200px;margin-bottom:0;flex:none}
   .log{height:180px}
-  /* 切镜是这台机器上唯一的"写"操作，滚到哪儿都得能按到。 */
-  #actionBar{position:sticky;bottom:0;z-index:20;background:linear-gradient(180deg,var(--bg),var(--bg) 30%);
-    padding:10px 0 6px;margin:0 -14px;padding-left:14px;padding-right:14px;box-shadow:0 -1px 0 var(--line-soft)}
+  #actionBar{position:sticky;bottom:0;z-index:20;background:linear-gradient(180deg,var(--bg),var(--bg) 30%);padding:10px 0 6px;margin:0 -14px;padding-left:14px;padding-right:14px;box-shadow:0 -1px 0 var(--line)}
   .shots{grid-template-columns:repeat(3,1fr)}
   .shot{padding:10px 6px}
   .shot small{display:none}

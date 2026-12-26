@@ -736,6 +736,99 @@ function buildTak(view, t) {
   }
 }
 
+function buildCoup(view, t) {
+  const gs = view.gameState || {}
+  const count = Math.max(3, Number(gs.playerCount) || (Array.isArray(gs.coins) ? gs.coins.length : 0))
+  if (!Array.isArray(gs.coins) || gs.coins.length < 2) return null
+  const names = Array.isArray(view.seats) && view.seats.length
+    ? view.seats
+    : (Array.isArray(view.players) ? view.players : [])
+  const nameOf = (seat) => (seat == null ? '—' : String(names[seat] ?? seatName(view, seat)))
+  const roleLabel = (role) => t(`watch.coup.role.${role || 'hidden'}`)
+  const actionText = (action) => {
+    if (!action || !action.kind) return ''
+    const key = `watch.coup.action.${action.kind}`
+    if (['coup', 'assassinate', 'steal'].includes(action.kind)) {
+      return t(key, { target: nameOf(action.target) })
+    }
+    return t(key)
+  }
+  const phase = String(gs.phase || 'action')
+  const pending = gs.pending || null
+  const lastAction = gs.lastAction || null
+  const aliveRaw = Array.isArray(gs.alive) ? gs.alive : []
+  const handsRaw = Array.isArray(gs.hands) ? gs.hands : []
+  const seats = Array.from({ length: count }, (_, seat) => {
+    const rawHand = Array.isArray(handsRaw[seat]) ? handsRaw[seat] : []
+    const cards = [0, 1].map((index) => {
+      const card = rawHand[index] || {}
+      const role = card.role ? String(card.role) : ''
+      // 公开状态只在牌已翻开或终局摊牌时给出 role；此时即使 revealed=false 也要展示真实身份。
+      const revealed = Boolean(card.revealed) || Boolean(role)
+      return {
+        revealed,
+        role: revealed ? role : '',
+        label: revealed ? roleLabel(role) : t('watch.coup.role.hidden'),
+      }
+    })
+    const name = nameOf(seat)
+    const alive = aliveRaw[seat] !== false
+    const coins = Number(gs.coins[seat]) || 0
+    const hiddenCount = cards.filter((card) => !card.revealed).length
+    return {
+      seat,
+      name,
+      coins,
+      coinsLabel: t('watch.coup.coins', { n: coins }),
+      alive,
+      winner: won(view, name),
+      cards,
+      hiddenCount,
+      hiddenLabel: alive ? t('watch.coup.hand', { n: hiddenCount }) : t('watch.coup.eliminated'),
+      active: phase !== 'over' && Number(gs.turnSeat) === seat,
+      responder: Boolean(pending && Number(pending.responderSeat) === seat),
+    }
+  })
+
+  let headline = t('watch.coup.sub')
+  let subline = t('watch.coup.sub')
+  if (phase === 'over' || view.status === 'ended') {
+    headline = t('watch.coup.phase.over')
+    subline = view.winner ? `${view.winner}` : String(view.endReason || '')
+  } else if (pending && pending.kind === 'challenge') {
+    const claim = t('watch.coup.claim', { seat: nameOf(pending.claimSeat), role: roleLabel(pending.claimRole) })
+    headline = pending.responderSeat == null
+      ? claim
+      : t('watch.coup.challenge', { responder: nameOf(pending.responderSeat), claim: roleLabel(pending.claimRole) })
+    subline = claim
+  } else if (pending && pending.kind === 'block') {
+    const act = actionText({ kind: pending.actionKind, target: pending.targetSeat })
+    headline = pending.responderSeat == null
+      ? act
+      : t('watch.coup.phase.block', { responder: nameOf(pending.responderSeat), action: act })
+    subline = `${nameOf(pending.actorSeat)} · ${act}`
+  } else if (pending && pending.kind === 'lose') {
+    headline = t('watch.coup.phase.lose', { name: nameOf(pending.loserSeat) })
+    subline = lastAction ? `${nameOf(lastAction.seat)} · ${actionText(lastAction)}` : t('watch.coup.sub')
+  } else if (pending && pending.kind === 'exchange') {
+    headline = t('watch.coup.phase.exchange', { name: nameOf(pending.actorSeat) })
+    subline = t('watch.coup.action.exchange')
+  } else {
+    headline = t('watch.coup.phase.action', { name: nameOf(gs.turnSeat) })
+    subline = lastAction ? `${nameOf(lastAction.seat)} · ${actionText(lastAction)}` : t('watch.coup.sub')
+  }
+  return {
+    kind: 'coup',
+    phase,
+    pending,
+    headline,
+    subline,
+    deckCount: Math.max(0, Number(gs.deckCount) || 0),
+    items: count * 2,
+    seats,
+  }
+}
+
 /** @returns 专用 3D 场景模型；网格棋盘或未知状态返回 null，由调用方走原路径。 */
 export function buildArenaScene(view, t) {
   if (!view || typeof view !== 'object') return null
@@ -774,6 +867,8 @@ export function buildArenaScene(view, t) {
       return buildMorris(view, t)
     case 'tak':
       return buildTak(view, t)
+    case 'coup':
+      return buildCoup(view, t)
     default:
       return null
   }

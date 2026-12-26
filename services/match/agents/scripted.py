@@ -271,6 +271,133 @@ def _stable_index(seed: str, moves: list[str]) -> int:
     return total % len(moves)
 
 
+
+
+class CoupAgent:
+    """Coup 默认脚本选手：基于公开信息与自己的手牌做确定性决策（不偷看隐藏牌）。
+
+    - 行动阶段：有钱先政变；有刺客且付得起就刺杀最富对手；有公爵就征税；
+      有队长就抢最富对手；否则收入/外援，保证对局在有限手数内结束。
+    - 质疑窗口：当目标角色的 3 张牌已全部被公开/在自己手里（声称者必不可能持有）
+      时必定质疑；其余按确定性节拍偶尔质疑，让“诈唬”有代价。
+    - 阻挡窗口：按动作类型检查自己手里是否有可用阻挡牌。
+    - 失牌：优先翻开最不关键的牌；交换：保留优先级最高的组合。
+    """
+
+    name = "coup"
+
+    _KEEP_PRIORITY = {"duke": 5, "assassin": 4, "captain": 3, "contessa": 2, "ambassador": 1}
+
+    def __init__(self, name: str, lang: str = "zh") -> None:
+        self.name = name
+        self.lang = lang
+
+    def _has_role(self, observation: dict[str, Any], role: str) -> bool:
+        return any(
+            (not card.get("revealed")) and card.get("role") == role
+            for card in (observation.get("yourHand") or [])
+        )
+
+    def act(
+        self,
+        observation: dict[str, Any],
+        legal: list[str],
+        on_thought: ThoughtSink | None = None,
+    ) -> AgentOutput:
+        moves = [str(item) for item in (legal or [])]
+        if not moves:
+            return AgentOutput(move=Move(kind="guess", value="[pass]"), raw="pass")
+        phase = str(observation.get("phase") or "")
+        public = observation.get("public") or {}
+        pending = observation.get("pending") or {}
+        choice: str | None = None
+
+        if phase == "challenge":
+            if "[challenge]" not in moves:
+                choice = moves[0]
+            else:
+                role = str(pending.get("claimRole") or "")
+                claim_seat = pending.get("claimSeat")
+                revealed = (public.get("revealedCounts") or {}).get(role, 0)
+                own_copies = sum(
+                    1
+                    for card in (observation.get("yourHand") or [])
+                    if (not card.get("revealed")) and card.get("role") == role
+                )
+                impossible = (revealed + own_copies) >= 3
+                turn_index = int(observation.get("turnIndex") or 0)
+                roll = sum(ord(ch) for ch in f"{role}|{claim_seat}|{turn_index}") % 4 == 0
+                choice = "[challenge]" if (impossible or roll) else "[pass]"
+        elif phase == "block":
+            block_moves = [mv for mv in moves if mv.startswith("[block ")]
+            wanted = sorted(
+                block_moves,
+                key=lambda mv: -self._KEEP_PRIORITY.get(mv.split()[1].strip("]"), 0),
+            )
+            choice = "[pass]"
+            for mv in wanted:
+                role = mv.split()[1].strip("]")
+                if self._has_role(observation, role):
+                    choice = mv
+                    break
+        elif phase == "lose":
+            hand = observation.get("yourHand") or []
+            options = []
+            for index, card in enumerate(hand):
+                if card.get("revealed"):
+                    continue
+                mv = f"[reveal {index}]"
+                if mv in moves:
+                    options.append((self._KEEP_PRIORITY.get(str(card.get("role")), 0), mv))
+            choice = min(options, key=lambda item: (item[0], item[1]))[1] if options else moves[0]
+        elif phase == "exchange":
+            def keep_score(mv: str) -> int:
+                parts = mv.strip("[]").split()[1:]
+                return sum(self._KEEP_PRIORITY.get(part, 0) for part in parts)
+            choice = min(moves, key=lambda mv: (-keep_score(mv), mv))
+        else:  # action phase
+            coins = int(observation.get("yourCoins") or 0)
+            coins_public = list(public.get("coins") or [])
+            my_seat = int(observation.get("yourSeat") or 0)
+            coup_moves = [mv for mv in moves if mv.startswith("[coup ")]
+            if coins >= 10 or (coup_moves and coins >= 7):
+                def richest(mv: str) -> tuple[int, int, str]:
+                    target = int(mv.strip("[]").split()[1])
+                    return (-(coins_public[target] if target < len(coins_public) else 0), target, mv)
+                choice = min(coup_moves, key=richest)
+            elif coins >= 3 and self._has_role(observation, "assassin"):
+                targets = [mv for mv in moves if mv.startswith("[assassinate ")]
+                if targets:
+                    choice = min(
+                        targets,
+                        key=lambda mv: (-(coins_public[int(mv.strip("[]").split()[1])] if int(mv.strip("[]").split()[1]) < len(coins_public) else 0), mv),
+                    )
+            if choice is None and self._has_role(observation, "duke") and "[tax]" in moves:
+                choice = "[tax]"
+            if choice is None and self._has_role(observation, "captain"):
+                steals = [
+                    mv for mv in moves
+                    if mv.startswith("[steal ")
+                    and int(mv.strip("[]").split()[1]) != my_seat
+                    and coins_public[int(mv.strip("[]").split()[1])] > 0
+                ]
+                if steals:
+                    choice = min(
+                        steals,
+                        key=lambda mv: (-coins_public[int(mv.strip("[]").split()[1])], mv),
+                    )
+            if choice is None and "[foreign_aid]" in moves and coins <= 3 and not self._has_role(observation, "ambassador"):
+                choice = "[foreign_aid]"
+            if choice is None and "[income]" in moves:
+                choice = "[income]"
+            if choice is None:
+                choice = moves[0]
+
+        if choice not in moves:
+            choice = moves[0]
+        return AgentOutput(move=Move(kind="guess", value=choice), raw=f"choose:{choice}")
+
+
 class CodenamesAgent:
     """代号赛制的默认选手（确定性、零模型依赖）。
 

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from services.match.agents.scripted import BoardAgent, CodenamesAgent, GreedyAgent
+from services.match.agents.scripted import BoardAgent, CodenamesAgent, CoupAgent, GreedyAgent
 from services.match.director import Director, apply_director
 from services.match.engine import registry
 from services.match.engine.twenty_questions import CATALOG
@@ -37,6 +37,8 @@ def play(game_id: str, seed: int = 5, with_director: bool = True) -> list[dict]:
     log.create_match(game.game_id, seed, players)
     if game_id == "codenames":
         agents = {p: CodenamesAgent(p) for p in players}
+    elif game_id == "coup":
+        agents = {p: CoupAgent(p) for p in players}
     elif game_id == "twenty-questions":
         agents = {p: GreedyAgent(p, CATALOG) for p in players}
     else:

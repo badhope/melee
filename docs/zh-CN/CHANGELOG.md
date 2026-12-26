@@ -4,6 +4,33 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [1.19.0] — 2026-12-26
+
+### 新增
+
+- **非棋类专场：政变 Coup（`coup`）——3–6 人隐藏身份吹牛桌游，注册表增至 34 个 live 赛制。**
+  - 原生确定性引擎 `services/match/engine/coup.py`：15 张牌（公爵 / 刺客 / 队长 / 大使 / 伯爵夫人各 3 张），每人 2 金币 + 2 张暗置身份牌，座位顺序由 seed 轮转；动作 `[income] [foreign_aid] [tax] [exchange] [coup 座位] [assassinate 座位] [steal 座位]`，响应 `[pass] [challenge]`，阻挡 `[block ROLE]`，失牌 `[reveal 索引]`，换牌 `[keep ROLE ...]`；征税 +3、政变 −7、刺杀 −3、抢劫至多 2；金币 ≥10 强制政变；最后仍有暗牌的玩家获胜；400 手后按暗牌数与金币兜底判定。
+  - 隐藏信息边界：`public_state().gameState.hands` 中未翻开牌 `role: null`（仅终局摊牌揭示）；`observe()` 只给本人真实手牌；`thought_visibility` 保持思考私有。
+  - 默认 `CoupAgent` 确定性脚本选手（3/4/6 人、多 seed 零非法完赛）、提示词协议段、双语标签、主题色 `--game-34` / 图标 `♛`、演示名单与验收检查（34 个赛制）。
+- **专属 Coup 3D 圆桌与二维观战桌面**：圆桌、牌库叠牌与剩余张数、每位选手金币、翻开身份牌按角色着色、座位底座与当前行动/响应者高亮、阶段标题（声称 / 质疑 / 阻挡 / 失牌 / 换牌 / 结束）与终局摊牌；暗牌只保留牌背与单个问号避免标签堆叠；390×844 六人桌二维视图无横向溢出。
+- 测试：`services/match/tests/test_coup.py` 20 条引擎/选手/隐藏信息/淘汰/弃权/阶段窗口/弃牌洗回测试；`apps/web/test/arena3d-scenes.test.mjs` 新增 Coup 场景模型测试（前端 54 条）；Chromium 实测覆盖直播与终局的 2D/3D 及六人移动端视图。
+- **Matchday Editorial 界面改版——默认日场纸面亮色，夜场转播台深色一键切换。**
+  - 亮色优先的主题令牌（暖纸底 `#F2EDE3`、衬线墨色大标题、深绿主色）与午夜转播台暗色主题；重写顶栏、按钮、卡片与编辑版排版；首页、观战页、3D 赛场、赛季、战报、导播与后台全部换装，同时保留原有功能入口与动态 ID。
+  - 新增 `apps/web/src/mini-stage.js`：零外部依赖的轻量 Three.js 3D 舞台，首页主视觉与观战页按需切换的 3D 视窗共用。支持拖拽环绕、滚轮 / `+` `-` 缩放、方向键、双击复位；像素比封顶 1.5（粗指针 1.25）；IntersectionObserver 与 `visibilitychange` 离屏/后台暂停；减弱动效静态渲染；WebGL 不可用时降级提示；`dispose()` 清理，并通过 `window.__meleeHero3d.stats()` 暴露指标（默认四人舞台 60 draw calls / 12.9k 三角面）。
+  - 3D 赛场 HUD：玻璃选手档案与可点击座位、数字键 `1–5` 切镜头、`h` 沉浸模式、`p` 移动端档案、`f` 全屏、`Esc` 清理；移动端放宽 Coup 镜头适配避免座位裁切；`/scene` 快照状态提前播种桌台，直播开场即显示专用 3D 桌。
+- 测试：`services/match/tests/test_editorial_ui.py` 新增 5 条界面契约测试；Chromium UI 审计 49/49；亮/暗对比度 26/26；双语界面巡检 20/0；前端 54/54。
+
+### 修复
+
+- Runner 在 `output.raw` 写入 `thought.delta` 时同步触发 `director.cue`，与 `on_thought` 回调及离线 `apply_director` 对齐，避免原始思考较长时直播与回放镜头序列不一致。
+- 终局摊牌时公开状态只为可见牌给出非空 `role`，Coup 视图据此把终局选手手牌正面展示，即使 `revealed` 仍为 false。
+
+### 变更
+
+- `benchmarks.py` 在 Classic tabletop 来源下把 Coup 标为 live（安装 TextArena 时共 34 个 live 赛制）；`scripts/acceptance.py` 校验 34 个赛制；`test_games_parity.py` 对 Coup 使用 `CoupAgent`；`test_benchmark_games_batch4.py` 跟随新总数。
+- `scripts/_demo.py`、`scripts/seed_demo.py`、`apps/web/src/i18n.js`、`api.js`、`theme.css` 补齐 Coup 选手名、中英文案与主题令牌。
+- 未重打 Windows 二进制；证书签发前安装包仍未签名。
+
 ## [1.18.0] — 2026-12-26
 
 ### 新增

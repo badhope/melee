@@ -21,6 +21,7 @@ import { shareLink } from './ui.js'
 import { mountLangSwitch } from './nav.js'
 import { mountThemeSwitch } from './theme.js'
 import { installFatalHandlers } from './fatal.js'
+import { mountMiniStage } from './mini-stage.js'
 
 installFatalHandlers()
 setLang(resolveLang())
@@ -36,6 +37,42 @@ function syncTopbarHeight() {
 // 观战页顶栏是静态 HTML（首帧就要有舞台），语言与主题按钮手动挂进去。
 if (el('themeSwitch')) mountThemeSwitch(el('themeSwitch'))
 if (el('langSwitch')) mountLangSwitch(el('langSwitch'))
+
+// 2D 观战内置 3D 视窗：按需挂载, 离屏自动暂停; 与 2D 时间轴/直播状态同步。
+let watchStage = null
+let watch3dApplied = false
+function applyWatch3d(detail) {
+  if (!watchStage || watchStage.fallback || !detail) return
+  watch3dApplied = true
+  watchStage.setState({ players: detail.players || [], activeIndex: detail.activeIndex || 0 })
+}
+window.addEventListener('melee:watch-state', (event) => {
+  if (watch3dApplied) applyWatch3d(event.detail)
+  else if (watchStage) applyWatch3d(event.detail)
+  window.__meleeWatch3dDetail = event.detail
+})
+function setPane3d(open) {
+  const panel = el('arenaPanel')
+  const pane = el('stage3dPane')
+  const history = el('historyList')
+  const button = el('btnPane3d')
+  if (!panel || !pane || !history) return
+  panel.classList.toggle('show3d', Boolean(open))
+  pane.hidden = !open
+  history.style.display = open ? 'none' : ''
+  if (button) button.setAttribute('aria-pressed', open ? 'true' : 'false')
+  if (open) {
+    if (!watchStage) {
+      watchStage = mountMiniStage(el('watchStage3d'), { maxDpr: 1.5, zoom: true, ariaLabel: 'Interactive 3D watch stage' })
+      if (watchStage && !watchStage.fallback && window.__meleeWatch3dDetail) applyWatch3d(window.__meleeWatch3dDetail)
+    } else {
+      window.dispatchEvent(new Event('resize'))
+    }
+  }
+}
+if (el('btnPane3d')) el('btnPane3d').addEventListener('click', () => setPane3d(!el('arenaPanel')?.classList.contains('show3d')))
+if (el('btnPane2d')) el('btnPane2d').addEventListener('click', () => setPane3d(false))
+window.addEventListener('pagehide', () => watchStage?.dispose())
 
 const params = new URLSearchParams(location.search)
 // 嵌入模式只去掉产品外壳，不改变舞台与事件流。

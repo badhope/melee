@@ -419,12 +419,19 @@ class Runner:
                 if output.raw:
                     # 复用与 on_thought 相同的可见性判定：代号队长的原文
                     # 含配色，必须私有；其他赛制的原文是公开的思考。
+                    raw_text = output.raw[:self.max_thought_chars]
                     self.log.append(
                         "thought.delta",
-                        {"text": output.raw[:self.max_thought_chars]},
+                        {"text": raw_text},
                         player=player,
                         visibility=_thought_visibility(self.game, state, player),
                     )
+                    # 与 on_thought 回调、离线 apply_director 对齐：raw 思考同样可能触发内心戏镜头，
+                    # 否则直播少一条 cue，回放与直播的镜头序列会分叉。
+                    if self.director is not None:
+                        cue = self.director.cue_for_thought(player, raw_text)
+                        if cue is not None:
+                            self._append_cue(cue)
                 result = self.game.apply(state, player, move)
                 if result.legal:
                     _record_own_history(self.agents, player, move, thoughts)

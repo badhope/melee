@@ -3,23 +3,23 @@
    组件只允许引用令牌，不写死颜色——写死一处，切换主题就破一处。 */
 :root{
   color-scheme: light;
-  --bg:#F4F6FB; --bg-deep:#EAEEF6;
-  --panel:#FFFFFF; --panel-2:#F8FAFD; --panel-3:#EFF3F9;
-  --line:#DDE4EF; --line-soft:#E9EEF6; --line-strong:#C9D3E3;
-  --txt:#0F1729; --dim:#4A5568; --faint:#5F6A7E; --ghost:#7C8798;
-  --a:#0E7490; --a-ink:#FFFFFF; --a-soft:rgba(14,116,144,.10); --a-hover:#155E75;
-  --b:#A16207; --b-ink:#FFFFFF; --b-soft:rgba(161,98,7,.10); --b-hover:#854D0E;
-  --live:#DC2626; --ok:#047857; --bad:#B91C1C;
-  --red:#DC2626; --blue:#1D4ED8; --violet:#6D28D9;
-  --ok-bg:#ECFDF5; --ok-line:#A7F3D0;
-  --bad-bg:#FEF2F2; --bad-line:#FECACA;
-  --warn-bg:#FFFBEB; --warn-line:#FDE68A; --warn-ink:#92400E;
-  --card-top:#FFFFFF; --card-bottom:#FAFCFF;
-  --sunken:#F3F6FB; --sunken-2:#EDF1F8; --track:#E4EAF3;
+  --bg:#F2EDE3; --bg-deep:#E8E1D3;
+  --panel:#FBF8F1; --panel-2:#F7F2E8; --panel-3:#EEE7DA;
+  --line:#D4CAB8; --line-soft:#E2D9C9; --line-strong:#BFB29D;
+  --txt:#141B22; --dim:#3C4650; --faint:#58636E; --ghost:#6B7783;
+  --a:#1E4D42; --a-ink:#FFFFFF; --a-soft:rgba(30,77,66,.10); --a-hover:#163B33;
+  --b:#8A5A00; --b-ink:#FFFFFF; --b-soft:rgba(138,90,0,.11); --b-hover:#6F4800;
+  --live:#B83A25; --ok:#1F6A4A; --bad:#A52A2A;
+  --red:#B83A25; --blue:#2F5F9E; --violet:#6B4AA8;
+  --ok-bg:#E9F2EC; --ok-line:#B7D6C6;
+  --bad-bg:#F8EAE8; --bad-line:#E3BCB6;
+  --warn-bg:#F7EFDF; --warn-line:#E2C999; --warn-ink:#704A00;
+  --card-top:#FBF8F1; --card-bottom:#F6F0E5;
+  --sunken:#EAE3D5; --sunken-2:#E3D9C9; --track:#D4CAB8;
   --on-accent:#FFFFFF;
-  --shadow-sm:0 1px 2px rgba(15,23,41,.05),0 1px 3px rgba(15,23,41,.04);
-  --shadow-md:0 10px 30px -12px rgba(15,23,41,.18);
-  --shadow-lg:0 30px 70px -24px rgba(15,23,41,.32);
+  --shadow-sm:0 1px 2px rgba(20,27,34,.07),0 1px 3px rgba(20,27,34,.05);
+  --shadow-md:0 12px 30px -14px rgba(20,27,34,.22);
+  --shadow-lg:0 28px 70px -24px rgba(20,27,34,.38);
   --game-1:#0E7490; --game-1-bg:rgba(14,116,144,.10);
   --game-2:#B45309; --game-2-bg:rgba(180,83,9,.10);
   --game-3:#047857; --game-3-bg:rgba(4,120,87,.10);
@@ -53,37 +53,42 @@
   --game-31:#4338CA; --game-31-bg:rgba(67,56,202,.10);
   --game-32:#854D0E; --game-32-bg:rgba(133,77,14,.10);
   --game-33:#0E7490; --game-33-bg:rgba(14,116,144,.10);
-  --grid-line:rgba(15,23,41,.035);
-  --scrim:rgba(15,23,41,.45);
-  --stage-bg:radial-gradient(120% 90% at 50% 0%,#FFFFFF 0%,#F4F7FC 62%,#EDF2F9 100%);
+  --game-34:#9F1239; --game-34-bg:rgba(159,18,57,.10);
+  --coup-duke:#8F5F00; --coup-assassin:#B93B3B; --coup-captain:#2F6FB0; --coup-ambassador:#23704E; --coup-contessa:#7D4FA8; --coup-hidden:#1D2A44;
+  /* 3D 迷你舞台（首页 / 观战视窗）：固定午夜色，不跟随日场纸面反色 */
+  --s3-space:#070A0E; --s3-ink:#0B1017; --s3-stage:#0A111A; --s3-felt:#154036; --s3-rail:#3B2A1C; --s3-gold:#F1C46A; --s3-cyan:#67D5FF; --s3-pod:#0E1927; --s3-cream:#F3EEE4; --s3-dim:#8EA0B5;
+  --grid-line:rgba(20,27,34,.045);
+  --scrim:rgba(20,27,34,.48);
+  --stage-bg:radial-gradient(120% 90% at 50% 0%,#FBF8F1 0%,#F2EDE3 62%,#E8E1D3 100%);
   /* 棋子/队伍色：同一套语义色，两种主题各自给一组，保证亮色下对比度够。 */
-  --tone-a:#0E7490; --tone-b:#B45309;
+  --tone-a:#1E4D42; --tone-b:#8A5A00;
   --cell-red:#DC2626; --cell-blue:#1D4ED8; --cell-neutral:#6B7280; --cell-hidden:#F1F5FB; --cell-assassin:#111827;
   --team-1:#DC2626; --team-2:#1D4ED8; --team-3:#047857; --team-4:#B45309;
   --team-5:#7C3AED; --team-6:#C2410C; --team-7:#0E7490; --team-8:#BE185D;
   --cell-ink:#FFFFFF;
-  --radius:14px; --radius-sm:9px;
-  --mono:"JetBrains Mono","Cascadia Code",Consolas,monospace;
-  --sans:"Inter","Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  --radius:12px; --radius-sm:8px;
+  --mono:"IBM Plex Mono","JetBrains Mono","Cascadia Code",Consolas,monospace;
+  --sans:"Noto Sans SC","Inter","Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  --serif:"Noto Serif SC","Noto Serif CJK SC","Songti SC","STSong","SimSun",Georgia,serif;
 }
 html[data-theme="dark"]{
   color-scheme: dark;
-  --bg:#07090D; --bg-deep:#05070A;
-  --panel:#11141B; --panel-2:#0D1016; --panel-3:#0A0D13;
-  --line:#232838; --line-soft:#171C26; --line-strong:#2E3648;
-  --txt:#E8EAF2; --dim:#9AA3B5; --faint:#7C8698; --ghost:#707A90;
-  --a:#22D3EE; --a-ink:#04121A; --a-soft:rgba(34,211,238,.12); --a-hover:#67E8F9;
-  --b:#F5A524; --b-ink:#1A1206; --b-soft:rgba(245,165,36,.12); --b-hover:#FBBF24;
-  --live:#EF4444; --ok:#34D399; --bad:#F87171;
-  --red:#F87171; --blue:#60A5FA; --violet:#A78BFA;
-  --ok-bg:#12211c; --ok-line:#1d4a3a;
-  --bad-bg:#211212; --bad-line:#4a1d1d;
-  --warn-bg:#211d12; --warn-line:#4a3a1d; --warn-ink:#E8C98A;
-  --card-top:#10141C; --card-bottom:#0B0E14;
-  --sunken:#0A0D13; --sunken-2:#0E121A; --track:#161B25;
-  --on-accent:#05070A;
-  --shadow-sm:0 1px 2px rgba(0,0,0,.4);
-  --shadow-md:0 12px 34px -14px rgba(0,0,0,.7);
+  --bg:#080B10; --bg-deep:#05070A;
+  --panel:#101722; --panel-2:#0C1219; --panel-3:#0A0F16;
+  --line:#223042; --line-soft:#182230; --line-strong:#33465D;
+  --txt:#EDF2F7; --dim:#C4CFDC; --faint:#8C9AAF; --ghost:#7C8BA0;
+  --a:#67D5FF; --a-ink:#04121A; --a-soft:rgba(103,213,255,.12); --a-hover:#9BE4FF;
+  --b:#F1C46A; --b-ink:#1A1206; --b-soft:rgba(241,196,106,.12); --b-hover:#F7D590;
+  --live:#4ADE80; --ok:#4ADE80; --bad:#FB8A8A;
+  --red:#FF8B7A; --blue:#67D5FF; --violet:#C084FC;
+  --ok-bg:#0F2018; --ok-line:#22503A;
+  --bad-bg:#241314; --bad-line:#5D2A2C;
+  --warn-bg:#221C10; --warn-line:#574521; --warn-ink:#F1C46A;
+  --card-top:#101722; --card-bottom:#0B1018;
+  --sunken:#0A0F16; --sunken-2:#0E141D; --track:#1A2330;
+  --on-accent:#061015;
+  --shadow-sm:0 1px 2px rgba(0,0,0,.45);
+  --shadow-md:0 14px 34px -14px rgba(0,0,0,.75);
   --shadow-lg:0 30px 80px -20px #000;
   --game-1:#22D3EE; --game-1-bg:rgba(34,211,238,.12);
   --game-2:#F5A524; --game-2-bg:rgba(245,165,36,.12);
@@ -118,17 +123,20 @@ html[data-theme="dark"]{
   --game-31:#A5B4FC; --game-31-bg:rgba(165,180,252,.12);
   --game-32:#FCD34D; --game-32-bg:rgba(252,211,77,.12);
   --game-33:#67E8F9; --game-33-bg:rgba(103,232,249,.12);
-  --grid-line:rgba(255,255,255,.028);
-  --scrim:rgba(3,5,8,.72);
-  --stage-bg:radial-gradient(120% 90% at 50% 0%,#0E131C 0%,#080A0E 62%,#06080B 100%);
-  --tone-a:#22D3EE; --tone-b:#F5A524;
+  --game-34:#FDA4AF; --game-34-bg:rgba(253,164,175,.12);
+  --coup-duke:#8F5F00; --coup-assassin:#B93B3B; --coup-captain:#2F6FB0; --coup-ambassador:#23704E; --coup-contessa:#7D4FA8; --coup-hidden:#1D2A44;
+  --grid-line:rgba(255,255,255,.03);
+  --scrim:rgba(3,5,8,.74);
+  --stage-bg:radial-gradient(120% 90% at 50% 0%,#0F1621 0%,#080B10 62%,#05070A 100%);
+  --tone-a:#67D5FF; --tone-b:#F1C46A;
   --cell-red:#F87171; --cell-blue:#60A5FA; --cell-neutral:#6B7280; --cell-hidden:#0E121A; --cell-assassin:#111827;
   --team-1:#F87171; --team-2:#60A5FA; --team-3:#34D399; --team-4:#FBBF24;
   --team-5:#A78BFA; --team-6:#FB923C; --team-7:#22D3EE; --team-8:#F472B6;
   --cell-ink:#FFFFFF;
+  --a3-serif:"Noto Serif SC","Songti SC",Georgia,serif;
 }
 *{box-sizing:border-box;margin:0;padding:0}
-body{background:var(--bg);color:var(--txt);font-family:var(--sans);font-size:14px;line-height:1.6;-webkit-font-smoothing:antialiased}
+body{background:var(--bg);color:var(--txt);font-family:var(--sans);font-size:14px;line-height:1.65;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 a{color:inherit;text-decoration:none}
 button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--a);outline-offset:2px;border-radius:4px}
@@ -140,33 +148,33 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
 .skip-link{position:absolute;left:-999px;top:8px;z-index:99;background:var(--a);color:var(--on-accent);padding:8px 14px;border-radius:8px;font-weight:700}
 .skip-link:focus{left:8px}
 
-/* ---- 顶栏 ---- */
-/* 顶栏是单行布局：任何子元素都不允许换行，否则 1440px 下也会被挤成两行。
-   观战页控件最多（赛制下拉 + 编队 + 5 个按钮），所以控件本身也要能压缩。 */
-.topbar{position:sticky;top:0;z-index:40;height:56px;display:flex;align-items:center;gap:16px;padding:0 22px;
-  border-bottom:1px solid var(--line-soft);background:var(--bg);backdrop-filter:blur(14px);
+/* ---- 顶栏：日场专刊 / 夜场转播共用一条编辑部导航 ---- */
+.topbar{position:sticky;top:0;z-index:40;height:64px;display:flex;align-items:center;gap:18px;padding:0 28px;
+  border-bottom:1px solid var(--line);background:var(--bg);backdrop-filter:blur(16px);
   flex-wrap:nowrap;overflow:hidden}
 @supports (background:color-mix(in srgb,#fff 50%,transparent)){
-  .topbar{background:color-mix(in srgb,var(--bg) 84%,transparent)}
+  .topbar{background:color-mix(in srgb,var(--bg) 92%,transparent)}
 }
 .topbar > *{flex:0 0 auto;min-width:0}
 .topbar .tools{flex:0 1 auto;overflow:hidden}
-.brand{display:flex;align-items:center;gap:9px;font-weight:800;letter-spacing:.16em;font-size:13px;white-space:nowrap}
-.brand .mark{width:24px;height:24px;object-fit:contain;filter:drop-shadow(0 0 10px rgba(34,211,238,.28))}
-.brand span{color:var(--a)}
-.nav{display:flex;gap:2px;align-items:center}
-.nav a{padding:7px 13px;border-radius:8px;color:var(--faint);font-size:13px;white-space:nowrap;transition:background .15s,color .15s}
-.nav a:hover{background:var(--sunken);color:var(--dim)}
-.nav a.on{background:var(--panel-3);color:var(--txt);box-shadow:inset 0 0 0 1px var(--line)}
+.brand{display:flex;align-items:baseline;gap:9px;font-family:var(--serif);font-weight:900;letter-spacing:-.02em;font-size:21px;white-space:nowrap;line-height:1}
+.brand .mark{width:24px;height:24px;object-fit:contain;align-self:center;filter:none}
+.brand span{color:var(--faint);font-family:var(--mono);font-size:10px;font-weight:500;letter-spacing:.12em}
+.brand b{font-family:var(--serif);font-weight:900;font-size:21px;letter-spacing:-.02em}
+.brand small{font-family:var(--mono);font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);font-weight:500;align-self:center;margin-left:4px}
+.nav{display:flex;gap:24px;align-items:center;margin-left:10px}
+.nav a{padding:6px 0;border-radius:0;color:var(--faint);font-size:13px;font-weight:500;white-space:nowrap;position:relative;transition:color .15s}
+.nav a:hover{background:none;color:var(--txt)}
+.nav a.on{background:none;box-shadow:none;color:var(--txt);font-weight:600}
+.nav a.on::after{content:"";position:absolute;left:0;right:0;bottom:-3px;height:2px;background:var(--b)}
 .topbar .spacer{margin-left:auto}
-.topbar .tools{display:flex;align-items:center;gap:8px}
-@media (max-width:820px){
-  .topbar{height:auto;min-height:56px;padding:8px 12px;flex-wrap:wrap;gap:8px}
-  .nav{order:3;width:100%;justify-content:space-between}
-  .nav a{padding:6px 8px;font-size:12.5px}
-  .brand{font-size:11.5px;letter-spacing:.12em}
-  /* 观战页的工具栏有 5 个控件（赛制下拉、新开一局、分享、导出高光、剧场），
-     390px 下必须单独占一行并允许横向滑动，否则会把顶栏撑成三行且按钮被裁。 */
+.topbar .tools{display:flex;align-items:center;gap:7px}
+@media (max-width:860px){
+  .topbar{height:auto;min-height:58px;padding:8px 12px;flex-wrap:wrap;gap:8px}
+  .brand{font-size:19px}
+  .brand small{display:none}
+  .nav{order:3;width:100%;justify-content:space-between;margin-left:0;gap:4px}
+  .nav a{padding:5px 6px;font-size:12px}
   .topbar .tools{order:2;width:100%;overflow-x:auto;flex-wrap:nowrap;padding-bottom:2px;
     scrollbar-width:none;-webkit-overflow-scrolling:touch}
   .topbar .tools::-webkit-scrollbar{display:none}
@@ -175,28 +183,28 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
 }
 
 /* ---- 通用组件 ---- */
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:36px;padding:0 15px;
-  border-radius:9px;border:1px solid var(--line);background:var(--panel);color:var(--dim);font-size:13px;cursor:pointer;
-  transition:background .15s,border-color .15s,color .15s,transform .05s;white-space:nowrap;box-shadow:var(--shadow-sm)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:36px;padding:0 16px;
+  border-radius:99px;border:1px solid var(--line-strong);background:var(--panel);color:var(--dim);font-size:13px;font-weight:500;cursor:pointer;
+  transition:background .18s,border-color .18s,color .18s,transform .05s;white-space:nowrap;box-shadow:var(--shadow-sm)}
 .btn:hover{background:var(--panel-2);color:var(--txt);border-color:var(--line-strong)}
 .btn:active{transform:translateY(1px)}
 .btn:disabled{opacity:.5;cursor:not-allowed}
-.btn.primary{background:var(--a);border-color:var(--a);color:var(--on-accent);font-weight:700}
+.btn.primary{background:var(--a);border-color:var(--a);color:var(--on-accent);font-weight:700;box-shadow:0 8px 18px -12px color-mix(in srgb,var(--a) 60%,transparent)}
 .btn.primary:hover{background:var(--a-hover);border-color:var(--a-hover);color:var(--on-accent)}
 .btn.ghost{background:transparent;box-shadow:none}
-.btn.sm{height:30px;padding:0 11px;font-size:12px;border-radius:8px}
+.btn.sm{height:30px;padding:0 12px;font-size:12px;border-radius:99px}
 .btn.danger{color:var(--bad);border-color:var(--bad-line)}
 /* 语言/主题切换：贴顶栏右端，与工具区同高。 */
 .langbox{margin-left:8px}
 .lang-switch{min-width:44px;letter-spacing:.02em;font-weight:600}
 .theme-toggle{min-width:34px;padding:0 9px;font-size:14px;line-height:1}
-.input{height:36px;padding:0 11px;background:var(--panel);border:1px solid var(--line);border-radius:9px;color:var(--txt);
+.input{height:36px;padding:0 12px;background:var(--panel);border:1px solid var(--line);border-radius:8px;color:var(--txt);
   font-size:13px;min-width:0}
 .input::placeholder{color:var(--ghost)}
 .input:focus{border-color:var(--a);outline:none;box-shadow:0 0 0 3px var(--a-soft)}
 select.input{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--faint) 50%),linear-gradient(135deg,var(--faint) 50%,transparent 50%);
   background-position:calc(100% - 15px) 15px,calc(100% - 10px) 15px;background-size:5px 5px;background-repeat:no-repeat;padding-right:28px}
-.card{background:linear-gradient(180deg,var(--card-top),var(--card-bottom));border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow-sm)}
+.card{background:linear-gradient(180deg,var(--card-top),var(--card-bottom));border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow-sm);position:relative}
 .card.pad{padding:18px 20px}
 .tag{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:999px;font-size:11px;
   border:1px solid var(--line);color:var(--dim);white-space:nowrap}
@@ -208,10 +216,12 @@ select.input{appearance:none;background-image:linear-gradient(45deg,transparent 
 .mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
 .hr{height:1px;background:var(--line-soft);border:none;margin:18px 0}
 .wrap{max-width:1240px;margin:0 auto;padding:26px 22px 70px}
-h1,h2,h3{line-height:1.3;letter-spacing:-.01em}
-h1{font-size:32px;font-weight:750}
-h2{font-size:17px;font-weight:650;margin:0 0 12px}
-h3{font-size:14px}
+h1,h2,h3{font-family:var(--serif);line-height:1.25;letter-spacing:-.025em;font-weight:800}
+h1{font-size:34px;font-weight:900;line-height:1.12}
+h2{font-size:20px;font-weight:800;margin:0 0 12px}
+h3{font-size:15px}
+.serif{font-family:var(--serif)}
+.ui-label{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint)}
 @media (max-width:820px){h1{font-size:26px}.wrap{padding:18px 14px 56px}}
 
 /* ---- 首页 ---- */
@@ -340,3 +350,24 @@ h3{font-size:14px}
   color:var(--faint);font-size:12px}
 .footer a:hover{color:var(--txt)}
 .footer .spacer{margin-left:auto}
+
+
+/* =====================================================================
+   Matchday Editorial — 日场专刊（默认亮色）/ 夜场转播（暗色）
+   新增样式只引用令牌；具体页面在各自 CSS/HTML 中继续叠加。
+   ===================================================================== */
+.hero{background:transparent;border:0;box-shadow:none;padding:0;border-radius:0;overflow:visible}
+.hero::after{display:none}
+.hero .eyebrow{font-family:var(--mono);font-size:10px;letter-spacing:.13em;color:var(--faint);font-weight:500;display:flex;align-items:center;gap:9px}
+.hero .eyebrow::before{content:"";width:20px;height:1px;background:currentColor;display:inline-block;opacity:.7}
+.hero h1{font-family:var(--serif);font-weight:900;letter-spacing:-.05em;color:var(--txt)}
+.hero p{color:var(--faint)}
+.section-head{border-bottom:1px solid var(--line);padding-bottom:9px;margin:26px 0 12px}
+.section-head h2{font-family:var(--serif);font-size:20px;font-weight:800;letter-spacing:-.02em}
+.live-card,.mcard,.gcard{border-radius:8px;box-shadow:var(--shadow-sm)}
+.live-card .players,.mcard .title{font-family:var(--serif);font-weight:700}
+.chip{border-radius:99px;background:var(--panel);border-color:var(--line);color:var(--dim)}
+.chip.on{background:var(--a-soft);border-color:var(--a);color:var(--a);font-weight:600}
+.tag{background:var(--panel-2)}
+.footer{font-family:var(--mono);font-size:10.5px;letter-spacing:.04em}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}}
