@@ -704,6 +704,9 @@ export const DICT = {
     'game.dots-and-boxes': 'Dots and Boxes',
     'game.nine-mens-morris': "Nine Men's Morris",
     'game.tak': 'Tak',
+    'game.clobber': 'Clobber',
+    'game.five-in-a-row': 'Five in a Row',
+    'game.chess-openings': 'Chess Openings',
     'game.quantum-tictactoe': 'Quantum Tic-Tac-Toe',
     'game.iterated-prisoners-dilemma': "Iterated Prisoner's Dilemma",
 
@@ -1392,6 +1395,9 @@ export const DICT = {
     'game.dots-and-boxes': '点格棋',
     'game.nine-mens-morris': '直棋',
     'game.tak': 'Tak',
+    'game.clobber': 'Clobber',
+    'game.five-in-a-row': '五子连珠',
+    'game.chess-openings': '开局国际象棋',
     'game.quantum-tictactoe': '量子井字棋',
     'game.iterated-prisoners-dilemma': '重复囚徒困境',
 

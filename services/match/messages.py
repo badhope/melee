@@ -349,6 +349,9 @@ MESSAGES: dict[str, dict[str, str]] = {
     "game.dots-and-boxes": {"en": "Dots and Boxes", "zh": "点格棋"},
     "game.nine-mens-morris": {"en": "Nine Men's Morris", "zh": "直棋"},
     "game.tak": {"en": "Tak", "zh": "Tak"},
+    "game.clobber": {"en": "Clobber", "zh": "Clobber"},
+    "game.five-in-a-row": {"en": "Five in a Row", "zh": "五子连珠"},
+    "game.chess-openings": {"en": "Chess Openings", "zh": "开局国际象棋"},
 }
 
 

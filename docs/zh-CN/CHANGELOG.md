@@ -4,6 +4,23 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [1.18.0] — 2026-12-26
+
+### 新增
+
+- **Benchmark 竞技场第四批：Clobber、五子连珠（Five in a Row）与开局国际象棋（Chess Openings），总计 33 个 live 赛制。**
+  - **Clobber**（`clobber`）：5 列 × 6 行全盘交错开局（15 枚 X 对 15 枚 O，X 先手）；开局 49 种吃法；每手只能把己方棋子走到上下左右相邻的敌子上吃掉它；没有可吃子的那一方判负。动作 `[r1 c1 r2 c2]`。
+  - **五子连珠**（`five-in-a-row`）：10 行 × 9 列（90 格，与 Kaggle Five in a Row 棋盘一致）；X 先手；横、竖、两条对角线连成五枚或更多即胜；棋盘落满判和。动作 `[r c]`。
+  - **开局国际象棋**（`chess-openings`）：标准 Chess-v0 规则，开局先按 seed 确定性地走完 20 组热门两 ply 开局之一；开局名称与着法写入 `gameState`，随后轮到白方落子。
+- 默认脚本选手新增 Clobber（机动性权衡）与五子连珠（胜/堵/连续子形打分）启发式；三个赛制都补了提示词协议段与双语标签。
+- 通用二维观战棋盘改为同时按行数与列数缩放格子，10×9 五子连珠棋盘不再溢出面板。
+
+### 改进
+
+- `benchmarks.py` 将 Clobber、Five in a Row、Chess Openings 标为 live（Kaggle Game Arena 13/19 个条目已 live，全部来源共 56 条 live 条目）；安装 TextArena 时注册表共 33 个赛制。
+- `scripts/acceptance.py` 改为校验 33 个赛制；演示 seeding 与选手名单加入新赛制；主题色 `--game-31..33` 与图标补齐。
+- 测试：`test_benchmark_games_batch4.py` 14 条引擎/目录测试；一致性测试自动覆盖三个新赛制的解说、导播、战报与渲染。
+
 ## [1.17.0] — 2026-12-26
 
 ### 新增

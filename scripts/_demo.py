@@ -39,6 +39,9 @@ ROSTERS: dict[str, dict[str, list[str]]] = {
         "dots-and-boxes": ["合围", "点线"],
         "nine-mens-morris": ["三连", "飞子"],
         "tak": ["铺路", "叠石"],
+        "clobber": ["夹击", "反吃"],
+        "five-in-a-row": ["连珠", "冲四"],
+        "chess-openings": ["开局", "变例"],
     },
     "en": {
         "twenty-questions": ["Grey Falcon", "Inkstone"],
@@ -71,6 +74,9 @@ ROSTERS: dict[str, dict[str, list[str]]] = {
         "dots-and-boxes": ["Enclose", "Edge"],
         "nine-mens-morris": ["Mill", "Flying"],
         "tak": ["Road", "Stack"],
+        "clobber": ["Pincer", "Recapture"],
+        "five-in-a-row": ["Fiveline", "Open Four"],
+        "chess-openings": ["Opening", "Variation"],
     },
 }
 

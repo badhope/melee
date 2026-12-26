@@ -67,6 +67,9 @@ def main() -> int:
         "dots-and-boxes",
         "nine-mens-morris",
         "tak",
+        "clobber",
+        "five-in-a-row",
+        "chess-openings",
     )
     for seed, game in enumerate(order):
         names = roster[game]

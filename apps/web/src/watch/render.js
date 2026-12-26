@@ -616,7 +616,7 @@ function renderBoard(shown) {
       marked.add(`${8 - Number(value[1])}:${value.charCodeAt(0) - 97}`)
     }
   }
-  const cellSize = columns === 8 ? '39px' : columns > 9 ? `${Math.max(16, Math.floor(520 / columns))}px` : '44px'
+  const cellSize = columns === 8 && rows === 8 ? '39px' : `${Math.max(16, Math.min(44, Math.floor(Math.min(520 / columns, 330 / rows))))}px`
   // 棋盘用字母区分阵营（X/O、B/W、b/r）；只换字母不换颜色，观众要
   // 逐格读字才能分清谁是谁。给两侧各一套主题色，和左右选手卡的色调对齐。
   const pieceClass = (cell) => {

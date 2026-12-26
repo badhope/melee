@@ -724,6 +724,133 @@ def tak_move(state: dict, moves: list) -> str:
     return best_move
 
 
+
+
+# ---- 1.18.0 第四批：Clobber / 五子连珠（Chess Openings 沿用国际象棋回退） ----
+
+
+def _clobber_mobility(board: list, mark: str, rows: int, cols: int) -> int:
+    enemy = "O" if mark == "X" else "X"
+    total = 0
+    for r in range(rows):
+        for c in range(cols):
+            if board[r][c] != mark:
+                continue
+            for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                nr, nc = r + dr, c + dc
+                if 0 <= nr < rows and 0 <= nc < cols and board[nr][nc] == enemy:
+                    total += 1
+    return total
+
+
+def clobber_move(state: dict, moves: list) -> str:
+    """Clobber：每步必吃子，选让对手下一步最没得吃、自己后续最有得吃的一步。"""
+    gs = state.get("gameState") or {}
+    board0 = gs.get("board")
+    if not isinstance(board0, list) or not board0 or not isinstance(board0[0], list):
+        return sorted(moves)[0]
+    rows, cols = len(board0), len(board0[0])
+    seat = int(state.get("yourSeat") or 0)
+    own, enemy = ("X", "O") if seat == 0 else ("O", "X")
+    scored = []
+    for move in moves:
+        parts = [x for x in re.findall(r"\d+", str(move))]
+        if len(parts) != 4:
+            continue
+        r1, c1, r2, c2 = (int(x) for x in parts)
+        if not (0 <= r1 < rows and 0 <= c1 < cols and 0 <= r2 < rows and 0 <= c2 < cols):
+            continue
+        if board0[r1][c1] != own or board0[r2][c2] != enemy:
+            continue
+        board = [row[:] for row in board0]
+        board[r2][c2] = own
+        board[r1][c1] = ""
+        opp_mobility = _clobber_mobility(board, enemy, rows, cols)
+        own_mobility = _clobber_mobility(board, own, rows, cols)
+        own_count = sum(1 for row in board for cell in row if cell == own)
+        enemy_count = sum(1 for row in board for cell in row if cell == enemy)
+        score = -opp_mobility * 14 + own_mobility * 9 + (own_count - enemy_count) * 3
+        if opp_mobility == 0:
+            score += 100000
+        scored.append((score, move))
+    if not scored:
+        return sorted(moves)[0]
+    best = min(scored, key=lambda item: (-item[0], str(item[1])))
+    return best[1]
+
+
+def _five_run(board: list, r: int, c: int, mark: str, rows: int, cols: int) -> tuple[int, int]:
+    """假设 (r,c) 放下 mark 后，返回（最长连续长度，开放端数）。"""
+    best_len = 1
+    best_open = 0
+    for dr, dc in ((0, 1), (1, 0), (1, 1), (1, -1)):
+        length = 1
+        opens = 0
+        for step in (1, -1):
+            nr, nc = r + step * dr, c + step * dc
+            while 0 <= nr < rows and 0 <= nc < cols and board[nr][nc] == mark:
+                length += 1
+                nr += step * dr
+                nc += step * dc
+            if 0 <= nr < rows and 0 <= nc < cols and not board[nr][nc]:
+                opens += 1
+        if length > best_len or (length == best_len and opens > best_open):
+            best_len, best_open = length, opens
+    return best_len, best_open
+
+
+def five_in_a_row_move(state: dict, moves: list) -> str:
+    """五子连珠：先找自己立即五连，再堵对手立即五连，然后按连续子形与开放端打分。"""
+    gs = state.get("gameState") or {}
+    board0 = gs.get("board")
+    if not isinstance(board0, list) or not board0 or not isinstance(board0[0], list):
+        return sorted(moves)[0]
+    rows, cols = len(board0), len(board0[0])
+    seat = int(state.get("yourSeat") or 0)
+    own, enemy = ("X", "O") if seat == 0 else ("O", "X")
+
+    def score_at(board: list, r: int, c: int, mark: str) -> float:
+        length, opens = _five_run(board, r, c, mark, rows, cols)
+        if length >= 5:
+            return 1_000_000_000.0
+        if length == 4:
+            return 120000.0 if opens >= 1 else 20000.0
+        if length == 3:
+            return 9000.0 if opens == 2 else 1400.0
+        if length == 2:
+            return 650.0 if opens == 2 else 110.0
+        return 24.0 if opens else 4.0
+
+    scored = []
+    center_r, center_c = (rows - 1) / 2, (cols - 1) / 2
+    for move in moves:
+        nums = re.findall(r"\d+", str(move))
+        if len(nums) != 2:
+            continue
+        r, c = int(nums[0]), int(nums[1])
+        if not (0 <= r < rows and 0 <= c < cols) or board0[r][c]:
+            continue
+        board = [row[:] for row in board0]
+        board[r][c] = own
+        own_score = score_at(board, r, c, own)
+        if own_score >= 1_000_000_000.0:
+            total = own_score
+        else:
+            board[r][c] = ""
+            block_score = score_at(board, r, c, enemy)
+            if block_score >= 1_000_000_000.0:
+                total = 500_000_000.0 + own_score
+            else:
+                total = own_score + block_score * 0.08
+            # 中心与靠近已有棋子的位置略加分，避免开局散落四角。
+            total += (rows + cols - abs(r - center_r) - abs(c - center_c)) * 0.5
+        scored.append((total, move))
+    if not scored:
+        return sorted(moves)[0]
+    best = min(scored, key=lambda item: (-item[0], str(item[1])))
+    return best[1]
+
+
 STRATEGIES = {
     "tic-tac-toe": lambda s, m: tic_tac_toe_move(s, m),
     "reverse-tic-tac-toe": lambda s, m: tic_tac_toe_move(s, m, reverse=True),
@@ -739,6 +866,8 @@ STRATEGIES = {
     "dots-and-boxes": dots_and_boxes_move,
     "nine-mens-morris": nine_mens_morris_move,
     "tak": tak_move,
+    "clobber": clobber_move,
+    "five-in-a-row": five_in_a_row_move,
 }
 
 

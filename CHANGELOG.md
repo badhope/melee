@@ -4,6 +4,23 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 The full history, including the early 0.x builds, lives in the [Chinese archive](docs/zh-CN/CHANGELOG.md). This file keeps the releases a reader is most likely to care about.
 
+## [1.18.0] — 2026-12-26
+
+### Added
+
+- **Benchmark Arena batch 4 — Clobber, Five in a Row and Chess Openings (33 live games).**
+  - **Clobber** (`clobber`): 5×6 board fully filled with alternating stones (15 X vs 15 O, X moves first); 49 opening captures; every move captures an orthogonally adjacent enemy stone; the first player with no capture loses. Moves `[r1 c1 r2 c2]`.
+  - **Five in a Row** (`five-in-a-row`): 10×9 board (90 cells) matching Kaggle's Five in a Row grid; X moves first; five or more in a row horizontally, vertically or diagonally wins; a full board draws. Moves `[r c]`.
+  - **Chess Openings** (`chess-openings`): standard Chess-v0 rules preceded by one of 20 popular two-ply openings selected deterministically by seed; the opening name and moves appear in `gameState`; White moves next.
+- Heuristic default-agent strategies for Clobber (mobility trade-off) and Five in a Row (win/block/shape scoring), plus prompt profiles and bilingual labels for all three games.
+- Generic 2D watch board now scales cells by both rows and columns, so the 10×9 Five in a Row board fits without clipping.
+
+### Changed
+
+- `benchmarks.py` marks Clobber, Five in a Row and Chess Openings live (13/19 Kaggle Game Arena entries live, 56 live benchmark entries in total); registry now exposes 33 games with TextArena installed.
+- `scripts/acceptance.py` expects 33 registered game types; demo seeding and rosters include the new games; theme tones `--game-31..33` and game glyphs added.
+- Tests: 14 engine/catalogue tests in `test_benchmark_games_batch4.py`; parity coverage adds narration, director, recap and rendering checks for the three new games.
+
 ## [1.17.0] — 2026-12-26
 
 ### Added

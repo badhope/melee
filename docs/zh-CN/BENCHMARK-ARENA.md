@@ -2,7 +2,7 @@
 
 [English](../BENCHMARK-ARENA.md) · **简体中文**
 
-所有 30 个 live 赛制都同时具备 3D 场景与同源的二维观战桌面；3D 支持自动/低/中/高四档画质。
+所有 33 个 live 赛制都同时具备 3D 场景与同源的二维观战桌面；3D 支持自动/低/中/高四档画质。
 
 melee 现在把业界知名的 AI 对抗 benchmark 当成产品的正式组成部分：一个 benchmark 条目在这里算“搬过来了”，只有两种形态——**能直接开一场真实对局并转播**，或者**能把外部对局导进来，用同一条事件流看**。目录由 `GET /benchmarks` 暴露；`/games` 的每一项都带 `benchmark` 与 `family`。
 
@@ -67,11 +67,21 @@ melee 现在把业界知名的 AI 对抗 benchmark 当成产品的正式组成�
 
 三个赛制不依赖 TextArena：`dots_and_boxes.py`、`nine_mens_morris.py`、`tak.py` 是 melee 内置的纯函数确定性引擎，公开状态 JSON 可序列化、先手由 seed 决定。Tak 沿用 TextArena `Tak-v0` 的 4×4 / 15 平石 + 1 顶石参数，但修掉了上游 `set_winner(player_ids=…)` 的签名错误和移动校验缺口（直线、搬运上限 4、堆高上限 4、墙/顶石阻挡、顶石压平墙）。三个赛制都进入默认选手启发式、解说/导播/战报/帧渲染契约测试，并有专属 3D 赛场与二维观战桌面。
 
-## 当前完整赛制库（30 个）
+## 第四批（1.18.0 已交付）
 
-- **内置**：`twenty-questions`、`codenames`、`dots-and-boxes`、`nine-mens-morris`、`tak`。
+| 赛制 | id | 人数 | 来源 | 考什么 |
+|---|---|---|---|---|
+| Clobber | `clobber` | 2 | Kaggle Game Arena（原生引擎，5×6） | 每手必吃的机动性、反吃与终局封锁 |
+| 五子连珠 Five in a Row | `five-in-a-row` | 2 | Kaggle Game Arena（原生引擎，10×9） | 90 格棋盘上的五连攻防与双重威胁 |
+| 开局国际象棋 Chess Openings | `chess-openings` | 2 | Kaggle Game Arena（TextArena Chess-v0 + 20 组开局） | 给定两 ply 热门开局后的中局计算与开局记忆 |
+
+Clobber 与五子连珠是 melee 内置的纯函数确定性引擎；开局国际象棋复用 TextArena Chess-v0 的规则与合法动作，先按 seed 走完 20 组热门人类两 ply 开局之一，再轮到白方落子。三个赛制都进入默认选手、解说/导播/战报/帧渲染契约测试，并复用网格棋盘 3D 与二维观战画面。
+
+## 当前完整赛制库（33 个）
+
+- **内置**：`twenty-questions`、`codenames`、`dots-and-boxes`、`nine-mens-morris`、`tak`、`clobber`、`five-in-a-row`。
 - **Kaggle Game Arena 核心**：`chess`、`texas-holdem`、`secret-mafia`、`connect-four`、`checkers`、`othello`、`ultimate-tictactoe`、`lines-of-action`。
-- **TextArena 已核验确定性子集**：`tic-tac-toe`、`connect-four`、`othello`、`nim`、`reverse-tic-tac-toe`、`kuhn-poker`、`game-of-pure-strategy`、`simple-tak`、`wild-tic-tac-toe`、`crusade`、`checkers`、`breakthrough`、`chopsticks`、`alquerque`、`liars-dice`、`ultimate-tictactoe`、`lines-of-action`、`chess`、`texas-holdem`、`secret-mafia`、`battleship`、`santorini`、`quantum-tictactoe`、`iterated-prisoners-dilemma`。
+- **TextArena 已核验确定性子集**：`tic-tac-toe`、`connect-four`、`othello`、`nim`、`reverse-tic-tac-toe`、`kuhn-poker`、`game-of-pure-strategy`、`simple-tak`、`wild-tic-tac-toe`、`crusade`、`checkers`、`breakthrough`、`chopsticks`、`alquerque`、`liars-dice`、`ultimate-tictactoe`、`lines-of-action`、`chess`、`texas-holdem`、`secret-mafia`、`battleship`、`santorini`、`quantum-tictactoe`、`iterated-prisoners-dilemma`、`chess-openings`。
 - **MindGames**：`colonel-blotto`、`codenames`、`secret-mafia`、`iterated-prisoners-dilemma`。
 
 ## 计划中 / 先走导入
@@ -82,12 +92,12 @@ melee 现在把业界知名的 AI 对抗 benchmark 当成产品的正式组成�
 - **Stratego** — 隐藏布阵与战斗结算需要单独的身份/棋子可见性规则与动作枚举。
 - **Settlers of Catan** — 四人资源/交易/建造状态机，另需棋盘视图与交易确认流程。
 - **Diplomacy、Avalon / The Resistance、Coup** — 谈判/沟通成分重；先支持回放导入，确定性状态机核验通过后再原生开赛。
-- **Kaggle Game Arena 其余项目** — Clobber、Dark Hex、Bargaining、Word Association、Five in a Row、Chess Openings、Coin Game、Word Art。
+- **Kaggle Game Arena 其余项目** — Dark Hex、Bargaining、Word Association、Coin Game、Word Art。
 
 ## API
 
 ```http
-GET /games        # 30 个已接入赛制；每项含 source、benchmark、family
+GET /games        # 33 个已接入赛制；每项含 source、benchmark、family
 GET /benchmarks   # 按来源汇总，状态为 live/planned，附 liveCount 与 totalCount
 ```
 

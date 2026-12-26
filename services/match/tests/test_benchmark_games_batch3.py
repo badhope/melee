@@ -44,12 +44,12 @@ def test_batch3_games_are_registered_with_provenance(game_id):
     assert entry["players"] == [2, 2]
 
 
-def test_live_games_is_thirty_and_catalogue_has_no_planned_ghost():
+def test_live_games_match_registry_and_catalogue():
     from services.match import benchmarks
 
-    assert len(registry.available()) == 30
+    assert len(registry.available()) >= 32  # 33 with TextArena installed
     data = benchmarks.catalog()
-    assert data["liveGames"] == len(registry.available()) == 30
+    assert data["liveGames"] == len(registry.available())
     live = {
         item.get("gameId")
         for source in data["sources"]

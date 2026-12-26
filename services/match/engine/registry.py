@@ -13,8 +13,10 @@ from typing import Any, Callable
 
 from . import textarena_adapter
 from .base import Game
+from .clobber import Clobber
 from .codenames import Codenames
 from .dots_and_boxes import DotsAndBoxes
+from .five_in_a_row import FiveInARow
 from .nine_mens_morris import NineMensMorris
 from .tak import Tak
 from .twenty_questions import OPTIONS as TQ_OPTIONS
@@ -27,6 +29,9 @@ _REGISTRY: dict[str, Callable[[], Game]] = {
     "dots-and-boxes": DotsAndBoxes,
     "nine-mens-morris": NineMensMorris,
     "tak": Tak,
+    # 1.18.0 Benchmark 竞技场第四批：Clobber 与五子连珠（Chess Openings 走 TextArena 适配器）
+    "clobber": Clobber,
+    "five-in-a-row": FiveInARow,
 }
 
 
@@ -127,6 +132,28 @@ def catalog() -> list[dict[str, Any]]:
                     "players": [2, 2],
                     "source": "builtin",
                     "benchmark": "TextArena",
+                    "family": "strategy",
+                }
+            )
+        elif game_id == "clobber":
+            out.append(
+                {
+                    "gameId": game_id,
+                    "label": "Clobber",
+                    "players": [2, 2],
+                    "source": "builtin",
+                    "benchmark": "Kaggle Game Arena",
+                    "family": "strategy",
+                }
+            )
+        elif game_id == "five-in-a-row":
+            out.append(
+                {
+                    "gameId": game_id,
+                    "label": "五子连珠",
+                    "players": [2, 2],
+                    "source": "builtin",
+                    "benchmark": "Kaggle Game Arena",
                     "family": "strategy",
                 }
             )

@@ -30,6 +30,7 @@ from typing import Any
 
 from . import textarena_legal
 from .base import AppliedEffect, Move, MoveResult, PlayerId, ensure_turn, legal_result
+from .chess_openings import opening_for
 from .connect_four import columns_from_board
 from .observations import says_no_moves
 
@@ -192,6 +193,16 @@ SUPPORTED: dict[str, dict[str, Any]] = {
     "chess": {
         "env": "Chess-v0",
         "label": "国际象棋",
+        "maxTurns": 360,
+        "players": (2, 2),
+        "actionHint": "UCI 坐标，例如 [e2e4]",
+        "envKwargs": {"max_turns": 150},
+        "benchmark": "Kaggle Game Arena",
+        "family": "perfect-info",
+    },
+    "chess-openings": {
+        "env": "Chess-v0",
+        "label": "开局国际象棋",
         "maxTurns": 360,
         "players": (2, 2),
         "actionHint": "UCI 坐标，例如 [e2e4]",
@@ -732,6 +743,13 @@ class TextArenaGame:
             env.reset(num_players=len(players), seed=seed)
         finally:
             random.setstate(rng_state)
+        opening: dict[str, Any] | None = None
+        if self.game_id == "chess-openings":
+            # Kaggle Chess Openings：先走完一组由 seed 选定的两 ply 热门开局，
+            # 再让白方（当前玩家）正常落子；开局不计入本局手数与历史。
+            opening = opening_for(seed)
+            for uci in opening["moves"]:
+                env.step(f"[{uci}]")
         snap = _snapshot(env)
 
         return {
@@ -743,6 +761,7 @@ class TextArenaGame:
             "finished": snap.done,
             "winner": None,
             "endReason": "",
+            "opening": opening,
             "turnIndex": 0,
             "history": [],
             # 开局的观察同样一次性：reset 后立刻抓，别等 observe()。
@@ -766,19 +785,24 @@ class TextArenaGame:
         """观众/选手共用的安全状态：先按 hidden 表裁剪，再做 JSON 序列化。"""
         raw = state.get("gameState") or {}
         out = self._safe_game_state(state, viewer_index=viewer_index, reveal=reveal)
-        if self.game_id == "chess":
+        if self.game_id in {"chess", "chess-openings"}:
             board = raw.get("board")
             if hasattr(board, "piece_at"):
                 grid = _chess_board_grid(board)
             else:
                 grid = out.get("board") if isinstance(out.get("board"), list) else []
-            return {
+            payload = {
                 "board": grid,
                 "fen": str(board.fen()) if hasattr(board, "fen") else str(out.get("fen") or ""),
                 "valid_moves": str(out.get("valid_moves") or ""),
                 "turn": "white" if getattr(board, "turn", True) else "black",
                 "inCheck": bool(board.is_check()) if hasattr(board, "is_check") else False,
             }
+            if self.game_id == "chess-openings":
+                opening = state.get("opening") or {}
+                payload["opening"] = str(opening.get("name") or "")
+                payload["openingMoves"] = [str(m) for m in (opening.get("moves") or [])]
+            return payload
         if self.game_id == "ultimate-tictactoe":
             return {
                 "board": _flatten_ultimate_board(raw.get("board")),

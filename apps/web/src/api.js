@@ -231,6 +231,9 @@ const GAME_TONES = {
   'dots-and-boxes': 28,
   'nine-mens-morris': 29,
   tak: 30,
+  clobber: 31,
+  'five-in-a-row': 32,
+  'chess-openings': 33,
 }
 
 const GAME_GLYPHS = {
@@ -264,6 +267,9 @@ const GAME_GLYPHS = {
   'dots-and-boxes': '▣',
   'nine-mens-morris': '⬢',
   tak: '▲',
+  clobber: '◎',
+  'five-in-a-row': '米',
+  'chess-openings': '♟',
 }
 
 export function gameMeta(gameId, fallbackLabel = '') {

@@ -237,6 +237,30 @@ PROFILES: dict[str, PromptProfile] = {
         "搬运用 [move r c N|S|E|W 数量…]（每格至少放 1 枚，总数 ≤4，堆高 ≤4）；"
         "墙 W 会阻断道路，顶石 C 单独落到墙 W 上可把它压平。",
     ),
+    "clobber": PromptProfile(
+        "clobber",
+        "strategy",
+        "让对手轮到走时没有任何可吃的相邻敌子",
+        "5 列 × 6 行棋盘开局摆满交错棋子（X=座位 0，O=座位 1，X 先手）；"
+        "每手必须把己方棋子走到上下左右相邻的敌子上并吃掉它，动作 [r1 c1 r2 c2]；"
+        "不能走到空格、己方棋子或斜向移动；没有可吃子的那一方判负。",
+    ),
+    "five-in-a-row": PromptProfile(
+        "five-in-a-row",
+        "strategy",
+        "在 10×9 棋盘上先连成五枚或更多己方棋子",
+        "棋盘 10 行 × 9 列（r 0–9，c 0–8），X=座位 0 先手、O=座位 1；"
+        "每手在空格落子，动作 [r c]；横、竖、两条对角线五连或以上即胜；"
+        "先挡对手的活四/冲四，再造自己的双重威胁。",
+    ),
+    "chess-openings": PromptProfile(
+        "chess-openings",
+        "perfect-info",
+        "在给定两 ply 开局后赢下国际象棋",
+        "规则与 Chess 相同，只是开局已经由系统走完一组热门两 ply 着法；"
+        "只走合法列表里的 UCI 坐标（如 [e2e4]），不要重复已走过的开局着法，"
+        "优先将军、吃子与保护国王。",
+    ),
 }
 
 _FALLBACK = PromptProfile(
