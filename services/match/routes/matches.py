@@ -282,9 +282,16 @@ async def events(
     after: int = Query(default=-1, ge=-1),
     reveal: bool = Query(default=False, description="赛后揭秘：比赛结束后才可读私有事件"),
     limit: int = Query(default=0, ge=0, le=5000, description="最多返回多少条；0 表示不限制"),
+    tail: bool = Query(default=False, description="返回最后一页（需配合 limit），按 seq 升序：长对局加载 3D 页不能只看前 320 条"),
 ) -> dict[str, Any]:
     guard(request, "read")
-    items = events_of(db_path_of(request), match_id, after=after, reveal=reveal, limit=limit or None)
+    if tail and after < 0 and limit:
+        # 长对局的 3D 页只需要最近若干条事件；旧实现 after=-1&limit=320 返回的是
+        # 最前面的 320 条，已结束的长局会把中盘状态当成终局渲染（海战棋 afloat
+        # 永远是 5 等）。这里先按公共可见性取全量，再切尾部。
+        items = events_of(db_path_of(request), match_id, after=-1, reveal=reveal)[-limit:]
+    else:
+        items = events_of(db_path_of(request), match_id, after=after, reveal=reveal, limit=limit or None)
     lang = request_lang(request)
     if lang in MESSAGE_LANGS:
         # 解说事件存的是模板键 + 参数，这里按请求语言重新展开；

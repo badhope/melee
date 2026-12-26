@@ -21,6 +21,8 @@
 {"matchId": "m_ab12", "events": [...], "nextAfter": 41}
 ```
 
+`limit` 取 0–5000；`tail=1` 且 `after=-1` 时返回**最后** `limit` 条事件（仍按 `seq` 升序），供长对局 3D 页用 `tail=1&limit=320` 载入当前/终局状态；`after >= 0` 的增量续传忽略 `tail`。`reveal=1` 仅在赛后返回私有事件，直播期返回 403。
+
 ### `GET /matches/{matchId}/stream`
 
 SSE 长连接。支持 `Last-Event-ID` 请求头（浏览器原生）与 `lastEventId` 查询参数

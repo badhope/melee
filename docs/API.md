@@ -19,7 +19,7 @@ Fetch events. `after` is the last `seq` you already have.
 {"matchId": "m_ab12", "events": [...], "nextAfter": 41}
 ```
 
-`limit` (0–5000) caps the page. `reveal=1` returns private events after the match has ended; during live play it returns 403. `after` and `limit` are pushed down to SQL, not sliced in Python.
+`limit` (0–5000) caps the page. `tail=1` with `after=-1` returns the **last** `limit` events in ascending `seq` order (long-match 3D clients use `tail=1&limit=320`; ignored when `after >= 0`). `reveal=1` returns private events after the match has ended; during live play it returns 403. `after` and `limit` are pushed down to SQL, not sliced in Python.
 
 ### `GET /matches/{matchId}/stream`
 

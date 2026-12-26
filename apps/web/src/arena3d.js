@@ -10,7 +10,8 @@ import { applyI18n, resolveLang, setLang, t } from './i18n.js'
 import { mountLangSwitch } from './nav.js'
 import { installFatalHandlers } from './fatal.js'
 import { buildArenaScene } from './arena3d-scenes.js'
-import { buildSpecialScene, CAMERA_YAW, SPECIAL_FOCUS_Y, SPECIAL_SCENE_SIZES } from './arena3d-models.js'
+import { buildSpecialScene, CAMERA_YAW, SPECIAL_FOCUS_Y, SPECIAL_SCENE_SIZES, setModelTextureScale, spriteCacheStats } from './arena3d-models.js'
+import { QUALITY_MODES, normalizeQualityMode, qualityEnvFromBrowser, qualitySettings, resolveQuality } from './arena3d-quality.js'
 
 installFatalHandlers()
 setLang(resolveLang())
@@ -50,6 +51,12 @@ const AUTO_ORBIT_SPEED = 0.8
 let lastSceneKey = ''
 let lastSpecialKind = ''
 let sceneFocusY = 0.1
+let keyLight = null
+let qualityMode = 'auto'
+let qualityLevel = 'high'
+let qualityProfile = qualitySettings('high', 1)
+let rafPaused = false
+const QUALITY_STORAGE_KEY = 'melee.arena3d.quality'
 let view = createView()
 let events = []
 let closeStream = null
@@ -107,11 +114,10 @@ if (!matchId) {
 }
 
 function initThree() {
+  // 画质档位在创建渲染器后统一套用：像素比、阴影像素、纹理超采样都由
+  // arena3d-quality.js 的纯函数决定，页面只负责把参数落到 Three.js。
   renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' })
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
-  renderer.setSize(window.innerWidth, window.innerHeight)
-  renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = THREE.PCFShadowMap
+  renderer.shadowMap.autoUpdate = false
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.08
   stageHost.appendChild(renderer.domElement)
@@ -124,15 +130,13 @@ function initThree() {
   scene.add(new THREE.AmbientLight(css('--a3-ambient'), 0.24))
   const hemi = new THREE.HemisphereLight(css('--a3-hemi'), css('--a3-ground'), 0.55)
   scene.add(hemi)
-  const key = new THREE.DirectionalLight(css('--a3-key'), 1.25)
-  key.position.set(7, 12, 6)
-  key.castShadow = true
-  key.shadow.mapSize.set(1024, 1024)
-  key.shadow.camera.left = -12
-  key.shadow.camera.right = 12
-  key.shadow.camera.top = 12
-  key.shadow.camera.bottom = -12
-  scene.add(key)
+  keyLight = new THREE.DirectionalLight(css('--a3-key'), 1.25)
+  keyLight.position.set(7, 12, 6)
+  keyLight.shadow.camera.left = -12
+  keyLight.shadow.camera.right = 12
+  keyLight.shadow.camera.top = 12
+  keyLight.shadow.camera.bottom = -12
+  scene.add(keyLight)
   const fill = new THREE.PointLight(css('--a3-cyan'), 18, 24, 2)
   fill.position.set(-7, 5, -4)
   scene.add(fill)
@@ -162,11 +166,157 @@ function initThree() {
 
   updateCameraFit()
   attachCameraButtons()
+  attachQualityControl()
+  applyRenderQuality(initialQualityMode(), { persist: false, rebuild: false })
   // 用户一上手拖动/滚轮就取消正在进行的镜头补间，避免和手势抢镜头。
   renderer.domElement.addEventListener('pointerdown', () => { cameraTweenToken += 1 })
   renderer.domElement.addEventListener('wheel', () => { cameraTweenToken += 1 }, { passive: true })
   window.addEventListener('resize', onResize)
-  renderer.setAnimationLoop(loop)
+  document.addEventListener('visibilitychange', syncVisibilityPause)
+  syncVisibilityPause()
+  exposeDebugApi()
+}
+
+function hasWebgl2() {
+  try {
+    return Boolean(document.createElement('canvas').getContext('webgl2'))
+  } catch {
+    return false
+  }
+}
+
+function browserQualityEnv() {
+  return qualityEnvFromBrowser(navigator, window.matchMedia ? window.matchMedia.bind(window) : null, hasWebgl2())
+}
+
+function initialQualityMode() {
+  const fromUrl = String(params.get('quality') || '').toLowerCase()
+  if (QUALITY_MODES.includes(fromUrl)) return fromUrl
+  try {
+    const saved = String(localStorage.getItem(QUALITY_STORAGE_KEY) || '').toLowerCase()
+    if (QUALITY_MODES.includes(saved)) return saved
+  } catch {
+    /* localStorage 不可用时退回 auto */
+  }
+  return 'auto'
+}
+
+function shadowTypeFor(filter) {
+  if (filter === 'basic') return THREE.BasicShadowMap
+  if (filter === 'pcf') return THREE.PCFShadowMap
+  return THREE.PCFSoftShadowMap
+}
+
+function markShadowsDirty() {
+  if (renderer?.shadowMap && qualityProfile?.shadows) renderer.shadowMap.needsUpdate = true
+}
+
+function syncQualitySelect() {
+  const select = el('a3Quality')
+  if (!select) return
+  if (!select.options.length) {
+    for (const mode of QUALITY_MODES) {
+      const option = document.createElement('option')
+      option.value = mode
+      option.textContent = t(`arena3d.quality.${mode}`)
+      select.appendChild(option)
+    }
+  }
+  select.value = qualityMode
+  select.dataset.level = qualityLevel
+  select.title = `${t('arena3d.quality')} · ${t(`arena3d.quality.${qualityLevel}`)} · ${qualityProfile.pixelRatio.toFixed(2)}x`
+}
+
+/** 套用画质档位：高画质提高像素比与纹理倍率，低画质关阴影降像素比。 */
+function applyRenderQuality(mode, { persist = true, rebuild = true } = {}) {
+  qualityMode = normalizeQualityMode(mode)
+  const env = browserQualityEnv()
+  qualityLevel = resolveQuality(qualityMode, env)
+  qualityProfile = qualitySettings(qualityLevel, window.devicePixelRatio || 1)
+
+  if (renderer) {
+    renderer.setPixelRatio(qualityProfile.pixelRatio)
+    renderer.setSize(window.innerWidth, window.innerHeight)
+    renderer.shadowMap.enabled = qualityProfile.shadows
+    renderer.shadowMap.type = shadowTypeFor(qualityProfile.shadowFilter)
+    renderer.shadowMap.needsUpdate = Boolean(qualityProfile.shadows)
+  }
+  if (keyLight) {
+    keyLight.castShadow = qualityProfile.shadows
+    if (keyLight.shadow.mapSize.x !== qualityProfile.shadowMapSize) {
+      keyLight.shadow.mapSize.set(qualityProfile.shadowMapSize, qualityProfile.shadowMapSize)
+      keyLight.shadow.map?.dispose?.()
+      keyLight.shadow.map = null
+    }
+  }
+  setModelTextureScale(qualityProfile.textureScale)
+  if (stageHost) {
+    stageHost.dataset.quality = qualityLevel
+    stageHost.dataset.qualityMode = qualityMode
+    stageHost.dataset.pixelRatio = qualityProfile.pixelRatio.toFixed(2)
+    stageHost.dataset.shadows = qualityProfile.shadows ? 'on' : 'off'
+  }
+  if (persist) {
+    try {
+      localStorage.setItem(QUALITY_STORAGE_KEY, qualityMode)
+    } catch {
+      /* 隐私模式下只在本局生效 */
+    }
+  }
+  syncQualitySelect()
+  if (rebuild && !loading) {
+    // 纹理超采样倍率随档位变化：强制重建当前场景，让新生成的文字精灵变清晰。
+    lastSceneKey = ''
+    lastBoardKey = ''
+    sync()
+  }
+}
+
+function attachQualityControl() {
+  const select = el('a3Quality')
+  if (!select) return
+  syncQualitySelect()
+  select.addEventListener('change', () => applyRenderQuality(select.value))
+}
+
+function syncVisibilityPause() {
+  if (!renderer) return
+  rafPaused = Boolean(document.hidden)
+  stageHost.dataset.paused = rafPaused ? 'true' : 'false'
+  // 隐藏标签页彻底停掉 RAF，回来再恢复；后台不再空烧 GPU。
+  renderer.setAnimationLoop(rafPaused ? null : loop)
+}
+
+function exposeDebugApi() {
+  // 自动化验收/性能测量用的只读窗口；不参与游戏逻辑。
+  window.__arena3dDebug = {
+    get quality() {
+      return {
+        mode: qualityMode,
+        level: qualityLevel,
+        pixelRatio: qualityProfile.pixelRatio,
+        shadows: qualityProfile.shadows,
+        shadowMapSize: qualityProfile.shadowMapSize,
+        textureScale: qualityProfile.textureScale,
+        paused: rafPaused,
+        canvasWidth: renderer?.domElement?.width || 0,
+        canvasHeight: renderer?.domElement?.height || 0,
+        spriteCache: spriteCacheStats(),
+      }
+    },
+    get stats() {
+      if (!renderer) return null
+      return {
+        calls: renderer.info.render.calls,
+        triangles: renderer.info.render.triangles,
+        geometries: renderer.info.memory.geometries,
+        textures: renderer.info.memory.textures,
+      }
+    },
+    setQuality(mode) {
+      applyRenderQuality(mode, { persist: true, rebuild: true })
+    },
+  }
 }
 
 function onResize() {
@@ -174,7 +324,12 @@ function onResize() {
   const previous = camera.aspect
   camera.aspect = window.innerWidth / window.innerHeight
   camera.updateProjectionMatrix()
+  // 跨屏拖动/缩放窗口时设备像素比可能变化，像素比跟着档位重算。
+  qualityProfile = qualitySettings(qualityLevel, window.devicePixelRatio || 1)
+  renderer.setPixelRatio(qualityProfile.pixelRatio)
   renderer.setSize(window.innerWidth, window.innerHeight)
+  if (stageHost) stageHost.dataset.pixelRatio = qualityProfile.pixelRatio.toFixed(2)
+  syncQualitySelect()
   if (Math.abs(camera.aspect - previous) > 0.01) {
     updateCameraFit()
     if (!controls?.autoRotate && currentCameraPreset !== 'free') setCameraPreset(currentCameraPreset, true)
@@ -192,7 +347,7 @@ async function loadMatch() {
     // 事件快照只取尾部 320 条用于动画；选手名单、赛制与终态以 /scene 为准，
     // 否则长对局（事件多过 320）会丢 match.created，3D 场景既没有选手也没有教练目标。
     sceneInfo = await api.scene(matchId)
-    const snapshot = await api.events(matchId, -1, 320)
+    const snapshot = await api.events(matchId, -1, 320, true)
     events = snapshot.events || []
     traceEvents = makeTrace(events)
     view = replayView(events)
@@ -291,6 +446,7 @@ function rebuildSpecial(model) {
   sceneFocusY = SPECIAL_FOCUS_Y[model.kind] ?? 0.1
   applyCameraConstraints(model.kind)
   buildSpecialScene(specialGroup, model, { css, teamColors: TEAM_COLORS })
+  markShadowsDirty()
   // 同一桌赛制在直播中每步都会重建道具，但镜头不能跟着每步弹回广播位。
   if (kindChanged) setCameraPreset('broadcast', true)
 }
@@ -534,6 +690,7 @@ function updatePlayers(players) {
     label.position.set(x, 1.32 * scale, z)
     podGroup.add(label)
   })
+  markShadowsDirty()
 }
 
 function materialOf(board) {
@@ -673,14 +830,27 @@ function rebuildBoard(rows, cols) {
   const tileGeo = new THREE.BoxGeometry(cell * 0.96, 0.12, cell * 0.96)
   const lightMat = new THREE.MeshStandardMaterial({ color: css('--a3-board-light'), roughness: 0.7, metalness: 0.05 })
   const darkMat = new THREE.MeshStandardMaterial({ color: css('--a3-board-dark'), roughness: 0.72, metalness: 0.12 })
+  // 8×8 棋盘 64 块格砖如果各建一个 Mesh 就是 64 次 draw call；
+  // 按深浅色归成两个 InstancedMesh（2 次 draw call），把预算留给棋子和转播。
+  const tileBuckets = [[], []]
   for (let r = 0; r < rows; r += 1) {
     for (let c = 0; c < cols; c += 1) {
-      const tile = new THREE.Mesh(tileGeo, (r + c) % 2 ? darkMat : lightMat)
-      tile.position.set(originX + c * cell, -0.06, originZ + r * cell)
-      tile.receiveShadow = true
-      boardGroup.add(tile)
+      tileBuckets[(r + c) % 2].push({ x: originX + c * cell, z: originZ + r * cell })
     }
   }
+  const tileDummy = new THREE.Object3D()
+  tileBuckets.forEach((items, parity) => {
+    if (!items.length) return
+    const instanced = new THREE.InstancedMesh(tileGeo, parity ? darkMat : lightMat, items.length)
+    items.forEach((item, index) => {
+      tileDummy.position.set(item.x, -0.06, item.z)
+      tileDummy.updateMatrix()
+      instanced.setMatrixAt(index, tileDummy.matrix)
+    })
+    instanced.instanceMatrix.needsUpdate = true
+    instanced.receiveShadow = true
+    boardGroup.add(instanced)
+  })
 
   if (!stageGroup) {
     stageGroup = new THREE.Group()
@@ -714,8 +884,9 @@ function rebuildBoard(rows, cols) {
   if (rows === 8 && cols === 8) addCoordinates(cell, originX, originZ)
 
   // 主光源随棋盘大小移动，避免大棋盘边缘发黑。
-  const key = scene.children.find((item) => item.isDirectionalLight)
+  const key = keyLight || scene.children.find((item) => item.isDirectionalLight)
   if (key) key.position.set(boardRadius + 4, boardRadius * 1.7, boardRadius + 3)
+  markShadowsDirty()
   setCameraPreset('broadcast', true)
 }
 
@@ -877,6 +1048,7 @@ function loop() {
     }
   }
   controls?.update()
+  if (tweens.length && qualityProfile.shadows) renderer.shadowMap.needsUpdate = true
   renderer?.render(scene, camera)
 }
 
@@ -954,7 +1126,12 @@ function setCameraPreset(name, instant = false) {
   const pose = presetPose(name) || presetPose('broadcast')
   const target = new THREE.Vector3(...pose.target)
   const to = new THREE.Vector3(...pose.pos)
-  if (cameraFitScale !== 1) to.sub(target).multiplyScalar(cameraFitScale).add(target)
+  // 竖屏时棋盘类需要整体后撤；专属桌台本身就是按屏幕宽度设计的，后撤太多
+  // 会把海图/桌台缩成一小块（390×844 上只剩三分之一宽），因此只轻微补偿。
+  const fit = lastSpecialKind
+    ? Math.min(1.35, Math.max(1, cameraFitScale * 0.55))
+    : cameraFitScale
+  if (fit !== 1) to.sub(target).multiplyScalar(fit).add(target)
   if (instant) {
     camera.position.copy(to)
     controls.target.copy(target)
@@ -1006,7 +1183,8 @@ function disposeObject(object) {
     child.geometry?.dispose?.()
     const materials = Array.isArray(child.material) ? child.material : [child.material]
     for (const material of materials) {
-      material?.map?.dispose?.()
+      // 文字精灵的 CanvasTexture 可能来自共享缓存：只清材质，不销毁复用纹理。
+      if (material?.map && !material.map.userData?.shared) material.map.dispose?.()
       material?.dispose?.()
     }
   })

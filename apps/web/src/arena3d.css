@@ -54,6 +54,9 @@ body.arena3d-body{
 .a3-cam:hover{border-color:rgba(241,196,106,.55);color:var(--a3-text)}
 .a3-cam.on{border-color:var(--a3-gold);color:var(--a3-gold);background:rgba(241,196,106,.12)}
 .a3-cam[aria-pressed="true"]{border-color:var(--a3-cyan);color:var(--a3-cyan);background:rgba(103,213,255,.10)}
+.a3-quality{text-align:left;font-weight:700;color:var(--a3-cyan-soft);cursor:pointer}
+.a3-quality:hover{border-color:var(--a3-cyan)}
+.a3-quality option{background:var(--a3-stage);color:var(--a3-text)}
 .a3-panel{
   position:fixed;z-index:3;left:26px;top:96px;width:310px;
   background:var(--a3-panel);border:1px solid var(--a3-line);border-radius:16px;
@@ -154,17 +157,19 @@ body.arena3d-body{
 }
 @media (prefers-reduced-motion:reduce){
   .a3-cam,.a3-back{transition:none}
+  .a3-quality{transition:none}
 }
 
 /* 手机竖屏：侧栏收起，镜头按钮横排，画布完整露出；镜头按宽高比自动后撤（arena3d.js）。 */
 @media (max-width:700px){
   .a3-panel{display:none}
   .a3-cameras{left:12px;right:12px;top:64px;width:auto;flex-direction:row;gap:6px;overflow-x:auto;padding-bottom:2px}
-  .a3-cam{flex:1 0 auto;text-align:center;padding:7px 9px;font-size:11px;white-space:nowrap}
+  .a3-cam,.a3-quality{flex:1 0 auto;text-align:center;padding:7px 9px;font-size:11px;white-space:nowrap}
   .a3-bottom{bottom:10px;width:calc(100vw - 20px);padding:9px 12px;border-radius:10px}
   .a3-bottom p{font-size:13px}
   .a3-top{height:58px;padding:0 12px;gap:8px}
   .a3-mark{width:24px;height:24px}
+  .a3-title .a3-kicker{display:none}
   .a3-game{font-size:15px}
-  .a3-back{padding:6px 10px;font-size:11px}
+  .a3-back{padding:6px 10px;font-size:11px;white-space:nowrap}
 }

@@ -389,3 +389,6 @@ body.embed .main{grid-template-columns:1fr}
 .choice.cooperate{color:var(--ok);border-color:var(--ok)}
 .choice.defect{color:var(--bad);border-color:var(--bad)}
 .choice.pending{color:var(--faint);border-style:dashed}
+
+/* 1.14 桌台赛制的二维桌面：与 3D 共用 buildArenaScene 模型，不再落回“等待棋盘状态”。 */
+.pokerCards{display:flex;gap:6px;justify-content:center;margin:2px 0;flex-wrap:wrap}

@@ -6,6 +6,18 @@
 import * as THREE from 'three'
 
 const FONT = '"Noto Sans SC","Microsoft YaHei","Segoe UI",system-ui,sans-serif'
+const SPRITE_CACHE = new Map()
+const SPRITE_CACHE_MAX = 240
+let MODEL_TEXTURE_SCALE = 2
+
+/** 文字精灵的纹理倍率：高画质 2x 超采样，低画质 1x；切档后新生成的精灵生效。 */
+export function setModelTextureScale(scale) {
+  MODEL_TEXTURE_SCALE = Math.max(1, Math.min(2, Number(scale) || 1))
+}
+
+export function spriteCacheStats() {
+  return { size: SPRITE_CACHE.size, max: SPRITE_CACHE_MAX, scale: MODEL_TEXTURE_SCALE }
+}
 const HALF_PI = Math.PI / 2
 // 与 setCameraPreset('broadcast') 的机位方向一致：[1.55r, 1.35r, 1.9r]。
 // 代号卡桌整体绕 Y 转这个角度，广播机位下 5×5 词卡就是横平竖直可读的。
@@ -90,30 +102,50 @@ function textSprite(text, { color = '#fff', height = 0.5, maxWidth = 2.4, font =
   // 先量字：过长的标题不能交给固定宽度的 canvas 裁切，也不能把精灵
   // 硬压到 maxWidth 后左右截断。按 84px 量一次，算出世界宽度；若超过
   // maxWidth 或画布上限，就等比缩小字号再画，文字始终完整可读。
+  // 高画质按 2x 像素密度渲染纹理（Retina/大屏更锐利），并按
+  // 文案/颜色/字号缓存 CanvasTexture，直播每步重建场景时不再重复造字形。
+  const scale = Math.max(1, Math.min(2, MODEL_TEXTURE_SCALE))
+  const cacheKey = [scale, font, height, maxWidth, color, text].join('|')
+  const cached = SPRITE_CACHE.get(cacheKey)
+  if (cached && cached.userData?.width) {
+    const material = new THREE.SpriteMaterial({ map: cached, transparent: true, depthWrite: false, depthTest: false })
+    const sprite = new THREE.Sprite(material)
+    sprite.scale.set(cached.userData.width, height, 1)
+    sprite.renderOrder = 4
+    return sprite
+  }
+
   const probe = document.createElement('canvas').getContext('2d')
   probe.font = `${font} 84px ${FONT}`
   const measured = Math.max(1, probe.measureText(text).width)
   const naturalWidth = (measured / 84) * height
-  const rowWidth = Math.min(maxWidth, naturalWidth)
-  const fit = Math.min(1, rowWidth / naturalWidth, 2000 / measured)
-  const fontPx = Math.max(14, Math.floor(84 * fit))
-  const drawWidth = Math.max(1, Math.ceil(measured * (fontPx / 84)))
+  const width = Math.min(maxWidth, naturalWidth)
+  const widthFactor = width / naturalWidth
+  const maxCanvasWidth = 4000
+  const pxWidthRaw = measured * widthFactor * scale
+  const cap = Math.min(1, maxCanvasWidth / Math.max(1, pxWidthRaw))
+  const pxWidth = Math.max(1, pxWidthRaw * cap)
+  const pxFont = Math.max(14, Math.floor(84 * widthFactor * scale * cap))
   const canvas = document.createElement('canvas')
-  canvas.width = Math.min(2048, Math.max(64, drawWidth + 40))
-  canvas.height = 128
+  canvas.width = Math.min(4096, Math.max(64, Math.ceil(pxWidth + 32 * scale)))
+  canvas.height = Math.max(128, Math.round(128 * scale))
   const ctx = canvas.getContext('2d')
   ctx.clearRect(0, 0, canvas.width, canvas.height)
-  ctx.font = `${font} ${fontPx}px ${FONT}`
+  ctx.font = `${font} ${pxFont}px ${FONT}`
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.fillStyle = color
   ctx.shadowColor = color
-  ctx.shadowBlur = 8
-  ctx.fillText(text, canvas.width / 2, canvas.height / 2 + 2)
+  ctx.shadowBlur = 8 * scale
+  ctx.fillText(text, canvas.width / 2, canvas.height / 2 + 2 * scale)
   const texture = pixelTexture(canvas)
+  texture.userData = { width }
+  if (SPRITE_CACHE.size < SPRITE_CACHE_MAX) {
+    texture.userData.shared = true
+    SPRITE_CACHE.set(cacheKey, texture)
+  }
   const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false, depthTest: false })
   const sprite = new THREE.Sprite(material)
-  const width = Math.min(maxWidth, naturalWidth)
   sprite.scale.set(width, height, 1)
   sprite.renderOrder = 4
   return sprite
@@ -1339,24 +1371,46 @@ function buildBattleship(group, model, { css, teamColors }) {
       root.add(halo)
     }
 
+    // 10×10 两张海图 = 200 个格子。逐格 Mesh 会产生 200+ draw call；
+    // 按格子状态分组用 InstancedMesh（未知/未中/命中/揭晓舰体 + 命中圈），
+    // 一张海图只需 5 次 draw call，直播重建也更快。
+    const buckets = { unknown: [], miss: [], hit: [], ship: [] }
     gridData.cells.forEach((row, rowIndex) => {
       row.forEach((kind, colIndex) => {
         const x = centerX + (colIndex - (size - 1) / 2) * spacing
         const z = centerZ + (rowIndex - (size - 1) / 2) * spacing
-        const tile = new THREE.Mesh(tileGeo, tileMats[kind] || tileMats.unknown)
-        tile.position.set(x, kind === 'hit' ? 0.14 : kind === 'ship' ? 0.13 : 0.12, z)
-        root.add(tile)
-        if (kind === 'hit') {
-          const glow = new THREE.Mesh(
-            new THREE.TorusGeometry(spacing * 0.28, 0.018, 6, 16),
-            new THREE.MeshBasicMaterial({ color: css('--a3-gold'), transparent: true, opacity: 0.82 }),
-          )
-          glow.rotation.x = HALF_PI
-          glow.position.set(x, 0.2, z)
-          root.add(glow)
-        }
+        const key = kind in buckets ? kind : 'unknown'
+        buckets[key].push({ x, y: key === 'hit' ? 0.14 : key === 'ship' ? 0.13 : 0.12, z })
       })
     })
+    const dummy = new THREE.Object3D()
+    for (const key of ['unknown', 'miss', 'hit', 'ship']) {
+      const items = buckets[key]
+      if (!items.length) continue
+      const instanced = new THREE.InstancedMesh(tileGeo, tileMats[key], items.length)
+      items.forEach((item, itemIndex) => {
+        dummy.position.set(item.x, item.y, item.z)
+        dummy.updateMatrix()
+        instanced.setMatrixAt(itemIndex, dummy.matrix)
+      })
+      instanced.instanceMatrix.needsUpdate = true
+      instanced.frustumCulled = false
+      root.add(instanced)
+    }
+    if (buckets.hit.length) {
+      const ringGeo = new THREE.TorusGeometry(spacing * 0.28, 0.018, 6, 16)
+      const ringMat = new THREE.MeshBasicMaterial({ color: css('--a3-gold'), transparent: true, opacity: 0.82 })
+      const rings = new THREE.InstancedMesh(ringGeo, ringMat, buckets.hit.length)
+      buckets.hit.forEach((item, itemIndex) => {
+        dummy.position.set(item.x, 0.2, item.z)
+        dummy.rotation.set(HALF_PI, 0, 0)
+        dummy.updateMatrix()
+        rings.setMatrixAt(itemIndex, dummy.matrix)
+      })
+      rings.instanceMatrix.needsUpdate = true
+      rings.frustumCulled = false
+      root.add(rings)
+    }
 
     const nameColor = gridData.winner ? css('--a3-gold') : index === 0 ? css('--a3-cyan-soft') : css('--a3-white')
     addSprite(root, gridData.name, { x: centerX, y: 1.56, z: centerZ - span / 2 - 0.5, color: nameColor, height: 0.38, maxWidth: 2.5, font: 800 })

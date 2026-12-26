@@ -129,8 +129,9 @@ def test_arena3d_static_surface_is_wired(client):
     assert "lang: getLang()" in (root / "src" / "api.js").read_text(encoding="utf-8")
     assert "lang: getLang()" in (root / "src" / "sse.js").read_text(encoding="utf-8")
     assert "coach.message" in (root / "src" / "view.js").read_text(encoding="utf-8")
-    assert "PCFShadowMap" in js
-    assert "PCFSoftShadowMap" not in js
+    # 1.16 起软阴影只在高画质档启用（低/中档仍是硬 PCF），并走 shadowTypeFor 映射。
+    assert "PCFShadowMap" in js and "PCFSoftShadowMap" in js
+    assert "shadowTypeFor" in js and "qualityProfile.shadowFilter" in js
 
     import base64
     import hashlib

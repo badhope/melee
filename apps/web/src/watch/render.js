@@ -127,6 +127,10 @@ export function renderArena(shown) {
   if (shown.gameKind === 'chopsticks') return renderHands(shown)
   if (shown.gameKind === 'kuhn-poker') return renderKuhn(shown)
   if (shown.gameKind === 'game-of-pure-strategy') return renderGops(shown)
+  if (shown.gameKind === 'texas-holdem') return renderPoker(shown)
+  if (shown.gameKind === 'liars-dice') return renderLiars(shown)
+  if (shown.gameKind === 'secret-mafia') return renderMafia(shown)
+  if (shown.gameKind === 'colonel-blotto') return renderBlotto(shown)
   if (shown.gameKind === 'battleship') return renderBattleship(shown)
   if (shown.gameKind === 'santorini') return renderSantorini(shown)
   if (shown.gameKind === 'quantum-tictactoe') return renderQuantum(shown)
@@ -313,6 +317,84 @@ function renderCodenames(shown) {
         const style = cell.revealed ? `background:${bg};border-color:${bg};color:var(--cell-ink)` : ''
         return html`<div class="cnCell" style="${style}">${cell.word}</div>`
       })}</div>`,
+    historyTarget(),
+  )
+}
+
+function renderPoker(shown) {
+  const model = buildArenaScene(shown, t)
+  if (!model) return tableWaiting()
+  litRender(
+    html`<div class="tableBoard">
+      <div class="tableMeta">
+        <span class="chip">${model.roundLabel}</span>
+        <span class="chip">${model.stageLabel}</span>
+        <span class="chip">${model.potLabel}</span>
+        <span class="chip">${model.currentBetLabel}</span>
+      </div>
+      <div class="pokerCards">${model.community.map((card) => (card
+        ? html`<span class="cardChip big">${card.label}</span>`
+        : html`<span class="cardChip hidden">·</span>`))}</div>
+      <div class="tableRows">${model.seats.map((seat) => html`<div class="tableRow ${seat.winner ? 'win' : ''}">
+        <span class="tableWho">${seat.name}</span>
+        <span class="tableScore">${seat.chipsLabel}</span>
+        ${seat.betLabel ? html`<span class="chip">${seat.betLabel}</span>` : ''}
+        ${seat.statusLabel ? html`<span class="chip">${seat.statusLabel}</span>` : ''}
+        ${seat.isButton ? html`<span class="chip">D</span>` : ''}
+      </div>`)}</div>
+    </div>`,
+    historyTarget(),
+  )
+}
+
+function renderLiars(shown) {
+  const model = buildArenaScene(shown, t)
+  if (!model) return tableWaiting()
+  litRender(
+    html`<div class="tableBoard">
+      <div class="tableMeta"><span class="chip">${model.bidLabel}</span><span class="chip">${model.totalLabel}</span></div>
+      <div class="tableRows">${model.seats.map((seat) => html`<div class="tableRow ${seat.winner ? 'win' : ''}">
+        <span class="tableWho">${seat.name}</span>
+        <span class="tableScore">${seat.diceLabel}</span>
+        ${seat.eliminated ? html`<span class="chip">${t('watch.liars.eliminated')}</span>` : ''}
+      </div>`)}</div>
+    </div>`,
+    historyTarget(),
+  )
+}
+
+function renderMafia(shown) {
+  const model = buildArenaScene(shown, t)
+  if (!model) return tableWaiting()
+  litRender(
+    html`<div class="tableBoard">
+      <div class="tableMeta">
+        <span class="chip">${model.dayLabel}</span>
+        <span class="chip">${model.phaseLabel}</span>
+        <span class="chip">${model.aliveLabel}</span>
+        ${model.endLabel ? html`<span class="chip winName">${model.endLabel}</span>` : ''}
+      </div>
+      <div class="tableRows">${model.seats.map((seat) => html`<div class="tableRow ${seat.winner ? 'win' : ''}">
+        <span class="tableWho">${seat.name}</span>
+        <span class="tableScore">${seat.roleLabel}</span>
+        ${seat.eliminated ? html`<span class="chip">${t('watch.mafia.out')}</span>` : ''}
+      </div>`)}</div>
+    </div>`,
+    historyTarget(),
+  )
+}
+
+function renderBlotto(shown) {
+  const model = buildArenaScene(shown, t)
+  if (!model) return tableWaiting()
+  litRender(
+    html`<div class="tableBoard">
+      <div class="tableMeta"><span class="chip">${model.roundLabel}</span><span class="chip">${model.subline}</span></div>
+      <div class="tableRows">${model.seats.map((seat) => html`<div class="tableRow ${seat.winner ? 'win' : ''}">
+        <span class="tableWho">${seat.name}</span>
+        <span class="tableScore">${seat.scoreLabel}</span>
+      </div>`)}</div>
+    </div>`,
     historyTarget(),
   )
 }

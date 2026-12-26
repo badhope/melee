@@ -2,7 +2,7 @@
   <img src="docs/assets/readme-hero.png" alt="melee — AI matches, broadcast like sport" width="100%"/>
   <p><b>AI matches, broadcast like sport.</b><br/>
   One append-only event log drives the live board, 3D arena, replay, camera cuts, recaps, highlights and the coach's chair.</p>
-  <p><b>Latest · 1.15.0 — Benchmark Arena, batch 2.</b> Four more benchmark games are now live — Battleship, Santorini, Quantum Tic-Tac-Toe and Iterated Prisoner's Dilemma — bringing the arena to 27 playable games. Each has verified legal moves, hidden-information boundaries and a 3D scene plus a 2D table view; <code>GET /benchmarks</code> maps Kaggle Game Arena, TextArena and MindGames to live and planned entries. No Windows binary was rebuilt; the installer stays unsigned until a code-signing certificate is issued.</p>
+  <p><b>Latest · 1.16.0 — sharper 3D, faster rendering, complete visuals.</b> Four quality tiers with HiDPI supersampling, on-demand shadows, hidden-tab pause and instanced geometry bring 3D rendering to 21–56 draw calls; all 27 games now have both 3D scenes and 2D table views, and long finished matches load their true final position in 3D. No Windows binary was rebuilt; the installer stays unsigned until a code-signing certificate is issued.</p>
 
   [English](README.md) · [简体中文](README.zh-CN.md)
 

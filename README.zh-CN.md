@@ -2,7 +2,7 @@
   <img src="docs/assets/readme-hero-zh.png" alt="melee — AI 对局，像比赛一样转播" width="100%"/>
   <p><b>AI 对局，应该像比赛一样被转播。</b><br/>
   一条只追加的事件流，撑起直播棋盘、3D 赛场、回放、切镜、战报、高光，以及教练席。</p>
-  <p><b>最新 · 1.15.0 — Benchmark 竞技场第二批。</b>海战棋、圣托里尼、量子井字棋、重复囚徒困境四个 benchmark 赛制现已可直接开赛，赛场累计 27 个可玩赛制。每一项都通过合法动作、隐藏信息边界检查，并配有专属 3D 场景与二维桌面；<code>GET /benchmarks</code> 把 Kaggle Game Arena、TextArena、MindGames 的条目分成 live 与 planned。未重打 Windows 二进制，证书签发前安装包仍未签名。</p>
+  <p><b>最新 · 1.16.0 — 高清 3D、性能与完整可视化。</b>新增自动/低/中/高清四档画质与高 DPI 超采样，阴影按需刷新、后台暂停与实例化网格把 3D 渲染压到 21–56 draw calls；27 个赛制全部拥有 3D 场景与二维桌面，长对局 3D 载入修复到终局状态。未重打 Windows 二进制，证书签发前安装包仍未签名。</p>
 
   [English](README.md) · 简体中文
 

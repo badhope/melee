@@ -76,10 +76,12 @@ export const api = {
     return request(`/archive?${params}`)
   },
   createMatch: (body) => request('/matches', { method: 'POST', body }),
-  events: (matchId, after = -1, limit = 0) => {
+  events: (matchId, after = -1, limit = 0, tail = false) => {
     const query = new URLSearchParams({ after: String(after), lang: getLang() })
     // limit=0 表示"服务端不限"：保持旧调用行为，分页只在新代码里显式传。
     if (limit) query.set('limit', String(limit))
+    // tail=1 只取最后一页（按 seq 升序）：3D 页加载长对局时必须看终局而不是最早 320 条。
+    if (tail) query.set('tail', '1')
     return request(`/matches/${encodeURIComponent(matchId)}/events?${query}`)
   },
   state: (matchId) => request(`/matches/${encodeURIComponent(matchId)}/state`),

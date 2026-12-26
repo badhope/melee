@@ -4,6 +4,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 The full history, including the early 0.x builds, lives in the [Chinese archive](docs/zh-CN/CHANGELOG.md). This file keeps the releases a reader is most likely to care about.
 
+## [1.16.0] — 2026-12-26
+
+### Added
+
+- **3D quality tiers and HiDPI supersampling.** A quality selector (auto / low / medium / high) is persisted per browser and exposed in the 3D HUD. High tier renders at 2x on 1x displays and 2.5x on Retina (capped at 3x), uses a 2048 shadow map and 2x text-texture supersampling; low tier caps pixel ratio at 1.25 and disables shadows. Pure decision logic lives in `apps/web/src/arena3d-quality.js` with unit tests.
+- **Complete 2D visual coverage.** Texas Hold'em, Liar's Dice, Secret Mafia and Colonel Blotto now have 2D table views based on the same `buildArenaScene` model as their 3D scenes, so all 27 games have both 3D and 2D views.
+- **`GET /events?tail=1&limit=N`** returns the last N events in ascending order for long-match 3D loading; long finished Battleship matches now show the final revealed fleets and afloat counts instead of a mid-game snapshot.
+- **Debug metrics** on `window.__arena3dDebug` (quality, pixel ratio, shadow state, sprite cache, draw calls) for automated visual/performance checks.
+
+### Changed / Fixed
+
+- **Rendering performance**: shadow maps update on demand instead of every frame; animation loop pauses while the tab is hidden; Battleship 10×10 tiles and hit rings are InstancedMesh (21 draw calls); grid board tiles are instanced (chess 184 → 56 draw calls); 3D text sprite CanvasTextures are 2× supersampled at high quality and cached across scene rebuilds.
+- **Mobile / portrait polish**: dedicated table scenes pull back less on narrow portrait viewports; the mobile 3D header hides the kicker and keeps Back on one line; the quality selector scrolls with the camera row.
+- **Tests**: four quality-profile unit tests, a tail-events API test, and frontend test count 50/50.
+
 ## [1.15.0] — 2026-12-26
 
 ### Added

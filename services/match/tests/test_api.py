@@ -128,6 +128,21 @@ def test_events_available_immediately_after_create(tmp_path, monkeypatch):
 
 # ---------- 安全响应头 / 请求体上限 / 探针 ----------
 
+def test_events_tail_returns_last_page_in_order(client):
+    """3D 页加载长对局取尾部事件：终局与最新局面必须在最后一页里。"""
+    first = create(client)
+    wait_finished(first["matchId"])
+    full = client.get(f"/matches/{first['matchId']}/events").json()["events"]
+    tail = client.get(f"/matches/{first['matchId']}/events?tail=1&limit=5").json()["events"]
+    assert len(tail) == 5
+    assert [e["seq"] for e in tail] == sorted(e["seq"] for e in tail)
+    assert [e["seq"] for e in tail] == [e["seq"] for e in full[-5:]]
+    assert tail[-1]["type"] == "match.ended"
+    # tail 在 after >= 0 的增量续传里不生效，避免 SSE 轮询跳回旧位置。
+    after = client.get(f"/matches/{first['matchId']}/events?tail=1&limit=5&after={full[0]['seq']}").json()["events"]
+    assert after[0]["seq"] > full[0]["seq"]
+
+
 def test_security_headers_are_present(client):
     response = client.get("/games")
     for header in ("x-content-type-options", "x-frame-options", "referrer-policy", "cross-origin-resource-policy"):
