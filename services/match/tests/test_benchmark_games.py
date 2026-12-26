@@ -1,4 +1,4 @@
-"""1.14.0 Benchmark Arena：七个新赛制的行为锁。
+"""Benchmark Arena（1.14 第一批 + 1.15 第二批）新赛制的行为锁。
 
 每个赛制都不只测"注册了"：
 - 合法动作列表里的每一步都被上游接受（不能给模型幻觉动作）；
@@ -10,6 +10,8 @@
 from __future__ import annotations
 
 import json
+import tempfile
+from pathlib import Path
 
 import pytest
 
@@ -33,6 +35,18 @@ NEW_GAMES = (
     "lines-of-action",
     "secret-mafia",
     "colonel-blotto",
+    # 1.15.0 第二批
+    "battleship",
+    "santorini",
+    "quantum-tictactoe",
+    "iterated-prisoners-dilemma",
+)
+
+BATCH2_GAMES = (
+    "battleship",
+    "santorini",
+    "quantum-tictactoe",
+    "iterated-prisoners-dilemma",
 )
 
 
@@ -269,3 +283,245 @@ def test_benchmark_catalog_separates_live_from_planned():
             if game["status"] == "live":
                 assert game.get("gameId") in live_ids, game
     assert data["liveGames"] == len(live_ids)
+
+
+@requires_textarena
+@pytest.mark.parametrize("game_id", BATCH2_GAMES)
+def test_batch2_games_are_live_in_benchmark_catalogue(game_id):
+    from services.match import benchmarks
+
+    data = benchmarks.catalog()
+    live = {
+        item.get("gameId")
+        for source in data["sources"]
+        for item in source["games"]
+        if item["status"] == "live"
+    }
+    assert game_id in live
+    assert data["liveGames"] == len(registry.available())
+
+
+@requires_textarena
+def test_battleship_seed_determinism_and_hidden_fleets():
+    game = registry.get("battleship")
+    players = ["A", "B"]
+    first = game.init(seed=9, players=players, config={})
+    second = game.init(seed=9, players=players, config={})
+    assert first["gameState"]["board"][0] == second["gameState"]["board"][0]
+    assert first["gameState"]["board"][1] == second["gameState"]["board"][1]
+    assert first["gameState"]["board"][0] != game.init(seed=10, players=players, config={})["gameState"]["board"][0]
+
+    public = game.public_state(first)["gameState"]
+    assert public["size"] == 10
+    assert set(public) == {"size", "waters", "afloat", "sunk"}
+    assert public["afloat"] == [5, 5]
+    assert len(public["waters"][0]) == 10 and len(public["waters"][0][0]) == 10
+    text = json.dumps(public, ensure_ascii=False)
+    assert "ship_placements" not in text and "boards" not in text
+
+    viewer = game.observe(first, "A")["gameState"]
+    assert set(viewer["board"]) == {game._seat_of(first, "A")}
+    assert set(viewer["tracking_board"]) == {game._seat_of(first, "A")}
+    assert set(viewer["ship_placements"]) == {game._seat_of(first, "A")}
+    assert "Aircraft Carrier" not in json.dumps(public, ensure_ascii=False)
+
+    player = game.current_player(first)
+    legal = game.legal_moves(first, player)
+    assert len(legal) == 100 and "[A0]" in legal and "[J9]" in legal
+    assert not game.apply(first, player, Move("guess", "[Z9]")).legal
+    state = first
+    for _ in range(300):
+        if state["finished"]:
+            break
+        player = game.current_player(state)
+        result = game.apply(state, player, Move("guess", game.legal_moves(state, player)[0]))
+        assert result.legal, result.reason
+        state = result.next_state
+    assert state["finished"] is True
+    revealed = game.public_state(state)["gameState"]
+    assert len(revealed["boards"]) == 2
+    assert len(revealed["ship_placements"]) == 2
+    assert sum(1 for row in revealed["boards"][0] for cell in row if cell == "X") > 0
+
+
+@requires_textarena
+def test_santorini_legal_fallback_matches_upstream_and_rejects_illegal_move():
+    from services.match.engine import textarena_legal
+
+    game = registry.get("santorini")
+    state = game.init(seed=3, players=["A", "B"], config={})
+    public = game.public_state(state)["gameState"]
+    assert len(public["cells"]) == 25
+    assert {cell["height"] for cell in public["cells"]} == {0}
+    assert sum(1 for cell in public["cells"] if cell["worker"] is not None) == 4
+
+    player = game.current_player(state)
+    legal = game.legal_moves(state, player)
+    assert legal and all(item.startswith("[") and item.endswith("]") for item in legal)
+    assert len(set(legal)) == len(legal)
+    raw = state["gameState"]
+    fallback = textarena_legal.santorini_moves({**raw, "valid_moves": ""}, game._seat_of(state, player))
+    assert set(fallback) == set(legal)
+
+    bad = game.apply(state, player, Move("guess", "[N1A1A1A1]"))
+    assert not bad.legal
+    good = game.apply(state, player, Move("guess", legal[0]))
+    assert good.legal, good.reason
+    assert good.public_state["gameState"]["cells"]
+
+
+@requires_textarena
+def test_quantum_tictactoe_places_entangled_pair_and_rejects_same_cell():
+    game = registry.get("quantum-tictactoe")
+    state = game.init(seed=2, players=["A", "B"], config={})
+    player = game.current_player(state)
+    legal = game.legal_moves(state, player)
+    assert len(legal) == 36
+    assert "[0,4]" in legal
+    assert not game.apply(state, player, Move("guess", "[0,0]")).legal
+    assert not game.apply(state, player, Move("guess", "[not,a]")).legal
+
+    result = game.apply(state, player, Move("guess", "[0,4]"))
+    assert result.legal, result.reason
+    cells = result.public_state["gameState"]["cells"]
+    assert len(cells) == 9
+    assert cells[0]["marks"] == ["O1"]
+    assert cells[4]["marks"] == ["O1"]
+    assert result.public_state["gameState"]["moveCount"] == 1
+    json.dumps(result.public_state, ensure_ascii=False)
+
+
+@requires_textarena
+def test_ipd_hides_pending_decision_until_round_resolves():
+    game = registry.get("iterated-prisoners-dilemma")
+    state = game.init(seed=13, players=["A", "B"], config={})
+    first = game.current_player(state)
+    obs = game.observe(state, first)
+    assert obs["freeText"] is True
+    assert obs["freeTextKind"] == "prisoners"
+    for _ in range(2):
+        player = game.current_player(state)
+        result = game.apply(state, player, Move("guess", "我们合作吧"))
+        assert result.legal, result.reason
+        state = result.next_state
+
+    player = game.current_player(state)
+    assert game.legal_moves(state, player) == ["[Cooperate]", "[Defect]"]
+    assert game.public_move_value(state, player, Move("guess", "[Defect]")) == "[hidden]"
+    assert game.thought_visibility(state, player) == {"players": [player]}
+
+    first_decision = game.apply(state, player, Move("guess", "[Defect]"))
+    assert first_decision.legal, first_decision.reason
+    assert first_decision.effects[0].kind == "secret_action"
+    assert first_decision.effects[0].detail == {"seat": game._seat_of(state, player)}
+    public = first_decision.public_state
+    assert "decisions" not in public["gameState"]
+    assert public["gameState"]["decided"] == [True, False]
+    assert public["history"][-1]["value"] == "[hidden]"
+    state = first_decision.next_state
+
+    other = next(name for name in ("A", "B") if name != player)
+    other_view = game.observe(state, other)["gameState"]
+    assert "decisions" in other_view
+    assert all(value is None for value in other_view["decisions"].values())
+    assert "defect" not in json.dumps(other_view, ensure_ascii=False).lower().replace("one defects", "")
+
+    second = game.current_player(state)
+    second_decision = game.apply(state, second, Move("guess", "[Cooperate]"))
+    assert second_decision.legal, second_decision.reason
+    resolved = second_decision.public_state["gameState"]
+    assert resolved["lastRound"]["round"] == 1
+    assert sorted(resolved["lastRound"]["decisions"].values()) == ["cooperate", "defect"]
+    assert sorted(resolved["lastRound"]["delta"]) == [0, 5]
+    assert resolved["scores"] == {0: 5, 1: 0}
+    assert second_decision.public_state["history"][-1]["value"] == "[hidden]"
+
+
+@requires_textarena
+def test_ipd_runner_public_stream_never_leaks_pending_choice():
+    from services.match.agents.base import AgentOutput
+    from services.match.eventlog import EventLog
+    from services.match.narrator import RuleNarrator
+    from services.match.runner import Runner
+
+    class _DecisionAgent:
+        def __init__(self, decision: str) -> None:
+            self.decision = decision
+
+        def act(self, observation, legal, on_thought=None):
+            if observation.get("freeText"):
+                return AgentOutput(move=Move("guess", "Let us talk first."), raw="talk")
+            if on_thought is not None:
+                on_thought("I will choose " + self.decision)
+            return AgentOutput(move=Move("guess", self.decision), raw="raw " + self.decision)
+
+    game = registry.get("iterated-prisoners-dilemma")
+    players = ["A", "B"]
+    state = game.init(seed=13, players=players, config={})
+    log = EventLog.open(Path(tempfile.mkdtemp()) / "ipd.db", "m")
+    log.create_match(game.game_id, 13, players)
+    Runner(
+        game,
+        log,
+        {"A": _DecisionAgent("[Defect]"), "B": _DecisionAgent("[Cooperate]")},
+        narrator=RuleNarrator(),
+    ).play(state)
+    events = log.read()
+    log.close()
+
+    public = [event for event in events if not event.get("visibility")]
+    # 先手提交后，公开流里的 proposed / applied 都只能是 [hidden]，
+    # 不能出现 Defect/Cooperate；解说也只说“已提交选择”。
+    hidden_proposals = [
+        event for event in public
+        if event["type"] == "action.proposed" and event["payload"]["action"]["value"] == "[hidden]"
+    ]
+    assert len(hidden_proposals) == 10 * 2
+    assert all(
+        "defect" not in json.dumps(event["payload"], ensure_ascii=False).lower()
+        for event in public
+        if event["type"] in {"action.proposed", "narration.line"}
+    )
+    secret_effects = [
+        event for event in public
+        if event["type"] == "action.applied"
+        and event["payload"]["effects"][0]["kind"] == "secret_action"
+    ]
+    assert len(secret_effects) == 10 * 2
+    assert all("decisions" not in event["payload"].get("action", {}).get("value", "").lower() for event in secret_effects)
+
+    first_reveal = next(
+        event for event in public
+        if "defect" in json.dumps(event["payload"], ensure_ascii=False).lower()
+    )
+    assert first_reveal["type"] == "state.changed"
+    assert "lastRound" in json.dumps(first_reveal["payload"], ensure_ascii=False)
+    private_thoughts = [event for event in events if event.get("visibility")]
+    assert any("Defect" in str(event["payload"]) or "Cooperate" in str(event["payload"]) for event in private_thoughts)
+
+
+@requires_textarena
+def test_quantum_no_legal_pair_settles_as_draw(monkeypatch):
+    from services.match.engine import textarena_legal
+
+    game = registry.get("quantum-tictactoe")
+    state = game.init(seed=2, players=["A", "B"], config={})
+    player = game.current_player(state)
+    monkeypatch.setattr(textarena_legal, "quantum_tictactoe_moves", lambda game_state, seat: [])
+    result = game.apply(state, player, Move("guess", "[0,4]"))
+    assert result.legal, result.reason
+    assert result.next_state["finished"] is True
+    assert result.next_state["winner"] is None
+    assert "平局" in result.next_state["endReason"]
+
+
+def test_prisoners_dilemma_free_text_prompt_is_not_mafia_copy():
+    from services.match.agents.llm import LLMAgent
+
+    system, user = LLMAgent._free_text_messages(
+        object.__new__(LLMAgent),
+        {"freeTextKind": "prisoners", "observations": ["Round 1: both cooperate."], "you": "A", "opponent": ["B"]},
+    )
+    assert "囚徒困境" in system and "沟通" in system
+    assert "狼人杀" not in system
+    assert "A" in user and "B" in user

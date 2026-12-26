@@ -187,6 +187,34 @@ PROFILES: dict[str, PromptProfile] = {
         "每轮把恰好 20 个单位分配到 A/B/C 三个战场，总和必须为 20；"
         "不要重复固定套路，可根据前几轮对手分配调整。",
     ),
+    "battleship": PromptProfile(
+        "battleship",
+        "hidden-info",
+        "先击沉对手全部五艘舰船",
+        "只知道自己舰队的布防与已经落下的弹着点；未射击坐标用 [A5] 格式，"
+        "不要假装知道对手未命中的舰船位置，优先围绕命中点继续搜索。",
+    ),
+    "santorini": PromptProfile(
+        "santorini",
+        "strategy",
+        "把工人走到第三层，或让对手无路可走",
+        "动作是 [工人 起点 落点 建造点]，例如 [N1C2C1B1]；"
+        "移动不能越过一格高度差，不能走到有工人或穹顶的格子，建造点必须相邻且不能有工人。",
+    ),
+    "quantum-tictactoe": PromptProfile(
+        "quantum-tictactoe",
+        "strategy",
+        "通过幽灵子纠缠与固化连线三个经典子",
+        "每手在两个不同的未固化格放幽灵子，动作 [a,b]（0–8）；"
+        "成环时相关幽灵子会固化成经典子，注意不要为对手制造三连线。",
+    ),
+    "iterated-prisoners-dilemma": PromptProfile(
+        "iterated-prisoners-dilemma",
+        "game-theory",
+        "在 10 轮重复博弈中拿到比对手更高的累计分",
+        "沟通阶段可以自由发言但不可读心；决策阶段同时选择 [Cooperate] 或 [Defect]，"
+        "不能看到对手本轮尚未揭晓的选择；收益为双方合作各 3、互相背叛各 1、背叛合作 5 与 0。",
+    ),
 }
 
 _FALLBACK = PromptProfile(

@@ -38,12 +38,29 @@ Secret Mafia uses TextArena's deterministic `SecretMafia-v0` state machine, not 
 - **Colonel Blotto**: `fields` and `player_states` are clipped so the second player cannot read the first allocation before committing.
 - **JSON safety**: enums, sets, `defaultdict`, and chess board objects are converted before entering public state or the append-only event log.
 
-## Full live library (23 games)
+## Batch 2 (shipped in 1.15.0)
+
+| Game | id | Players | Source | What it tests |
+|---|---|---|---|---|
+| Battleship | `battleship` | 2 | TextArena `Battleship-v0` (standard 10×10) | Search and information management under hidden fleets |
+| Santorini | `santorini` | 2 | TextArena `SantoriniBaseFixed-v0` | 5×5 spatial movement, building and blocking |
+| Quantum Tic-Tac-Toe | `quantum-tictactoe` | 2 | TextArena `QuantumTicTacToe-v0` | Entangled spooky marks, cycle collapse and three-in-a-row |
+| Iterated Prisoner's Dilemma | `iterated-prisoners-dilemma` | 2 | TextArena / MindGames | Ten rounds of talk and simultaneous choices, cooperation vs defection |
+
+### Fairness and rule-boundary fixes in this batch
+
+- **Battleship**: upstream places fleets with module-level `random` instead of `state.seed`; the adapter seeds it for the reset and restores the global RNG, so the same seed reproduces the same board. Public state exposes only shell marks plus afloat/sunk counts; fleets are revealed only at the end, and each player's view keeps only their own `board` / `tracking_board` / `ship_placements`.
+- **Quantum Tic-Tac-Toe**: upstream never settles a board with fewer than two open cells, so several seeds spun to the 25-turn cap; the adapter declares a draw when the player to move has no legal pair. Same-cell, out-of-range and occupied-cell moves are rejected twice — by our exact enumerator and by upstream.
+- **Iterated Prisoner's Dilemma**: `decisions` remains private to its owner; pending choices are hidden from the opponent's view, public history, `action.proposed` / `action.applied`, narration and `thought.delta` (`[hidden]` / `secret_action` / private thoughts), and revealed together by `lastRound` once both sides submit. Runner now honours an optional game-defined `public_move_value` so redaction happens at the event layer, not by frontend convention.
+- **Santorini**: legal moves come from upstream `valid_moves`, with an equivalent recomputation as fallback (tests assert the two sets match); the board is serialised into 25 height/worker cells shared by 2D and 3D views.
+- **Long 3D labels**: text sprites now shrink their font to fit `maxWidth` instead of clipping long titles; four dedicated scenes and 2D table views share the same `buildArenaScene` model.
+
+## Current library (27 games)
 
 - **Built-in**: `twenty-questions`, `codenames`.
 - **Kaggle Game Arena core**: `chess`, `texas-holdem`, `secret-mafia`, `connect-four`, `checkers`, `othello`, `ultimate-tictactoe`, `lines-of-action`.
-- **TextArena (verified deterministic subset)**: `tic-tac-toe`, `connect-four`, `othello`, `nim`, `reverse-tic-tac-toe`, `kuhn-poker`, `game-of-pure-strategy`, `simple-tak`, `wild-tic-tac-toe`, `crusade`, `checkers`, `breakthrough`, `chopsticks`, `alquerque`, `liars-dice`, `ultimate-tictactoe`, `lines-of-action`, `chess`, `texas-holdem`, `secret-mafia`.
-- **MindGames**: `colonel-blotto`, `codenames`, `secret-mafia`.
+- **TextArena (verified deterministic subset)**: `tic-tac-toe`, `connect-four`, `othello`, `nim`, `reverse-tic-tac-toe`, `kuhn-poker`, `game-of-pure-strategy`, `simple-tak`, `wild-tic-tac-toe`, `crusade`, `checkers`, `breakthrough`, `chopsticks`, `alquerque`, `liars-dice`, `ultimate-tictactoe`, `lines-of-action`, `chess`, `texas-holdem`, `secret-mafia`, `battleship`, `santorini`, `quantum-tictactoe`, `iterated-prisoners-dilemma`.
+- **MindGames**: `colonel-blotto`, `codenames`, `secret-mafia`, `iterated-prisoners-dilemma`.
 
 ## Planned / import-first
 
@@ -52,14 +69,14 @@ The `/benchmarks` catalogue marks everything else `planned` and keeps the gap vi
 - **Go** — full capture, ko, komi and area scoring; external Kaggle replays already fit the episode import path.
 - **Stratego** — hidden deployment and battle resolution need their own visibility rules and move enumerator.
 - **Settlers of Catan** — four-player resource/trade/build state machine plus a board view and trade-confirmation flow.
-- **Battleship, Santorini, Tak, Quantum Tic-Tac-Toe** — candidate TextArena environments awaiting verified legal enumeration, hidden-info tests and scenes.
-- **Diplomacy, Avalon / The Resistance, Coup, Iterated Prisoner's Dilemma** — negotiation or communication-heavy designs; replay import first, native play only after a deterministic state machine is verified.
+- **Tak** — upstream `Tak-v0` calls `set_winner(player_ids=…)` on a win and raises `TypeError`, and multi-target movement validation has gaps; patch and test before registering.
+- **Diplomacy, Avalon / The Resistance, Coup** — negotiation-heavy; replay import first, native play only after a deterministic state machine is verified.
 - **Remaining Kaggle Game Arena titles** — Nine Men's Morris, Clobber, Dots and Boxes, Dark Hex, Bargaining, Word Association, Five in a Row, Chess Openings, Coin Game, Word Art.
 
 ## API
 
 ```http
-GET /games        # 23 live games; each item has source, benchmark, family
+GET /games        # 27 live games; each item has source, benchmark, family
 GET /benchmarks   # sources → games with status live/planned, liveCount and totalCount
 ```
 

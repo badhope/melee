@@ -383,6 +383,181 @@ function buildBlotto(view, t) {
   }
 }
 
+function buildBattleship(view, t) {
+  const gs = view.gameState || {}
+  const size = Math.max(2, Number(gs.size) || 10)
+  const waters = Array.isArray(gs.waters) ? gs.waters : []
+  if (waters.length < 2) return null
+  const boards = Array.isArray(gs.boards) && gs.boards.length >= 2 ? gs.boards : null
+  const afloat = Array.isArray(gs.afloat) ? gs.afloat : []
+  const nameOf = (seat) => {
+    const names = Array.isArray(view.seats) && view.seats.length
+      ? view.seats
+      : Array.isArray(view.players) ? view.players : []
+    return names[seat] ? String(names[seat]) : seatName(view, seat)
+  }
+  const kindAt = (seat, r, c) => {
+    const row = waters[seat] && waters[seat][r]
+    const mark = Array.isArray(row) ? row[c] : '~'
+    if (mark === 'X') return 'hit'
+    if (mark === 'O') return 'miss'
+    if (boards) {
+      const boardRow = boards[seat] && boards[seat][r]
+      const cell = Array.isArray(boardRow) ? boardRow[c] : '~'
+      if (typeof cell === 'string' && cell && !['~', 'X', 'O'].includes(cell)) return 'ship'
+    }
+    return 'unknown'
+  }
+  return {
+    kind: 'battleship',
+    size,
+    revealed: Boolean(boards),
+    headline: t('watch.battleship.sub'),
+    subline: boards ? t('watch.battleship.revealed') : t('watch.battleship.hidden'),
+    items: size * size * 2,
+    grids: [0, 1].map((seat) => {
+      const name = nameOf(seat)
+      const cells = Array.from({ length: size }, (_, r) => (
+        Array.from({ length: size }, (_, c) => kindAt(seat, r, c))
+      ))
+      const count = Math.max(0, Number(afloat[seat]) || 0)
+      return {
+        seat,
+        name,
+        winner: won(view, name),
+        afloat: count,
+        afloatLabel: t('watch.battleship.afloat', { n: count }),
+        cells,
+      }
+    }),
+  }
+}
+
+function buildSantorini(view, t) {
+  const gs = view.gameState || {}
+  const raw = Array.isArray(gs.cells) ? gs.cells : []
+  if (raw.length !== 25) return null
+  const cells = raw.map((cell) => ({
+    row: Number(cell.row) || 0,
+    col: Number(cell.col) || 0,
+    height: Math.max(0, Math.min(4, Number(cell.height) || 0)),
+    worker: cell.worker == null ? null : Number(cell.worker),
+    workerNum: cell.workerNum == null ? null : Number(cell.workerNum),
+  }))
+  const names = Array.isArray(view.seats) && view.seats.length
+    ? view.seats
+    : Array.isArray(view.players) ? view.players : []
+  const countWorkers = (seat) => cells.filter((cell) => cell.worker === seat).length
+  return {
+    kind: 'santorini',
+    headline: t('watch.santorini.sub'),
+    subline: t('watch.santorini.rule'),
+    items: 25,
+    cells,
+    seats: [0, 1].map((seat) => {
+      const name = names[seat] ? String(names[seat]) : seatName(view, seat)
+      return {
+        seat,
+        name,
+        winner: won(view, name),
+        workers: countWorkers(seat),
+        workersLabel: t('watch.santorini.workers', { n: countWorkers(seat) }),
+      }
+    }),
+  }
+}
+
+function buildQuantum(view, t) {
+  const gs = view.gameState || {}
+  const raw = Array.isArray(gs.cells) ? gs.cells : []
+  if (raw.length !== 9) return null
+  const cells = raw.map((cell) => ({
+    classic: String(cell.classic || '').toUpperCase() === 'X' || String(cell.classic || '').toUpperCase() === 'O'
+      ? String(cell.classic).toUpperCase()
+      : '',
+    marks: Array.isArray(cell.marks) ? cell.marks.map((mark) => String(mark)) : [],
+  }))
+  const moveCount = Math.max(0, Number(gs.moveCount) || 0)
+  return {
+    kind: 'quantum',
+    cells,
+    moveCount,
+    headline: t('watch.quantum.moves', { n: moveCount }),
+    subline: t('watch.quantum.sub'),
+    items: 9,
+    seats: [0, 1].map((seat) => {
+      const name = seatName(view, seat)
+      const symbol = seat === 0 ? 'O' : 'X'
+      return {
+        seat,
+        symbol,
+        name,
+        winner: won(view, name),
+        legend: t('watch.quantum.player', { symbol, name }),
+      }
+    }),
+  }
+}
+
+function buildPrisoners(view, t) {
+  const gs = view.gameState || {}
+  const scores = gs.scores && typeof gs.scores === 'object' ? gs.scores : null
+  if (!scores) return null
+  const seats = seatKeys(scores)
+  if (seats.length < 2) return null
+  const numRounds = Math.max(1, Number(gs.num_rounds) || 10)
+  const round = Math.min(numRounds, Math.max(1, Number(gs.round) || 1))
+  const phaseKey = String(gs.phase || view.phase || '').toLowerCase() === 'conversation' ? 'talk' : 'decide'
+  const lastRaw = gs.lastRound && typeof gs.lastRound === 'object' ? gs.lastRound : null
+  const lastDecisions = lastRaw && lastRaw.decisions && typeof lastRaw.decisions === 'object'
+    ? lastRaw.decisions
+    : {}
+  const lastDelta = lastRaw && Array.isArray(lastRaw.delta) ? lastRaw.delta : []
+  const choiceOf = (seat) => {
+    const rawChoice = lastDecisions[seat] ?? lastDecisions[String(seat)] ?? ''
+    const choice = String(rawChoice || '').toLowerCase()
+    return choice === 'cooperate' || choice === 'defect' ? choice : ''
+  }
+  const phaseLabel = t(`watch.prisoners.phase.${phaseKey}`)
+  const ended = view.status === 'ended'
+  const subline = ended ? t('watch.prisoners.final') : phaseLabel
+  return {
+    kind: 'prisoners',
+    round,
+    roundLabel: t('watch.prisoners.round', { n: round, max: numRounds }),
+    headline: t('watch.prisoners.round', { n: round, max: numRounds }),
+    subline,
+    phaseKey: ended ? 'final' : phaseKey,
+    phaseLabel: subline,
+    items: seats.length,
+    payoffs: [
+      { key: 'cc', label: t('watch.prisoners.bothCooperate'), value: '3 · 3' },
+      { key: 'dd', label: t('watch.prisoners.bothDefect'), value: '1 · 1' },
+      { key: 'dc', label: t('watch.prisoners.temptation'), value: '5 · 0' },
+    ],
+    seats: seats.map((seat) => {
+      const name = seatName(view, seat)
+      const choice = choiceOf(seat)
+      const rawDelta = Number(lastDelta[seat] ?? 0)
+      return {
+        seat: Number(seat),
+        name,
+        winner: won(view, name),
+        score: Math.max(0, Number(scores[seat]) || 0),
+        scoreLabel: t('watch.prisoners.score', { n: scores[seat] ?? 0 }),
+        delta: Number.isFinite(rawDelta) ? rawDelta : 0,
+        deltaLabel: Number.isFinite(rawDelta) && rawDelta > 0 ? `+${rawDelta}` : '',
+        choice,
+        pending: !choice,
+        choiceLabel: choice ? t(`watch.prisoners.choice.${choice}`) : t('watch.prisoners.pending'),
+        choiceCaption: lastRaw && lastRaw.round
+          ? t('watch.prisoners.lastRound', { n: lastRaw.round })
+          : t('watch.prisoners.noRound'),
+      }
+    }),
+  }
+}
+
 /** @returns 专用 3D 场景模型；网格棋盘或未知状态返回 null，由调用方走原路径。 */
 export function buildArenaScene(view, t) {
   if (!view || typeof view !== 'object') return null
@@ -407,6 +582,14 @@ export function buildArenaScene(view, t) {
       return buildMafia(view, t)
     case 'colonel-blotto':
       return buildBlotto(view, t)
+    case 'battleship':
+      return buildBattleship(view, t)
+    case 'santorini':
+      return buildSantorini(view, t)
+    case 'quantum-tictactoe':
+      return buildQuantum(view, t)
+    case 'iterated-prisoners-dilemma':
+      return buildPrisoners(view, t)
     default:
       return null
   }

@@ -102,8 +102,11 @@ def test_seed_is_reproducible(client):
 
     assert outcomes(first["matchId"]) == outcomes(second["matchId"])
 
-def test_events_available_immediately_after_create(client):
+def test_events_available_immediately_after_create(tmp_path, monkeypatch):
     """建场返回后立刻拉事件不能 404：worker 可能还没领取任务。"""
+    # 不能用带内嵌 worker 的 client：它可能在本次 GET 之前就把任务领走，
+    # 让“还没有事件”的断言变成和调度线程赛跑（1.15.0 门禁偶发失败）。
+    client = make_client(tmp_path, monkeypatch, worker=False)
     response = client.post(
         "/matches",
         json={

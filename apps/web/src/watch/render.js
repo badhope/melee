@@ -5,6 +5,7 @@ import { html } from '../../vendor/lit-html.js'
 import { paint as litRender } from '../paint.js'
 import { el, gameMeta, teamLabel } from '../api.js'
 import { t } from '../i18n.js'
+import { buildArenaScene } from '../arena3d-scenes.js'
 import { latestThoughtOf, currentCue } from '../view.js'
 import { elapsedAt, formatClock, marksOf, materializePoints, ratioAt } from './timeline.js'
 
@@ -126,6 +127,10 @@ export function renderArena(shown) {
   if (shown.gameKind === 'chopsticks') return renderHands(shown)
   if (shown.gameKind === 'kuhn-poker') return renderKuhn(shown)
   if (shown.gameKind === 'game-of-pure-strategy') return renderGops(shown)
+  if (shown.gameKind === 'battleship') return renderBattleship(shown)
+  if (shown.gameKind === 'santorini') return renderSantorini(shown)
+  if (shown.gameKind === 'quantum-tictactoe') return renderQuantum(shown)
+  if (shown.gameKind === 'iterated-prisoners-dilemma') return renderPrisoners(shown)
   return renderBoard(shown)
 }
 
@@ -308,6 +313,71 @@ function renderCodenames(shown) {
         const style = cell.revealed ? `background:${bg};border-color:${bg};color:var(--cell-ink)` : ''
         return html`<div class="cnCell" style="${style}">${cell.word}</div>`
       })}</div>`,
+    historyTarget(),
+  )
+}
+
+function renderBattleship(shown) {
+  const model = buildArenaScene(shown, t)
+  if (!model) return tableWaiting()
+  litRender(
+    html`<div class="tableBoard bsBoard">
+      <div class="tableMeta"><span class="chip">${model.subline}</span></div>
+      <div class="bsGrids">${model.grids.map((grid) => html`<div class="bsFleet">
+        <div class="bsHead"><b class="${grid.winner ? 'winName' : ''}">${grid.name}</b><span>${grid.afloatLabel}</span></div>
+        <div class="bsGrid" style="grid-template-columns:repeat(${model.size},12px)">${grid.cells.flatMap((row) => row.map((kind) => html`<span class="bsCell ${kind}"></span>`))}</div>
+      </div>`)}</div>
+    </div>`,
+    historyTarget(),
+  )
+}
+
+function renderSantorini(shown) {
+  const model = buildArenaScene(shown, t)
+  if (!model) return tableWaiting()
+  litRender(
+    html`<div class="tableBoard">
+      <div class="tableMeta"><span class="chip">${model.subline}</span>${model.seats.map((seat) => html`<span class="chip ${seat.winner ? 'winName' : ''}">${seat.name} · ${seat.workersLabel}</span>`)}</div>
+      <div class="sgGrid">${model.cells.map((cell) => html`<div class="sgCell h${cell.height}">
+        ${cell.worker != null ? html`<span class="sgWorker team-${cell.worker}">${cell.workerNum ?? 1}</span>` : ''}
+        <span class="sgH">${cell.height >= 4 ? '▲' : (cell.height || '')}</span>
+      </div>`)}</div>
+    </div>`,
+    historyTarget(),
+  )
+}
+
+function renderQuantum(shown) {
+  const model = buildArenaScene(shown, t)
+  if (!model) return tableWaiting()
+  litRender(
+    html`<div class="tableBoard">
+      <div class="tableMeta"><span class="chip">${model.headline}</span><span class="chip">${model.subline}</span></div>
+      <div class="qGrid">${model.cells.map((cell) => html`<div class="qCell ${cell.classic ? 'classic' : ''}">
+        ${cell.classic ? html`<b class="qClassic ${cell.classic === 'X' ? 'x' : 'o'}">${cell.classic}</b>` : ''}
+        <div class="qMarks">${cell.marks.map((mark) => html`<span class="qMark ${mark.startsWith('X') ? 'x' : 'o'}">${mark}</span>`)}</div>
+      </div>`)}</div>
+      <div class="tableMeta">${model.seats.map((seat) => html`<span class="chip ${seat.winner ? 'winName' : ''}">${seat.legend}</span>`)}</div>
+    </div>`,
+    historyTarget(),
+  )
+}
+
+function renderPrisoners(shown) {
+  const model = buildArenaScene(shown, t)
+  if (!model) return tableWaiting()
+  litRender(
+    html`<div class="tableBoard">
+      <div class="tableMeta"><span class="chip">${model.headline}</span><span class="chip">${model.subline}</span></div>
+      <div class="tableRows">${model.seats.map((seat) => html`<div class="tableRow ${seat.winner ? 'win' : ''}">
+        <span class="tableWho">${seat.name}</span>
+        <span class="tableScore">${seat.scoreLabel}</span>
+        ${seat.deltaLabel ? html`<span class="chip">${seat.deltaLabel}</span>` : ''}
+        <span class="chip">${seat.choiceCaption}</span>
+        <span class="choice ${seat.choice || 'pending'}">${seat.choiceLabel}</span>
+      </div>`)}</div>
+      <div class="tableMeta">${model.payoffs.map((payoff) => html`<span class="chip">${payoff.label} · ${payoff.value}</span>`)}</div>
+    </div>`,
     historyTarget(),
   )
 }

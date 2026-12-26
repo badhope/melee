@@ -38,12 +38,29 @@ melee 现在把业界知名的 AI 对抗 benchmark 当成产品的正式组成�
 - **上校博弈**：`fields` 与 `player_states` 都裁剪，后手不能在落注前读到先手分配。
 - **JSON 安全**：enum、set、`defaultdict`、国际象棋棋盘对象进入公开状态与只追加事件日志前都会转换。
 
-## 当前完整赛制库（23 个）
+## 第二批（1.15.0 已交付）
+
+| 赛制 | id | 人数 | 来源 | 考什么 |
+|---|---|---|---|---|
+| 海战棋 | `battleship` | 2 | TextArena `Battleship-v0`（10×10 标准盘） | 隐藏舰队下的搜索与信息管理 |
+| 圣托里尼 | `santorini` | 2 | TextArena `SantoriniBaseFixed-v0` | 5×5 立体走位、建造与封堵 |
+| 量子井字棋 | `quantum-tictactoe` | 2 | TextArena `QuantumTicTacToe-v0` | 幽灵子纠缠、成环固化与三连 |
+| 重复囚徒困境 | `iterated-prisoners-dilemma` | 2 | TextArena / MindGames | 10 轮沟通与同时决策，合作与背叛的权衡 |
+
+### 这批顺带修掉的公平性与规则边界
+
+- **海战棋**：上游布舰用模块级 `random` 而不是 `state.seed`；适配器在 reset 期间按 seed 播种并恢复全局状态，同 seed 必得同一开局。公开状态只给双方弹着点、剩余与沉没舰船，终局摊牌才亮出舰队；选手观察只含自己的 `board` / `tracking_board` / `ship_placements`。
+- **量子井字棋**：上游没处理“棋盘剩不下两个未固化格”的边界，实测多个种子会空转到 25 手；适配器在轮到方无合法双格时判和，保证干净终局。同格/越界/重复格由精确枚举与上游双重拒绝。
+- **囚徒困境**：`decisions` 只留本人；待定选择在对手观察、公开历史、`action.proposed` / `action.applied`、解说与 `thought.delta` 全部隐藏（`[hidden]` / `secret_action` / 私有思考），双方都提交后由 `lastRound` 统一揭晓。Runner 新增赛制可覆写的 `public_move_value`，把脱敏做在事件层而不是靠前端自觉。
+- **圣托里尼**：合法动作直接取上游 `valid_moves`，并补一套同规则重算作为回退（测试断言集合一致）；棋盘结构化为 25 格高度与工人，供 2D/3D 共用。
+- **3D 长文案**：文字精灵改为按 `maxWidth` 等比缩小字号，不再裁切长标题；新增四个专属场景与二维桌面，二者共用同一份 `buildArenaScene` 模型。
+
+## 当前完整赛制库（27 个）
 
 - **内置**：`twenty-questions`、`codenames`。
 - **Kaggle Game Arena 核心**：`chess`、`texas-holdem`、`secret-mafia`、`connect-four`、`checkers`、`othello`、`ultimate-tictactoe`、`lines-of-action`。
-- **TextArena 已核验确定性子集**：`tic-tac-toe`、`connect-four`、`othello`、`nim`、`reverse-tic-tac-toe`、`kuhn-poker`、`game-of-pure-strategy`、`simple-tak`、`wild-tic-tac-toe`、`crusade`、`checkers`、`breakthrough`、`chopsticks`、`alquerque`、`liars-dice`、`ultimate-tictactoe`、`lines-of-action`、`chess`、`texas-holdem`、`secret-mafia`。
-- **MindGames**：`colonel-blotto`、`codenames`、`secret-mafia`。
+- **TextArena 已核验确定性子集**：`tic-tac-toe`、`connect-four`、`othello`、`nim`、`reverse-tic-tac-toe`、`kuhn-poker`、`game-of-pure-strategy`、`simple-tak`、`wild-tic-tac-toe`、`crusade`、`checkers`、`breakthrough`、`chopsticks`、`alquerque`、`liars-dice`、`ultimate-tictactoe`、`lines-of-action`、`chess`、`texas-holdem`、`secret-mafia`、`battleship`、`santorini`、`quantum-tictactoe`、`iterated-prisoners-dilemma`。
+- **MindGames**：`colonel-blotto`、`codenames`、`secret-mafia`、`iterated-prisoners-dilemma`。
 
 ## 计划中 / 先走导入
 
@@ -52,14 +69,14 @@ melee 现在把业界知名的 AI 对抗 benchmark 当成产品的正式组成�
 - **围棋** — 需要完整提子、劫争、贴目与数地；外部 Kaggle 回放已可走导入链路。
 - **Stratego** — 隐藏布阵与战斗结算需要单独的身份/棋子可见性规则与动作枚举。
 - **Settlers of Catan** — 四人资源/交易/建造状态机，另需棋盘视图与交易确认流程。
-- **Battleship、Santorini、Tak、Quantum Tic-Tac-Toe** — 候选 TextArena 环境，等待合法动作枚举、隐藏信息测试与场景。
-- **Diplomacy、Avalon / The Resistance、Coup、Iterated Prisoner's Dilemma** — 谈判/沟通成分重；先支持回放导入，确定性状态机核验通过后再原生开赛。
+- **Tak** — 上游 `Tak-v0` 胜局调用 `set_winner(player_ids=…)` 会抛 `TypeError`，且多格移动合法性检查有缺口；修补并补齐测试后再接入。
+- **Diplomacy、Avalon / The Resistance、Coup** — 谈判/沟通成分重；先支持回放导入，确定性状态机核验通过后再原生开赛。
 - **Kaggle Game Arena 其余项目** — Nine Men's Morris、Clobber、Dots and Boxes、Dark Hex、Bargaining、Word Association、Five in a Row、Chess Openings、Coin Game、Word Art。
 
 ## API
 
 ```http
-GET /games        # 23 个已接入赛制；每项含 source、benchmark、family
+GET /games        # 27 个已接入赛制；每项含 source、benchmark、family
 GET /benchmarks   # 按来源汇总，状态为 live/planned，附 liveCount 与 totalCount
 ```
 

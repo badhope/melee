@@ -172,10 +172,9 @@ class BoardAgent:
         # 狼人杀的白天讨论没有固定动作集：内置选手发一句固定发言，证明自由
         # 文本通道也受支持；LLM 选手在同一阶段会收到专门的自由发言提示词。
         if observation.get("freeText"):
-            return AgentOutput(
-                move=Move(kind="guess", value=_thought("speech.mafia.pass", {}, lang=getattr(self, "lang", "zh"))),
-                raw="speak:pass",
-            )
+            key = "speech.prisoners.talk" if observation.get("freeTextKind") == "prisoners" else "speech.mafia.pass"
+            value = _thought(key, {}, lang=getattr(self, "lang", "zh"))
+            return AgentOutput(move=Move(kind="guess", value=value), raw="speak:" + ("talk" if key.endswith(".talk") else "pass"))
         # 以引擎给的 legal 为准：它是权威动作集（含 [pass] 这类特殊动作），
         # 自己再从观察文本里解析是重复劳动，而且会漏掉引擎新加的动作。
         moves = [str(item) for item in (legal or [])]
@@ -392,10 +391,9 @@ class MinimaxAgent:
         on_thought: ThoughtSink | None = None,
     ) -> AgentOutput:
         if observation.get("freeText"):
-            return AgentOutput(
-                move=Move(kind="guess", value=_thought("speech.mafia.pass", {}, lang=getattr(self, "lang", "zh"))),
-                raw="speak:pass",
-            )
+            key = "speech.prisoners.talk" if observation.get("freeTextKind") == "prisoners" else "speech.mafia.pass"
+            value = _thought(key, {}, lang=getattr(self, "lang", "zh"))
+            return AgentOutput(move=Move(kind="guess", value=value), raw="speak:" + ("talk" if key.endswith(".talk") else "pass"))
         moves = [str(m) for m in (legal or [])]
         if not moves:
             return AgentOutput(move=Move(kind="ask", value=""), raw="[no-legal-moves]")

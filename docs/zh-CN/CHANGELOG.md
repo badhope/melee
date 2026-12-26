@@ -4,6 +4,19 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [1.15.0] — 2026-12-26
+
+### 新增
+
+- **Benchmark 竞技场第二批：四个新的确定性 AI 对抗 benchmark 赛制，总计 27 个可开赛制。** 全部复用现有 TextArena 适配器，补齐精确合法动作枚举与公平性测试：
+  - **海战棋**（`battleship`，2 人）— 10×10 标准盘，布舰按比赛 seed 确定性生成，舰队与跟踪板各自私有，260 回合预算，终局摊牌。
+  - **圣托里尼**（`santorini`，2 人）— 5×5 高度/工人棋盘，25 个结构化格子，200 回合预算；优先使用上游 `valid_moves` 并附同规则回退枚举。
+  - **量子井字棋**（`quantum-tictactoe`，2 人）— 九格幽灵子纠缠、成环固化，40 回合预算；上游“剩不下两个空格”的死局按平局结算。
+  - **重复囚徒困境**（`iterated-prisoners-dilemma`，2 人）— 10 轮，每轮 1 次自由沟通 + 同时 `[Cooperate]` / `[Defect]`，收益 3/5/0/1，100 回合预算。
+- **四个新专属 3D 场景与配套二维桌面**：海战棋海图、圣托里尼阶梯岛、量子纠缠盘、囚徒困境收益桌。二维观战复用同一份 `buildArenaScene` 模型；3D 文字精灵改为按宽度等比缩小字号，长标题不再被裁切。
+- **公平性与确定性修复**：海战棋布舰使用比赛 seed；囚徒困境的待定选择在对手视角、公开历史、`action.proposed`/`action.applied`、解说与 `thought.delta` 中全部隐藏，双方提交后由 `lastRound` 统一揭晓（新增 `public_move_value` 与 `secret_action` 钩子）；量子井字棋无格可放时不再空转到回合上限。
+- **目录、i18n 与演示名单**：`GET /benchmarks` 中四项转为 live（总计 27 个 live 赛制）；主题色 `--game-24…27`、双语赛制与场景词条、提示协议、演示名单与验收数量同步。Tak 仍在 planned 中并记录上游 `set_winner(player_ids=…)` 的 TypeError。
+
 ## [1.14.0] — 2026-12-26
 
 ### 新增

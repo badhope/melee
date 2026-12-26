@@ -354,3 +354,38 @@ body.embed #topbar{display:none}
 body.embed #frame{inset:0}
 body.embed .side{display:none}
 body.embed .main{grid-template-columns:1fr}
+
+/* 1.15 新赛制的二维桌面：与三维场景同源（buildArenaScene），不另写口径。 */
+.bsBoard{gap:12px}
+.bsGrids{display:flex;gap:16px;justify-content:center;flex-wrap:wrap}
+.bsFleet{display:flex;flex-direction:column;gap:6px;align-items:center}
+.bsHead{display:flex;gap:8px;align-items:baseline;font-size:12px;color:var(--dim)}
+.bsHead b{color:var(--txt);font-size:13px}
+.bsHead b.winName,.winName{color:var(--a)}
+.bsGrid{display:grid;gap:2px}
+.bsCell{width:12px;height:12px;border-radius:3px;background:var(--cell-hidden);border:1px solid var(--line)}
+.bsCell.miss{background:var(--panel-2);border-color:var(--line-strong)}
+.bsCell.hit{background:var(--bad);border-color:var(--bad)}
+.bsCell.ship{background:color-mix(in srgb,var(--a) 46%,var(--cell-hidden));border-color:var(--a)}
+.sgGrid{display:grid;grid-template-columns:repeat(5,52px);gap:6px;justify-content:center;margin:4px auto}
+.sgCell{position:relative;width:52px;height:52px;border-radius:8px;display:flex;align-items:center;justify-content:center;border:1px solid var(--line);background:var(--cell-hidden);color:var(--dim);font-weight:800;font-size:14px}
+.sgCell.h1{background:color-mix(in srgb,var(--a) 10%,var(--cell-hidden));border-color:color-mix(in srgb,var(--a) 24%,var(--line))}
+.sgCell.h2{background:color-mix(in srgb,var(--a) 20%,var(--cell-hidden));border-color:color-mix(in srgb,var(--a) 42%,var(--line))}
+.sgCell.h3{background:color-mix(in srgb,var(--a) 32%,var(--cell-hidden));border-color:var(--a);color:var(--txt)}
+.sgCell.h4{background:color-mix(in srgb,var(--b) 30%,var(--cell-hidden));border-color:var(--b);color:var(--txt)}
+.sgWorker{position:absolute;left:4px;top:4px;width:18px;height:18px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;line-height:1;color:var(--bg);background:var(--tone-a)}
+.sgWorker.team-1{background:var(--tone-b)}
+.qGrid{display:grid;grid-template-columns:repeat(3,74px);gap:8px;justify-content:center;margin:4px auto}
+.qCell{position:relative;width:74px;height:74px;border-radius:10px;border:1px solid var(--line);background:var(--cell-hidden);display:flex;align-items:center;justify-content:center}
+.qCell.classic{border-color:var(--line-strong)}
+.qClassic{font-size:36px;line-height:1;font-weight:900}
+.qClassic.o{color:var(--tone-a)}
+.qClassic.x{color:var(--tone-b)}
+.qMarks{position:absolute;inset:4px;display:flex;flex-wrap:wrap;gap:3px;align-content:flex-start;pointer-events:none}
+.qMark{font-size:9px;font-weight:800;line-height:1;padding:2px 4px;border-radius:4px;border:1px solid currentColor;background:var(--panel)}
+.qMark.o{color:var(--tone-a)}
+.qMark.x{color:var(--tone-b)}
+.choice{margin-left:auto;font-weight:800;font-size:12.5px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);white-space:nowrap}
+.choice.cooperate{color:var(--ok);border-color:var(--ok)}
+.choice.defect{color:var(--bad);border-color:var(--bad)}
+.choice.pending{color:var(--faint);border-style:dashed}

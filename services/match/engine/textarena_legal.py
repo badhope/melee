@@ -18,6 +18,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from typing import Any
 
@@ -477,6 +478,151 @@ def secret_mafia_moves(game_state: dict[str, Any], seat: int) -> list[str]:
     return [f"[{p}]" for p in targets]
 
 
+# ---------------------------------------------------------------------------
+# 海战棋（Battleship-v0）
+#   10×10 棋盘（本题用 grid_size=10 的标准盘）。行 A–J、列 0–9。
+#   动作是还没射击过的坐标；合法集合 = 自己跟踪板上仍为 '~' 的格子。
+#   对手舰船位置在游戏状态另一份 board 里，本函数只读自己的跟踪板。
+# ---------------------------------------------------------------------------
+
+def battleship_moves(game_state: dict[str, Any], seat: int) -> list[str]:
+    tracking = _by_seat(game_state.get("tracking_board"), seat)
+    if not isinstance(tracking, list) or not tracking:
+        return []
+    out: list[str] = []
+    for row_index, row in enumerate(tracking):
+        if not isinstance(row, list):
+            continue
+        letter = chr(ord("A") + row_index)
+        for col_index, cell in enumerate(row):
+            if cell == "~":
+                out.append(f"[{letter}{col_index}]")
+    return out
+
+
+# ---------------------------------------------------------------------------
+# 圣托里尼（SantoriniBaseFixed-v0）
+#   5×5 棋盘；每格是 [高度, 工人或 None]，工人为 (seat, 1|2)。
+#   动作形如 [N1C2C1B1]：工人、起点、落点、建造点。
+#   game_state["valid_moves"] 是上游算好的当前玩家合法列表，直接拆出来；
+#   若导入或旧数据缺该字段，再按同一套规则从棋盘重算。
+# ---------------------------------------------------------------------------
+
+_SANTORINI_COLORS = ("N", "W", "G")
+
+
+def _santorini_valid_from_string(value: Any) -> list[str]:
+    if not isinstance(value, str):
+        return []
+    return re.findall(r"\[[A-Z][1-3][A-E][1-5][A-E][1-5][A-E][1-5]\]", value.upper())
+
+
+def _santorini_compute_moves(board: list[Any], seat: int) -> list[str]:
+    if seat < 0 or seat >= len(_SANTORINI_COLORS):
+        return []
+    color = _SANTORINI_COLORS[seat]
+    size = len(board)
+    if size != 5 or any(not isinstance(row, list) or len(row) != 5 for row in board):
+        return []
+
+    def cell(row: int, col: int) -> tuple[int, Any]:
+        raw = board[row][col]
+        if isinstance(raw, (list, tuple)) and len(raw) >= 2:
+            return int(raw[0]), raw[1]
+        return 0, None
+
+    def occupied(row: int, col: int) -> bool:
+        return cell(row, col)[1] is not None
+
+    out: list[str] = []
+    for sr in range(size):
+        for sc in range(size):
+            height, worker = cell(sr, sc)
+            if not isinstance(worker, (list, tuple)) or len(worker) < 2:
+                continue
+            if int(worker[0]) != seat:
+                continue
+            worker_num = int(worker[1])
+            for dr in (-1, 0, 1):
+                for dc in (-1, 0, 1):
+                    if dr == 0 and dc == 0:
+                        continue
+                    tr, tc = sr + dr, sc + dc
+                    if not (0 <= tr < size and 0 <= tc < size):
+                        continue
+                    if occupied(tr, tc):
+                        continue
+                    th, _ = cell(tr, tc)
+                    if th >= 4 or th - height > 1:
+                        continue
+                    for bdr in (-1, 0, 1):
+                        for bdc in (-1, 0, 1):
+                            if bdr == 0 and bdc == 0:
+                                continue
+                            kr, kc = tr + bdr, tc + bdc
+                            if not (0 <= kr < size and 0 <= kc < size):
+                                continue
+                            # 建造在移动后的临时盘上判断：落点有工人，起点已空，
+                            # 其余仍被占用的格子不能建造；高度 4 的穹顶不能再建。
+                            if (kr, kc) != (sr, sc) and occupied(kr, kc):
+                                continue
+                            if cell(kr, kc)[0] >= 4:
+                                continue
+                            out.append(
+                                f"[{color}{worker_num}{chr(65 + sr)}{sc + 1}"
+                                f"{chr(65 + tr)}{tc + 1}{chr(65 + kr)}{kc + 1}]"
+                            )
+    return out
+
+
+def santorini_moves(game_state: dict[str, Any], seat: int) -> list[str]:
+    parsed = _santorini_valid_from_string(game_state.get("valid_moves"))
+    if parsed:
+        return parsed
+    board = game_state.get("board")
+    if not isinstance(board, list):
+        return []
+    return _santorini_compute_moves(board, seat)
+
+
+# ---------------------------------------------------------------------------
+# 量子井字棋（QuantumTicTacToe-v0）
+#   3×3 棋盘，每手在**两个不同的未固化格**各放一个“幽灵子”（[a,b]）。
+#   固化格（board 上已有 X/O）不能再放；只有幽灵子、尚未固化的格仍可放。
+# ---------------------------------------------------------------------------
+
+def quantum_tictactoe_moves(game_state: dict[str, Any], seat: int) -> list[str]:
+    board = game_state.get("board")
+    if not isinstance(board, list) or len(board) != 3:
+        return []
+    free: list[int] = []
+    for r in range(3):
+        row = board[r]
+        if not isinstance(row, list) or len(row) != 3:
+            return []
+        for c in range(3):
+            if row[c] in ("", None):
+                free.append(r * 3 + c)
+    out: list[str] = []
+    for i, a in enumerate(free):
+        for b in free[i + 1:]:
+            out.append(f"[{a},{b}]")
+    return out
+
+
+# ---------------------------------------------------------------------------
+# 重复囚徒困境（IteratedPrisonersDilemma-v0）
+#   conversation 阶段是自由发言（返回空列表，由适配器的 freeText 分支放行）；
+#   decision 阶段只有两个动作：[Cooperate] 与 [Defect]。
+# ---------------------------------------------------------------------------
+
+def iterated_prisoners_dilemma_moves(game_state: dict[str, Any], seat: int) -> list[str]:
+    phase = str(game_state.get("phase") or "").lower()
+    if phase == "decision":
+        return ["[Cooperate]", "[Defect]"]
+    return []
+
+
 GENERATORS: dict[str, Callable[[dict[str, Any], int], list[str]]] = {
     "checkers": checkers_moves,
     "breakthrough": breakthrough_moves,
@@ -489,6 +635,10 @@ GENERATORS: dict[str, Callable[[dict[str, Any], int], list[str]]] = {
     "texas-holdem": poker_moves,
     "colonel-blotto": colonel_blotto_moves,
     "secret-mafia": secret_mafia_moves,
+    "battleship": battleship_moves,
+    "santorini": santorini_moves,
+    "quantum-tictactoe": quantum_tictactoe_moves,
+    "iterated-prisoners-dilemma": iterated_prisoners_dilemma_moves,
 }
 
 # 这两家上游在“轮到走的一方无子可走”时不会结束对局（Checkers 还查错了对象，

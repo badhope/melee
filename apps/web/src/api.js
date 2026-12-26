@@ -222,6 +222,10 @@ const GAME_TONES = {
   'liars-dice': 21,
   'secret-mafia': 22,
   'colonel-blotto': 23,
+  battleship: 24,
+  santorini: 25,
+  'quantum-tictactoe': 26,
+  'iterated-prisoners-dilemma': 27,
 }
 
 const GAME_GLYPHS = {
@@ -248,6 +252,10 @@ const GAME_GLYPHS = {
   'liars-dice': '⚄',
   'secret-mafia': '☾',
   'colonel-blotto': '⚑',
+  battleship: '⌖',
+  santorini: '⛰',
+  'quantum-tictactoe': '⚛',
+  'iterated-prisoners-dilemma': '⛓',
 }
 
 export function gameMeta(gameId, fallbackLabel = '') {

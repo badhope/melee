@@ -22,6 +22,10 @@ export const SPECIAL_SCENE_SIZES = {
   liars: 7.2,
   mafia: 7.9,
   blotto: 7.4,
+  battleship: 7.9,
+  santorini: 7.4,
+  quantum: 7.2,
+  prisoners: 7.6,
 }
 
 export const SPECIAL_FOCUS_Y = {
@@ -35,6 +39,10 @@ export const SPECIAL_FOCUS_Y = {
   liars: 0.25,
   mafia: 0.4,
   blotto: 0.35,
+  battleship: 0.15,
+  santorini: 0.35,
+  quantum: 0.25,
+  prisoners: 0.3,
 }
 
 function rr(ctx, x, y, w, h, r) {
@@ -79,20 +87,25 @@ function withAlpha(color, alpha) {
 }
 
 function textSprite(text, { color = '#fff', height = 0.5, maxWidth = 2.4, font = 700 } = {}) {
+  // 先量字：过长的标题不能交给固定宽度的 canvas 裁切，也不能把精灵
+  // 硬压到 maxWidth 后左右截断。按 84px 量一次，算出世界宽度；若超过
+  // maxWidth 或画布上限，就等比缩小字号再画，文字始终完整可读。
+  const probe = document.createElement('canvas').getContext('2d')
+  probe.font = `${font} 84px ${FONT}`
+  const measured = Math.max(1, probe.measureText(text).width)
+  const naturalWidth = (measured / 84) * height
+  const rowWidth = Math.min(maxWidth, naturalWidth)
+  const fit = Math.min(1, rowWidth / naturalWidth, 2000 / measured)
+  const fontPx = Math.max(14, Math.floor(84 * fit))
+  const drawWidth = Math.max(1, Math.ceil(measured * (fontPx / 84)))
   const canvas = document.createElement('canvas')
-  canvas.width = 256
+  canvas.width = Math.min(2048, Math.max(64, drawWidth + 40))
   canvas.height = 128
-  let ctx = canvas.getContext('2d')
-  ctx.font = `${font} 84px ${FONT}`
-  const measured = Math.max(1, ctx.measureText(text).width)
-  canvas.width = Math.min(1024, Math.ceil(measured + 40))
-  canvas.height = 128
-  ctx = canvas.getContext('2d')
+  const ctx = canvas.getContext('2d')
   ctx.clearRect(0, 0, canvas.width, canvas.height)
-  ctx.font = `${font} 84px ${FONT}`
+  ctx.font = `${font} ${fontPx}px ${FONT}`
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  const scale = Math.min(1, (canvas.width - 20) / measured)
   ctx.fillStyle = color
   ctx.shadowColor = color
   ctx.shadowBlur = 8
@@ -100,7 +113,7 @@ function textSprite(text, { color = '#fff', height = 0.5, maxWidth = 2.4, font =
   const texture = pixelTexture(canvas)
   const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false, depthTest: false })
   const sprite = new THREE.Sprite(material)
-  const width = Math.min(maxWidth, Math.max(height, (measured / 84) * height * scale))
+  const width = Math.min(maxWidth, naturalWidth)
   sprite.scale.set(width, height, 1)
   sprite.renderOrder = 4
   return sprite
@@ -1281,6 +1294,340 @@ function buildBlotto(group, model, { css, teamColors }) {
   })
 }
 
+function buildBattleship(group, model, { css, teamColors }) {
+  const root = new THREE.Group()
+  root.rotation.y = CAMERA_YAW
+  group.add(root)
+  addStageDisc(root, 4.45, css)
+
+  const slab = new THREE.Mesh(
+    new THREE.BoxGeometry(6.2, 0.2, 3.35),
+    new THREE.MeshStandardMaterial({ color: css('--a3-core'), metalness: 0.38, roughness: 0.52 }),
+  )
+  slab.position.set(0, -0.08, 0)
+  slab.receiveShadow = true
+  root.add(slab)
+
+  addSprite(root, model.headline, { x: 0, y: 2.48, z: -2.12, color: css('--a3-gold'), height: 0.42, maxWidth: 5.2, font: 800 })
+  addSprite(root, model.subline, { x: 0, y: 2.06, z: -2.12, color: css('--a3-cyan-soft'), height: 0.27, maxWidth: 4.8, font: 600 })
+
+  const size = model.size
+  const spacing = Math.min(0.29, 2.65 / Math.max(1, size - 1))
+  const tileGeo = new THREE.BoxGeometry(spacing * 0.8, 0.09, spacing * 0.8)
+  const tileMats = {
+    unknown: new THREE.MeshStandardMaterial({ color: css('--a3-pod'), metalness: 0.35, roughness: 0.55, emissive: new THREE.Color(css('--a3-cyan')), emissiveIntensity: 0.03 }),
+    miss: new THREE.MeshStandardMaterial({ color: css('--a3-faint'), metalness: 0.3, roughness: 0.5 }),
+    hit: new THREE.MeshStandardMaterial({ color: css('--a3-red'), metalness: 0.35, roughness: 0.35, emissive: new THREE.Color(css('--a3-red')), emissiveIntensity: 0.38 }),
+    ship: new THREE.MeshStandardMaterial({ color: css('--a3-cyan-soft'), metalness: 0.4, roughness: 0.35, emissive: new THREE.Color(css('--a3-cyan')), emissiveIntensity: 0.2 }),
+  }
+  const span = (size - 1) * spacing
+  model.grids.forEach((gridData, index) => {
+    const centerX = index === 0 ? -1.55 : 1.55
+    const centerZ = 0.16
+    const plate = new THREE.Mesh(
+      new THREE.BoxGeometry(span + 0.36, 0.09, span + 0.36),
+      new THREE.MeshStandardMaterial({ color: css('--a3-stage'), metalness: 0.5, roughness: 0.46, emissive: new THREE.Color(teamColors[index % teamColors.length]), emissiveIntensity: 0.1 }),
+    )
+    plate.position.set(centerX, 0.06, centerZ)
+    root.add(plate)
+    if (gridData.winner) {
+      const halo = new THREE.LineSegments(
+        new THREE.EdgesGeometry(new THREE.BoxGeometry(span + 0.5, 0.12, span + 0.5)),
+        new THREE.LineBasicMaterial({ color: css('--a3-gold'), transparent: true, opacity: 0.95 }),
+      )
+      halo.position.set(centerX, 0.1, centerZ)
+      root.add(halo)
+    }
+
+    gridData.cells.forEach((row, rowIndex) => {
+      row.forEach((kind, colIndex) => {
+        const x = centerX + (colIndex - (size - 1) / 2) * spacing
+        const z = centerZ + (rowIndex - (size - 1) / 2) * spacing
+        const tile = new THREE.Mesh(tileGeo, tileMats[kind] || tileMats.unknown)
+        tile.position.set(x, kind === 'hit' ? 0.14 : kind === 'ship' ? 0.13 : 0.12, z)
+        root.add(tile)
+        if (kind === 'hit') {
+          const glow = new THREE.Mesh(
+            new THREE.TorusGeometry(spacing * 0.28, 0.018, 6, 16),
+            new THREE.MeshBasicMaterial({ color: css('--a3-gold'), transparent: true, opacity: 0.82 }),
+          )
+          glow.rotation.x = HALF_PI
+          glow.position.set(x, 0.2, z)
+          root.add(glow)
+        }
+      })
+    })
+
+    const nameColor = gridData.winner ? css('--a3-gold') : index === 0 ? css('--a3-cyan-soft') : css('--a3-white')
+    addSprite(root, gridData.name, { x: centerX, y: 1.56, z: centerZ - span / 2 - 0.5, color: nameColor, height: 0.38, maxWidth: 2.5, font: 800 })
+    addSprite(root, gridData.afloatLabel, { x: centerX, y: 1.16, z: centerZ - span / 2 - 0.5, color: css('--a3-dim'), height: 0.24, maxWidth: 2.2, font: 600 })
+  })
+}
+
+function buildSantorini(group, model, { css, teamColors }) {
+  const root = new THREE.Group()
+  root.rotation.y = CAMERA_YAW
+  group.add(root)
+  addStageDisc(root, 4.15, css)
+
+  const island = new THREE.Mesh(
+    new THREE.BoxGeometry(4.15, 0.26, 4.15),
+    new THREE.MeshStandardMaterial({ color: css('--a3-stage'), metalness: 0.42, roughness: 0.5 }),
+  )
+  island.position.set(0, -0.12, 0)
+  island.receiveShadow = true
+  root.add(island)
+  const islandRim = new THREE.LineSegments(
+    new THREE.EdgesGeometry(new THREE.BoxGeometry(4.19, 0.28, 4.19)),
+    new THREE.LineBasicMaterial({ color: css('--a3-gold'), transparent: true, opacity: 0.42 }),
+  )
+  islandRim.position.set(0, -0.1, 0)
+  root.add(islandRim)
+
+  addSprite(root, model.headline, { x: 0, y: 2.9, z: -2.15, color: css('--a3-gold'), height: 0.38, maxWidth: 4.8, font: 800 })
+  addSprite(root, model.subline, { x: 0, y: 2.5, z: -2.15, color: css('--a3-cyan-soft'), height: 0.25, maxWidth: 4.6, font: 600 })
+
+  const tile = 0.82
+  const blockMat = new THREE.MeshStandardMaterial({ color: css('--a3-board-light'), metalness: 0.08, roughness: 0.72 })
+  const topMat = new THREE.MeshStandardMaterial({ color: css('--a3-white-soft'), metalness: 0.12, roughness: 0.6, emissive: new THREE.Color(css('--a3-gold')), emissiveIntensity: 0.05 })
+  const domeMat = new THREE.MeshStandardMaterial({ color: css('--a3-cyan'), metalness: 0.55, roughness: 0.3, emissive: new THREE.Color(css('--a3-cyan')), emissiveIntensity: 0.18 })
+  const baseMat = new THREE.MeshStandardMaterial({ color: css('--a3-core'), metalness: 0.34, roughness: 0.52 })
+
+  model.cells.forEach((cell) => {
+    const x = (cell.col - 2) * tile
+    const z = (cell.row - 2) * tile
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.06, 0.7), baseMat)
+    base.position.set(x, 0.06, z)
+    root.add(base)
+    let top = 0.09
+    const levels = cell.height >= 4 ? 3 : cell.height
+    for (let level = 0; level < levels; level += 1) {
+      const block = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.42, 0.64), level === 2 ? topMat : blockMat)
+      block.position.set(x, top + 0.21, z)
+      block.castShadow = true
+      root.add(block)
+      top += 0.42
+    }
+    if (cell.height >= 4) {
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.32, 20, 14), domeMat)
+      dome.scale.set(1, 0.72, 1)
+      dome.position.set(x, top + 0.04, z)
+      root.add(dome)
+      top += 0.27
+    }
+    if (cell.worker != null) {
+      const team = teamColors[cell.worker % teamColors.length]
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(0.23, 0.03, 8, 24),
+        new THREE.MeshBasicMaterial({ color: team, transparent: true, opacity: 0.9 }),
+      )
+      ring.rotation.x = HALF_PI
+      ring.position.set(x, top + 0.025, z)
+      root.add(ring)
+      const body = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.13, 0.2, 0.42, 18),
+        new THREE.MeshStandardMaterial({ color: team, metalness: 0.35, roughness: 0.35, emissive: new THREE.Color(team), emissiveIntensity: 0.28 }),
+      )
+      body.position.set(x, top + 0.24, z)
+      root.add(body)
+      const head = new THREE.Mesh(
+        new THREE.SphereGeometry(0.14, 16, 12),
+        new THREE.MeshStandardMaterial({ color: css('--a3-white'), metalness: 0.3, roughness: 0.35, emissive: new THREE.Color(team), emissiveIntensity: 0.22 }),
+      )
+      head.position.set(x, top + 0.56, z)
+      root.add(head)
+    }
+  })
+
+  model.seats.forEach((seat, index) => {
+    const x = index === 0 ? -2.12 : 2.12
+    const team = teamColors[index % teamColors.length]
+    addSprite(root, seat.name, {
+      x,
+      y: 1.04,
+      z: 2.38,
+      color: seat.winner ? css('--a3-gold') : css('--a3-white'),
+      height: 0.36,
+      maxWidth: 2.2,
+      font: 800,
+    })
+    addSprite(root, seat.workersLabel, { x, y: 0.68, z: 2.38, color: team, height: 0.24, maxWidth: 2.0, font: 700 })
+  })
+}
+
+function buildQuantum(group, model, { css, teamColors }) {
+  const root = new THREE.Group()
+  root.rotation.y = CAMERA_YAW
+  group.add(root)
+  addStageDisc(root, 3.95, css)
+
+  const slab = new THREE.Mesh(
+    new THREE.BoxGeometry(3.95, 0.16, 3.95),
+    new THREE.MeshStandardMaterial({ color: css('--a3-core'), metalness: 0.46, roughness: 0.42 }),
+  )
+  slab.position.set(0, -0.06, 0)
+  slab.receiveShadow = true
+  root.add(slab)
+  const slabRim = new THREE.LineSegments(
+    new THREE.EdgesGeometry(new THREE.BoxGeometry(3.99, 0.18, 3.99)),
+    new THREE.LineBasicMaterial({ color: css('--a3-cyan'), transparent: true, opacity: 0.38 }),
+  )
+  slabRim.position.set(0, -0.04, 0)
+  root.add(slabRim)
+
+  addSprite(root, model.headline, { x: 0, y: 2.55, z: -2.05, color: css('--a3-gold'), height: 0.4, maxWidth: 3.8, font: 800 })
+  addSprite(root, model.subline, { x: 0, y: 2.12, z: -2.05, color: css('--a3-cyan-soft'), height: 0.25, maxWidth: 4.4, font: 600 })
+
+  const spacing = 1.1
+  const tileMat = new THREE.MeshStandardMaterial({ color: css('--a3-pod'), metalness: 0.42, roughness: 0.48, emissive: new THREE.Color(css('--a3-cyan')), emissiveIntensity: 0.05 })
+  const markPositions = new Map()
+  model.cells.forEach((cell, index) => {
+    const row = Math.floor(index / 3)
+    const col = index % 3
+    const x = (col - 1) * spacing
+    const z = (row - 1) * spacing
+    const tile = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.09, 0.92), tileMat)
+    tile.position.set(x, 0.06, z)
+    root.add(tile)
+    const edges = new THREE.LineSegments(
+      new THREE.EdgesGeometry(tile.geometry),
+      new THREE.LineBasicMaterial({ color: cell.classic ? css('--a3-gold') : css('--a3-cyan'), transparent: true, opacity: cell.classic ? 0.62 : 0.28 }),
+    )
+    edges.position.copy(tile.position)
+    root.add(edges)
+
+    if (cell.classic) {
+      const symbolColor = cell.classic === 'X' ? css('--a3-chip-red') : css('--a3-cyan')
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(0.37, 0.032, 8, 32),
+        new THREE.MeshBasicMaterial({ color: symbolColor, transparent: true, opacity: 0.9 }),
+      )
+      ring.rotation.x = HALF_PI
+      ring.position.set(x, 0.13, z)
+      root.add(ring)
+      addSprite(root, cell.classic, { x, y: 0.84, z, color: symbolColor, height: 0.72, maxWidth: 0.8, font: 900 })
+    }
+
+    cell.marks.forEach((mark, markIndex) => {
+      const symbolColor = mark.startsWith('X') ? css('--a3-chip-red') : css('--a3-cyan')
+      const mcol = markIndex % 2
+      const mrow = Math.floor(markIndex / 2)
+      const mx = x + (mcol === 0 ? -0.22 : 0.22)
+      const mz = z + (mrow === 0 ? 0.16 : -0.2)
+      const token = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.065, 0.065, 0.16, 12),
+        new THREE.MeshStandardMaterial({ color: symbolColor, metalness: 0.45, roughness: 0.3, emissive: new THREE.Color(symbolColor), emissiveIntensity: 0.3 }),
+      )
+      token.position.set(mx, 0.19, mz)
+      root.add(token)
+      addSprite(root, mark, { x: mx, y: 0.5, z: mz, color: symbolColor, height: 0.26, maxWidth: 0.64, font: 800 })
+      if (!markPositions.has(mark)) markPositions.set(mark, [])
+      markPositions.get(mark).push({ x, z, symbolColor })
+    })
+  })
+
+  // 同一标签在棋盘上出现两次：用一条发光细线表示这对幽灵子的纠缠。
+  markPositions.forEach((places) => {
+    if (places.length !== 2) return
+    const geometry = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(places[0].x, 0.34, places[0].z),
+      new THREE.Vector3(places[1].x, 0.34, places[1].z),
+    ])
+    const line = new THREE.Line(
+      geometry,
+      new THREE.LineBasicMaterial({ color: places[0].symbolColor, transparent: true, opacity: 0.45 }),
+    )
+    root.add(line)
+  })
+
+  model.seats.forEach((seat, index) => {
+    const x = index === 0 ? -2.02 : 2.02
+    const baseColor = seat.symbol === 'X' ? css('--a3-chip-red') : css('--a3-cyan')
+    const color = seat.winner ? css('--a3-gold') : baseColor
+    addSprite(root, seat.legend, { x, y: 0.78, z: 2.28, color, height: 0.32, maxWidth: 2.2, font: 800 })
+  })
+}
+
+function buildPrisoners(group, model, { css, teamColors }) {
+  const root = new THREE.Group()
+  root.rotation.y = CAMERA_YAW
+  group.add(root)
+  addStageDisc(root, 4.35, css)
+  addTable(root, 3.55, css)
+
+  addSprite(root, model.headline, { x: 0, y: 2.66, z: -2.38, color: css('--a3-gold'), height: 0.42, maxWidth: 4.4, font: 800 })
+  addSprite(root, model.subline, { x: 0, y: 2.24, z: -2.38, color: css('--a3-cyan-soft'), height: 0.27, maxWidth: 3.8, font: 700 })
+
+  model.payoffs.forEach((payoff, index) => {
+    const x = spreadX(index, model.payoffs.length, 1.24)
+    const plate = new THREE.Mesh(
+      new THREE.BoxGeometry(1.08, 0.06, 0.86),
+      new THREE.MeshStandardMaterial({ color: css('--a3-pod'), metalness: 0.42, roughness: 0.48, emissive: new THREE.Color(css('--a3-gold')), emissiveIntensity: 0.08 }),
+    )
+    plate.position.set(x, 0.02, -0.82)
+    root.add(plate)
+    const rim = new THREE.LineSegments(
+      new THREE.EdgesGeometry(plate.geometry),
+      new THREE.LineBasicMaterial({ color: css('--a3-gold'), transparent: true, opacity: 0.45 }),
+    )
+    rim.position.copy(plate.position)
+    root.add(rim)
+    addSprite(root, payoff.value, { x, y: 0.62, z: -0.82, color: css('--a3-gold'), height: 0.38, maxWidth: 1.15, font: 800 })
+    addSprite(root, payoff.label, { x, y: 0.25, z: -0.82, color: css('--a3-white'), height: 0.22, maxWidth: 1.2, font: 700 })
+  })
+
+  const pips = Math.max(1, Number(model.round) || 1)
+  for (let index = 0; index < 10; index += 1) {
+    const pip = new THREE.Mesh(
+      new THREE.BoxGeometry(0.13, 0.06, 0.13),
+      new THREE.MeshStandardMaterial({
+        color: index < pips ? css('--a3-gold') : css('--a3-pod'),
+        metalness: 0.4,
+        roughness: 0.42,
+        emissive: new THREE.Color(css('--a3-gold')),
+        emissiveIntensity: index < pips ? 0.3 : 0.02,
+      }),
+    )
+    pip.position.set(spreadX(index, 10, 0.22), 0.06, 1.62)
+    root.add(pip)
+  }
+
+  const slots = seatRing(model.seats.length, 2.55, 1.5)
+  model.seats.forEach((seat, index) => {
+    const { x, z } = slots[index]
+    const team = teamColors[index % teamColors.length]
+    addSeatBase(root, { x, z, team, winner: seat.winner, dim: false, css })
+    for (const dx of [-0.62, 0.62]) {
+      for (const dz of [-0.32, 0.32]) {
+        const bar = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.028, 0.028, 1.4, 8),
+          new THREE.MeshBasicMaterial({ color: team, transparent: true, opacity: 0.42 }),
+        )
+        bar.position.set(x + dx, 0.67, z + dz)
+        root.add(bar)
+      }
+    }
+    addSprite(root, seat.name, {
+      x,
+      y: 1.96,
+      z: z + 0.04,
+      color: seat.winner ? css('--a3-gold') : css('--a3-white'),
+      height: 0.38,
+      maxWidth: 2.3,
+      font: 800,
+    })
+    addSprite(root, seat.scoreLabel, { x, y: 1.6, z: z + 0.08, color: css('--a3-dim'), height: 0.27, maxWidth: 2.0, font: 700 })
+    if (seat.deltaLabel) {
+      addSprite(root, seat.deltaLabel, { x: x + (x < 0 ? 0.85 : -0.85), y: 1.66, z: z + 0.1, color: css('--a3-green'), height: 0.26, maxWidth: 0.9, font: 800 })
+    }
+    addSprite(root, seat.choiceCaption, { x, y: 1.27, z: z + 0.14, color: css('--a3-dim'), height: 0.21, maxWidth: 2.0, font: 600 })
+    const choiceColor = seat.choice === 'cooperate'
+      ? css('--a3-green')
+      : seat.choice === 'defect' ? css('--a3-chip-red') : css('--a3-faint')
+    addSprite(root, seat.choiceLabel, { x, y: 0.9, z: z + 0.2, color: choiceColor, height: 0.42, maxWidth: 2.2, font: 800 })
+  })
+}
+
 export function buildSpecialScene(group, model, ctx) {
   switch (model.kind) {
     case 'codenames':
@@ -1312,6 +1659,18 @@ export function buildSpecialScene(group, model, ctx) {
       break
     case 'blotto':
       buildBlotto(group, model, ctx)
+      break
+    case 'battleship':
+      buildBattleship(group, model, ctx)
+      break
+    case 'santorini':
+      buildSantorini(group, model, ctx)
+      break
+    case 'quantum':
+      buildQuantum(group, model, ctx)
+      break
+    case 'prisoners':
+      buildPrisoners(group, model, ctx)
       break
     default:
       break

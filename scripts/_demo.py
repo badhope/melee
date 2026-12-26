@@ -32,6 +32,10 @@ ROSTERS: dict[str, dict[str, list[str]]] = {
         "lines-of-action": ["聚线", "截断"],
         "secret-mafia": ["夜枭", "白鸽", "药师", "探长", "铁匠", "听风"],
         "colonel-blotto": ["奇兵", "稳阵"],
+        "battleship": ["铁锚", "罗盘"],
+        "santorini": ["蓝工", "白工"],
+        "quantum-tictactoe": ["薛定谔", "观测者"],
+        "iterated-prisoners-dilemma": ["信任", "戒备"],
     },
     "en": {
         "twenty-questions": ["Grey Falcon", "Inkstone"],
@@ -57,6 +61,10 @@ ROSTERS: dict[str, dict[str, list[str]]] = {
         "lines-of-action": ["Gather", "Sever"],
         "secret-mafia": ["Owl", "Dove", "Healer", "Sleuth", "Smith", "Listener"],
         "colonel-blotto": ["Gambit", "Bulwark"],
+        "battleship": ["Anchor", "Compass"],
+        "santorini": ["Azure", "Ivory"],
+        "quantum-tictactoe": ["Schrodinger", "Observer"],
+        "iterated-prisoners-dilemma": ["Trust", "Guard"],
     },
 }
 

@@ -109,6 +109,8 @@ def _message_for_effect(effect: AppliedEffect, player: str, public_state: dict[s
         return _answer_message(detail, player, public_state)
     if effect.kind == "forfeit":
         return message("narr.forfeit", {"player": player})
+    if effect.kind == "secret_action":
+        return message("narr.action.secret", {"player": player})
     if effect.kind == "action":
         # ---- 棋类（TextArena 适配器发的 action 效果）----
         action = str(detail.get("action", ""))

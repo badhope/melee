@@ -60,6 +60,10 @@ def main() -> int:
         "lines-of-action",
         "colonel-blotto",
         "secret-mafia",
+        "battleship",
+        "santorini",
+        "quantum-tictactoe",
+        "iterated-prisoners-dilemma",
     )
     for seed, game in enumerate(order):
         names = roster[game]

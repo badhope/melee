@@ -261,3 +261,144 @@ test('colonel blotto shows round and scores without leaking allocations', () => 
   assert.equal(model.seats[0].score, 5)
   assert.equal(model.seats[1].score, 4)
 })
+
+test('battleship maps public shell hits without revealing hidden fleets until the end', () => {
+  const live = buildArenaScene({
+    gameKind: 'battleship',
+    status: 'live',
+    seats: ['舰长', '舵手'],
+    gameState: {
+      size: 10,
+      waters: [
+        [['~', 'O', '~'], ['~', '~', '~']],
+        [['~', '~', '~'], ['~', 'X', '~']],
+      ],
+      afloat: [5, 4],
+      sunk: [[], ['Destroyer']],
+    },
+  }, t)
+  assert.equal(live.kind, 'battleship')
+  assert.equal(live.revealed, false)
+  assert.equal(live.items, 200)
+  assert.equal(live.grids[0].name, '舰长')
+  assert.equal(live.grids[0].cells[0][1], 'miss')
+  assert.equal(live.grids[1].cells[1][1], 'hit')
+  assert.match(live.grids[1].afloatLabel, /^watch\.battleship\.afloat n:4/)
+  assert.equal(JSON.stringify(live).includes('boards'), false)
+
+  const ended = buildArenaScene({
+    gameKind: 'battleship',
+    status: 'ended',
+    seats: ['舰长', '舵手'],
+    winner: '舰长',
+    gameState: {
+      size: 4,
+      waters: [
+        [['~', 'X', '~', '~'], ['~', '~', '~', '~'], ['~', '~', '~', '~'], ['~', '~', '~', '~']],
+        [['~', '~', '~', '~'], ['~', '~', '~', '~'], ['~', '~', '~', '~'], ['~', '~', '~', '~']],
+      ],
+      afloat: [5, 0],
+      sunk: [[], ['Aircraft Carrier']],
+      boards: [
+        [['~', 'X', '~', '~'], ['~', '~', '~', '~'], ['~', '~', '~', '~'], ['~', '~', '~', '~']],
+        [['A', '~', '~', '~'], ['~', '~', '~', '~'], ['~', '~', '~', '~'], ['~', '~', '~', '~']],
+      ],
+    },
+  }, t)
+  assert.equal(ended.revealed, true)
+  assert.equal(ended.grids[0].cells[0][1], 'hit')
+  assert.equal(ended.grids[1].cells[0][0], 'ship')
+  assert.equal(ended.grids[0].winner, true)
+  assert.equal(ended.grids[1].afloat, 0)
+})
+
+test('santorini builds a 5x5 height map and counts workers per seat', () => {
+  const cells = Array.from({ length: 25 }, (_, index) => ({
+    row: Math.floor(index / 5),
+    col: index % 5,
+    height: index === 12 ? 3 : index === 0 ? 4 : 1,
+    worker: index === 6 ? 0 : index === 18 ? 1 : null,
+    workerNum: index === 6 || index === 18 ? 1 : null,
+  }))
+  const model = buildArenaScene({
+    gameKind: 'santorini',
+    seats: ['蓝工', '白工'],
+    status: 'ended',
+    winner: '蓝工',
+    gameState: { cells },
+  }, t)
+  assert.equal(model.kind, 'santorini')
+  assert.equal(model.items, 25)
+  assert.equal(model.cells[12].height, 3)
+  assert.equal(model.cells[0].height, 4)
+  assert.equal(model.seats[0].workers, 1)
+  assert.equal(model.seats[0].winner, true)
+  assert.match(model.seats[1].workersLabel, /n:1/)
+  assert.equal(model.seats[1].winner, false)
+})
+
+test('quantum tic-tac-toe exposes classical marks and entangled labels', () => {
+  const cells = Array.from({ length: 9 }, (_, index) => ({
+    classic: index === 4 ? 'X' : '',
+    marks: index === 0 || index === 2 ? ['O1'] : index === 1 ? ['X2', 'O3'] : [],
+  }))
+  const model = buildArenaScene({
+    gameKind: 'quantum-tictactoe',
+    seats: ['甲', '乙'],
+    status: 'live',
+    gameState: { cells, moveCount: 3 },
+  }, t)
+  assert.equal(model.kind, 'quantum')
+  assert.equal(model.items, 9)
+  assert.equal(model.cells[4].classic, 'X')
+  assert.deepEqual(model.cells[0].marks, ['O1'])
+  assert.deepEqual(model.cells[1].marks, ['X2', 'O3'])
+  assert.equal(model.moveCount, 3)
+  assert.match(model.headline, /n:3/)
+  assert.equal(model.seats[0].symbol, 'O')
+  assert.equal(model.seats[1].symbol, 'X')
+  assert.match(model.seats[1].legend, /symbol:X.*name:乙/)
+})
+
+test('prisoners dilemma hides pending choices and reveals the settled round', () => {
+  const pending = buildArenaScene({
+    gameKind: 'iterated-prisoners-dilemma',
+    seats: ['甲', '乙'],
+    status: 'live',
+    gameState: {
+      round: 1, num_rounds: 10, phase: 'decision', scores: { 0: 0, 1: 0 },
+    },
+  }, t)
+  assert.equal(pending.kind, 'prisoners')
+  assert.equal(pending.phaseKey, 'decide')
+  assert.equal(pending.round, 1)
+  assert.equal(pending.seats[0].pending, true)
+  assert.equal(pending.seats[0].choice, '')
+  assert.equal(pending.seats[0].choiceLabel, 'watch.prisoners.pending')
+  assert.equal(pending.payoffs.length, 3)
+
+  const settled = buildArenaScene({
+    gameKind: 'iterated-prisoners-dilemma',
+    seats: ['甲', '乙'],
+    status: 'ended',
+    winner: '乙',
+    gameState: {
+      round: 11,
+      num_rounds: 10,
+      phase: 'decision',
+      scores: { 0: 12, 1: 30 },
+      lastRound: {
+        round: 10,
+        decisions: { 0: 'defect', 1: 'cooperate' },
+        delta: [5, 0],
+      },
+    },
+  }, t)
+  assert.equal(settled.round, 10)
+  assert.match(settled.headline, /n:10.*max:10/)
+  assert.equal(settled.seats[0].choice, 'defect')
+  assert.equal(settled.seats[0].choiceLabel, 'watch.prisoners.choice.defect')
+  assert.equal(settled.seats[0].deltaLabel, '+5')
+  assert.equal(settled.seats[1].choice, 'cooperate')
+  assert.equal(settled.seats[1].winner, true)
+})

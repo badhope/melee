@@ -4,6 +4,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 The full history, including the early 0.x builds, lives in the [Chinese archive](docs/zh-CN/CHANGELOG.md). This file keeps the releases a reader is most likely to care about.
 
+## [1.15.0] — 2026-12-26
+
+### Added
+
+- **Benchmark Arena, batch 2: four more deterministic AI-vs-AI benchmark games — 27 playable games in total.** All are wrapped through the existing TextArena adapter with exact legal-move enumerators and fairness tests:
+  - **Battleship** (`battleship`, 2p) — standard 10×10 board, seeded fleet placement, private fleets and tracking boards, 260-turn budget; fleets revealed only at the end.
+  - **Santorini** (`santorini`, 2p) — 5×5 height/worker grid with 25 structured cells, 200-turn budget; upstream `valid_moves` plus a matching fallback enumerator.
+  - **Quantum Tic-Tac-Toe** (`quantum-tictactoe`, 2p) — entangled pairs over nine cells, cycle collapse, 40-turn budget; the upstream "no two open cells" dead end settles as a draw.
+  - **Iterated Prisoner's Dilemma** (`iterated-prisoners-dilemma`, 2p) — ten rounds of one free-text talk turn plus a simultaneous `[Cooperate]`/`[Defect]` choice, payoffs 3/5/0/1, 100-turn budget.
+- **Four dedicated 3D scenes and matching 2D table views** — Battleship ocean grids, Santorini stepped island, Quantum entanglement board and Prisoners payoff table. The 2D watch renderer reuses the same `buildArenaScene` model; text sprites now shrink long labels instead of cropping titles.
+- **Fairness and determinism fixes** — Battleship fleets are seeded from the match seed; IPD pending choices are hidden from the opponent view, public history, `action.proposed`/`action.applied`, narration and `thought.delta` until both sides submit (new `public_move_value` and `secret_action` hooks), then revealed by `lastRound`; Quantum no-move games no longer spin to the turn cap.
+- **Catalogue, i18n and rosters** — the four games are live in `GET /benchmarks` (27 live games total); theme tokens `--game-24…27`, bilingual game/watch strings, prompt profiles, demo rosters and acceptance counts updated. Tak remains planned with the upstream `set_winner(player_ids=…)` TypeError documented.
+
 ## [1.14.0] — 2026-12-26
 
 ### Added

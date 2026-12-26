@@ -290,9 +290,17 @@ MESSAGES: dict[str, dict[str, str]] = {
         "en": "{count} legal moves; picking number {index}.",
         "zh": "可用动作 {count} 个，选第 {index} 个。",
     },
+    "narr.action.secret": {
+        "en": "{player} has locked in a hidden choice.",
+        "zh": "{player} 已提交选择（本轮同时揭晓）。",
+    },
     "speech.mafia.pass": {
         "en": "I have nothing further to add for now.",
         "zh": "我暂时没有更多信息。",
+    },
+    "speech.prisoners.talk": {
+        "en": "Let's find a way to cooperate.",
+        "zh": "我们合作吧，对双方都有好处。",
     },
     "thought.captain": {
         "en": "{count} words left on our side; hinting at {base}.",
@@ -334,6 +342,10 @@ MESSAGES: dict[str, dict[str, str]] = {
     "game.lines-of-action": {"en": "Lines of Action", "zh": "行动连线"},
     "game.secret-mafia": {"en": "Secret Mafia", "zh": "秘密黑手党"},
     "game.colonel-blotto": {"en": "Colonel Blotto", "zh": "上校博弈"},
+    "game.battleship": {"en": "Battleship", "zh": "海战棋"},
+    "game.santorini": {"en": "Santorini", "zh": "圣托里尼"},
+    "game.quantum-tictactoe": {"en": "Quantum Tic-Tac-Toe", "zh": "量子井字棋"},
+    "game.iterated-prisoners-dilemma": {"en": "Iterated Prisoner's Dilemma", "zh": "重复囚徒困境"},
 }
 
 

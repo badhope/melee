@@ -186,12 +186,20 @@ class LLMAgent:
         """狼人杀/黑手党白天讨论：这一手是公开发言，不是从固定动作里挑。"""
         text = "\n".join(str(x) for x in (observation.get("observations") or [])) or "（没有公开信息）"
         others = "、".join(str(p) for p in (observation.get("opponent") or []))
-        system = (
-            "现在是狼人杀的白天自由讨论阶段。结合你的身份、夜晚得到的私下信息和公开对话，"
-            "用一句简洁的话参与讨论（可以陈述、质疑或为自己辩护）；不要编造规则外的事实。\n"
-            "只输出一个 JSON 对象，不要任何解释文字、不要 Markdown 代码块：\n"
-            '{"kind":"guess","value":"你的公开发言","thought":"为什么这么说"}'
-        )
+        if observation.get("freeTextKind") == "prisoners":
+            system = (
+                "现在是重复囚徒困境的沟通阶段。你可以用一句简短的话与对手沟通，"
+                "例如提出合作、试探对方或表明条件；不要编造规则外的事实。\n"
+                "只输出一个 JSON 对象，不要任何解释文字、不要 Markdown 代码块：\n"
+                '{"kind":"guess","value":"你的公开发言","thought":"为什么这么说"}'
+            )
+        else:
+            system = (
+                "现在是狼人杀的白天自由讨论阶段。结合你的身份、夜晚得到的私下信息和公开对话，"
+                "用一句简洁的话参与讨论（可以陈述、质疑或为自己辩护）；不要编造规则外的事实。\n"
+                "只输出一个 JSON 对象，不要任何解释文字、不要 Markdown 代码块：\n"
+                '{"kind":"guess","value":"你的公开发言","thought":"为什么这么说"}'
+            )
         user = f"你是 {observation.get('you')}，场上其他玩家：{others}。\n{text}"
         return system, user
 

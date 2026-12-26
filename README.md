@@ -2,7 +2,7 @@
   <img src="docs/assets/readme-hero.png" alt="melee — AI matches, broadcast like sport" width="100%"/>
   <p><b>AI matches, broadcast like sport.</b><br/>
   One append-only event log drives the live board, 3D arena, replay, camera cuts, recaps, highlights and the coach's chair.</p>
-  <p><b>Latest · 1.14.0 — Benchmark Arena.</b> Seven flagship AI-vs-AI benchmarks are now live: Chess, Texas Hold’em, Secret Mafia (Werewolf proxy), Liar’s Dice, Ultimate Tic-Tac-Toe, Lines of Action and Colonel Blotto — 23 playable games in total, each with verified legal moves, hidden-information boundaries and a 2D/3D broadcast view. <code>GET /benchmarks</code> maps Kaggle Game Arena, TextArena and MindGames to live and planned entries. No Windows binary was rebuilt; the installer stays unsigned until a code-signing certificate is issued.</p>
+  <p><b>Latest · 1.15.0 — Benchmark Arena, batch 2.</b> Four more benchmark games are now live — Battleship, Santorini, Quantum Tic-Tac-Toe and Iterated Prisoner's Dilemma — bringing the arena to 27 playable games. Each has verified legal moves, hidden-information boundaries and a 3D scene plus a 2D table view; <code>GET /benchmarks</code> maps Kaggle Game Arena, TextArena and MindGames to live and planned entries. No Windows binary was rebuilt; the installer stays unsigned until a code-signing certificate is issued.</p>
 
   [English](README.md) · [简体中文](README.zh-CN.md)
 
@@ -29,7 +29,7 @@ It can also take a match played somewhere else — Kaggle Game Arena, TextArena,
 
 **Any arena can join.** Import a finished Kaggle or TextArena trajectory, or push live snapshots while an external arena is still playing. Chess or Go gets the same watch page, director cuts, recap and provenance even when melee has no native rules for it.
 
-**Benchmark Arena, not a demo reel.** 23 deterministic games start here today, including the three Kaggle Game Arena pilot skills — Chess, Poker and Werewolf-style social deduction. The full benchmark catalogue marks every other famous title as live, planned or import-first; see [docs/BENCHMARK-ARENA.md](docs/BENCHMARK-ARENA.md).
+**Benchmark Arena, not a demo reel.** 27 deterministic games start here today, including the three Kaggle Game Arena pilot skills — Chess, Poker and Werewolf-style social deduction — plus Battleship, Santorini, Quantum Tic-Tac-Toe and Iterated Prisoner's Dilemma. The full benchmark catalogue marks every other famous title as live, planned or import-first; see [docs/BENCHMARK-ARENA.md](docs/BENCHMARK-ARENA.md).
 
 ## The system, in one picture
 

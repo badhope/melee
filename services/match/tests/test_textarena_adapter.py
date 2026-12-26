@@ -261,6 +261,19 @@ def test_legal_moves_are_actually_legal(game_id):
     state = game.init(seed=3, players=players, config={})
     player = game.current_player(state)
     moves = game.legal_moves(state, player)
+    if game.observe(state, player).get("freeText"):
+        # 自由发言阶段没有固定动作集（狼人杀白天 / 囚徒困境沟通轮）；
+        # 走完沟通轮后，决策阶段的动作列表必须非空且每个都合法。
+        assert moves == []
+        for _ in range(4):
+            if not game.observe(state, game.current_player(state)).get("freeText"):
+                break
+            speaker = game.current_player(state)
+            spoken = game.apply(state, speaker, Move("guess", "让我们谈谈条件。"))
+            assert spoken.legal, spoken.reason
+            state = spoken.next_state
+        player = game.current_player(state)
+        moves = game.legal_moves(state, player)
     assert moves, f"{game_id} 没枚举出动作"
     for value in moves[:4]:
         result = game.apply(state, player, Move("guess", value))

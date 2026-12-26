@@ -409,10 +409,11 @@ class Runner:
                 # 所以 `action.proposed` 保持公开、只带动作本身；
                 # 模型原文可能夹带私有推理（代号队长原文里出现过整盘配色），
                 # 单独写成一条私有事件 thought.raw，只对该作者可见。
+                proposed_value = self._public_move_value(state, player, move)
                 self.log.append(
                     "action.proposed",
                     # raw 是契约必填字段；公开事件里只记动作，原文另存私有事件。
-                    {"action": {"kind": move.kind, "value": move.value}, "raw": ""},
+                    {"action": {"kind": move.kind, "value": proposed_value}, "raw": ""},
                     player=player,
                 )
                 if output.raw:
@@ -441,14 +442,25 @@ class Runner:
             self._turn_generation += 1
         return result, move
 
+    def _public_move_value(self, state: dict[str, Any], player: PlayerId, move: Any) -> str:
+        """公开事件里的动作值；赛制可把未结算的秘密动作脱敏成 [hidden]。"""
+        probe = getattr(self.game, "public_move_value", None)
+        if probe is None:
+            return str(move.value)
+        try:
+            return str(probe(state, player, move))
+        except Exception:  # noqa: BLE001 - 脱敏探测失败不阻断比赛
+            return str(move.value)
+
     def _take_turn(self, state: dict[str, Any], player: PlayerId) -> "_TurnOutcome":
         result, move = self._ask_with_retry(state, player)
         if result is None or not result.legal or result.next_state is None:
             return self._forfeit_turn(state, player)
 
+        public_value = self._public_move_value(state, player, move)
         state = result.next_state
         applied: dict[str, Any] = {
-            "action": {"kind": move.kind, "value": move.value},
+            "action": {"kind": move.kind, "value": public_value},
             "effects": [{"kind": e.kind, **e.detail} for e in result.effects],
         }
         # 只在真的量到东西时写：0ms 是合法值（脚本选手），None 表示不知道。
@@ -461,7 +473,8 @@ class Runner:
             "state.changed",
             {"publicState": result.public_state, "deltas": _deltas(result.effects)},
         )
-        self._narrate_turn(state, player, move, result)
+        public_move = Move(kind=move.kind, value=public_value) if public_value != move.value else move
+        self._narrate_turn(state, player, public_move, result)
         return _TurnOutcome(state=state)
 
     def _narrate_turn(self, state: dict[str, Any], player: PlayerId, move: Move | None, result: Any) -> None:

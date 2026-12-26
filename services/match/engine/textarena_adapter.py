@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import copy
 import enum
+import random
 import re
 from dataclasses import dataclass
 from typing import Any
@@ -257,6 +258,47 @@ SUPPORTED: dict[str, dict[str, Any]] = {
         "hidden": {"fields": "drop", "player_states": "own"},
         "benchmark": "MindGames",
         "family": "game-theory",
+    },    # ---- 1.15.0 Benchmark Arena 第二批：经典棋牌与博弈论 benchmark ----
+    # 来源：TextArena 里长期被用于 LLM 对抗评测、且规则可确定性判定的环境。
+    "battleship": {
+        "env": "Battleship-v0",
+        "label": "海战棋",
+        "maxTurns": 260,
+        "players": (2, 2),
+        "actionHint": "还没打过的坐标，例如 [A5]",
+        "envKwargs": {"grid_size": 10},
+        "hidden": {"board": "own", "tracking_board": "own", "ship_placements": "own"},
+        "benchmark": "TextArena",
+        "family": "hidden-info",
+    },
+    "santorini": {
+        "env": "SantoriniBaseFixed-v0",
+        "label": "圣托里尼",
+        "maxTurns": 200,
+        "players": (2, 2),
+        "actionHint": "工人+起点+落点+建造点，例如 [N1C2C1B1]",
+        "benchmark": "TextArena",
+        "family": "strategy",
+    },
+    "quantum-tictactoe": {
+        "env": "QuantumTicTacToe-v0",
+        "label": "量子井字棋",
+        "maxTurns": 40,
+        "players": (2, 2),
+        "actionHint": "两个不同的格号，例如 [0,4]",
+        "benchmark": "TextArena",
+        "family": "strategy",
+    },
+    "iterated-prisoners-dilemma": {
+        "env": "IteratedPrisonersDilemma-v0",
+        "label": "重复囚徒困境",
+        "maxTurns": 100,
+        "players": (2, 2),
+        "actionHint": "沟通阶段自由发言；决策阶段 [Cooperate] 或 [Defect]",
+        "envKwargs": {"num_rounds": 10, "communication_turns": 1},
+        "hidden": {"decisions": "own"},
+        "benchmark": "TextArena",
+        "family": "game-theory",
     },
 }
 
@@ -353,6 +395,146 @@ def _flatten_ultimate_board(board: Any) -> list[list[str]]:
             line.append(cell)
         rows.append(line)
     return rows
+
+
+_BATTLESHIP_SHIPS = {
+    "A": "Aircraft Carrier",
+    "B": "Battleship",
+    "S": "Submarine",
+    "D": "Destroyer",
+    "P": "Patrol Boat",
+}
+
+
+def _seat_value(mapping: Any, seat: int) -> Any:
+    """按席位取 dict 里的值；JSON 往返后整数键会变成字符串键。"""
+    if not isinstance(mapping, dict):
+        return None
+    if seat in mapping:
+        return mapping[seat]
+    return mapping.get(str(seat))
+
+
+def _battleship_summary(raw: dict[str, Any]) -> dict[str, Any]:
+    """海战棋公开视图：只给双方已经落下的弹着点与沉没舰船，绝不提前亮舰队。
+
+    waters[seat] 是 **seat 的水域**（对手打在 seat 身上的弹着点），
+    直接取 tracking_board[1 - seat]（对手的射击记录）得到。
+    未命中的格子保持 '~'，观战端无法从中还原未击中的舰船位置。
+    """
+    boards = raw.get("board") or {}
+    tracking = raw.get("tracking_board") or {}
+    size = 0
+    for seat in (0, 1):
+        board = _seat_value(boards, seat)
+        if isinstance(board, list) and board and isinstance(board[0], list):
+            size = len(board)
+            break
+    waters: list[Any] = []
+    afloat: list[int] = []
+    sunk: list[list[str]] = []
+    for seat in (0, 1):
+        board = _seat_value(boards, seat)
+        incoming = _seat_value(tracking, 1 - seat)
+        waters.append(_jsonable(incoming) if isinstance(incoming, list) else [])
+        present: set[str] = set()
+        if isinstance(board, list):
+            for row in board:
+                if isinstance(row, list):
+                    for cell in row:
+                        if isinstance(cell, str) and cell in _BATTLESHIP_SHIPS:
+                            present.add(cell)
+        sunk_names = [_BATTLESHIP_SHIPS[k] for k in _BATTLESHIP_SHIPS if k not in present]
+        sunk.append(sunk_names)
+        afloat.append(len(_BATTLESHIP_SHIPS) - len(sunk_names))
+    return {"size": size, "waters": waters, "afloat": afloat, "sunk": sunk}
+
+
+def _santorini_cells(raw: dict[str, Any]) -> list[dict[str, Any]]:
+    """把上游 [[(高度, (席位, 工人号)|None), …], …] 摊平成 25 个可渲染格子。"""
+    board = raw.get("board")
+    cells: list[dict[str, Any]] = []
+    if not isinstance(board, list):
+        return cells
+    for row_index, row in enumerate(board):
+        if not isinstance(row, list):
+            continue
+        for col_index, raw_cell in enumerate(row):
+            height = 0
+            worker: int | None = None
+            worker_num: int | None = None
+            if isinstance(raw_cell, (list, tuple)) and raw_cell:
+                try:
+                    height = int(raw_cell[0])
+                except (TypeError, ValueError):
+                    height = 0
+                occupant = raw_cell[1] if len(raw_cell) > 1 else None
+                if isinstance(occupant, (list, tuple)) and len(occupant) >= 2:
+                    try:
+                        worker = int(occupant[0])
+                        worker_num = int(occupant[1])
+                    except (TypeError, ValueError):
+                        worker, worker_num = None, None
+            cells.append(
+                {
+                    "row": row_index,
+                    "col": col_index,
+                    "height": height,
+                    "worker": worker,
+                    "workerNum": worker_num,
+                }
+            )
+    return cells
+
+
+def _quantum_cells(raw: dict[str, Any]) -> list[dict[str, Any]]:
+    """量子井字棋：9 个格子的经典子 + 幽灵子标签（O1 / X2 …）。"""
+    board = raw.get("board")
+    if not isinstance(board, list) or len(board) != 3:
+        return []
+    marks: dict[int, list[str]] = {index: [] for index in range(9)}
+    superpositions = raw.get("superpositions") or {}
+    if isinstance(superpositions, dict):
+        for key, value in superpositions.items():
+            if not isinstance(value, (list, tuple)) or len(value) < 3:
+                continue
+            try:
+                player_id = int(value[0])
+                first = value[1]
+                second = value[2]
+                a = first[0] * 3 + first[1] if isinstance(first, (list, tuple)) else int(first)
+                b = second[0] * 3 + second[1] if isinstance(second, (list, tuple)) else int(second)
+                move_no = int(key) + 1
+            except (TypeError, ValueError, IndexError):
+                continue
+            label = f"{'X' if player_id == 1 else 'O'}{move_no}"
+            for cell in (a, b):
+                if 0 <= cell < 9:
+                    marks[cell].append(label)
+    cells: list[dict[str, Any]] = []
+    for index in range(9):
+        r, c = divmod(index, 3)
+        row = board[r] if r < len(board) and isinstance(board[r], list) else []
+        classic = row[c] if c < len(row) and row[c] is not None else ""
+        cells.append({"index": index, "classic": str(classic), "marks": marks[index]})
+    return cells
+
+
+def _ipd_scores(mapping: Any) -> list[int]:
+    out: list[int] = []
+    for seat in (0, 1):
+        try:
+            out.append(int(_seat_value(mapping, seat) or 0))
+        except (TypeError, ValueError):
+            out.append(0)
+    return out
+
+
+def _ipd_decided(raw: dict[str, Any]) -> list[bool]:
+    decisions = raw.get("decisions")
+    if not isinstance(decisions, dict):
+        return [False, False]
+    return [_seat_value(decisions, seat) is not None for seat in (0, 1)]
 
 
 def _snapshot(env: Any) -> _Snapshot:
@@ -541,7 +723,15 @@ class TextArenaGame:
         seats = [players[(seed + index) % len(players)] for index in range(len(players))]
 
         env = ta.make(env_id=self.env_id, **self.env_kwargs)
-        env.reset(num_players=len(players), seed=seed)
+        # 上游个别环境（Battleship 的布舰）用模块级 random 而不是 state.seed。
+        # 只在本局 reset 期间用同一 seed 播种，再恢复全局状态：同 seed 必得
+        # 同一开局，同时不污染进程里其它随机调用。
+        rng_state = random.getstate()
+        try:
+            random.seed(seed)
+            env.reset(num_players=len(players), seed=seed)
+        finally:
+            random.setstate(rng_state)
         snap = _snapshot(env)
 
         return {
@@ -595,12 +785,49 @@ class TextArenaGame:
                 "macro_board": _jsonable(out.get("macro_board") or []),
                 "next_micro_board": out.get("next_micro_board"),
             }
+        if self.game_id == "battleship":
+            summary = _battleship_summary(raw)
+            if reveal:
+                return {
+                    **summary,
+                    "boards": [_jsonable(_seat_value(raw.get("board"), seat) or []) for seat in (0, 1)],
+                    "tracking_board": [_jsonable(_seat_value(raw.get("tracking_board"), seat) or []) for seat in (0, 1)],
+                    "ship_placements": _jsonable(raw.get("ship_placements") or {}),
+                }
+            if viewer_index is None:
+                return summary
+            safe_view = _jsonable(self._safe_game_state(state, viewer_index=viewer_index, reveal=False))
+            if not isinstance(safe_view, dict):
+                safe_view = {}
+            safe_view.update(summary)
+            return safe_view
+        if self.game_id == "santorini":
+            return {
+                "board": _jsonable(out.get("board")) if isinstance(out, dict) else [],
+                "cells": _santorini_cells(raw),
+                "valid_moves": _jsonable(out.get("valid_moves") or "") if isinstance(out, dict) else "",
+            }
+        if self.game_id == "quantum-tictactoe":
+            board = raw.get("board")
+            return {
+                "board": _jsonable(board) if isinstance(board, list) else [],
+                "cells": _quantum_cells(raw),
+                "moveCount": len(raw.get("move_log") or []),
+                "superpositions": _jsonable(out.get("superpositions") or {}) if isinstance(out, dict) else {},
+            }
         if not isinstance(out, dict):
             return _jsonable(out) if isinstance(out, (list, tuple, set)) else {}
         safe = _jsonable(out)
         if self.game_id in {"texas-holdem", "secret-mafia"} and isinstance(safe, dict):
             # 上游内部字段（已裁剪的隐藏键）保持公开状态干净；阶段名单独给前端。
             safe["phase"] = self._phase_name(state)
+        if self.game_id == "iterated-prisoners-dilemma" and isinstance(safe, dict):
+            # 只公开"谁已经提交了决策"这个布尔值，不公开 pending 决策内容。
+            # 双方都提交后由 apply() 写入 lastRound，观战端与复盘才能看到
+            # 这一轮的真实选择（它是已结算的公开事实，不是待定秘密）。
+            safe["decided"] = _ipd_decided(raw)
+            if isinstance(state.get("lastRound"), dict):
+                safe["lastRound"] = _jsonable(state["lastRound"])
         return safe
 
     def public_state(self, state: dict[str, Any]) -> dict[str, Any]:
@@ -631,17 +858,31 @@ class TextArenaGame:
         `pending_bids` 的裁剪也就白做了。
         """
         rows = list(state.get("history") or [])
-        if not SUPPORTED.get(self.game_id, {}).get("hideHistoryValue"):
-            return rows
-        return [{**row, "value": "[hidden]"} for row in rows]
+        if SUPPORTED.get(self.game_id, {}).get("hideHistoryValue"):
+            return [{**row, "value": "[hidden]"} for row in rows]
+        if self.game_id == "iterated-prisoners-dilemma" and not state.get("finished"):
+            # 同时决策：先手提交后到后手提交前，历史里的 [Cooperate]/[Defect]
+            # 不能提前公开；结算后由 gameState.lastRound 统一揭晓。
+            scrubbed: list[dict[str, Any]] = []
+            for row in rows:
+                value = str(row.get("value") or "").strip().lower()
+                if value in {"[cooperate]", "[defect]"}:
+                    scrubbed.append({**row, "value": "[hidden]"})
+                else:
+                    scrubbed.append(row)
+            return scrubbed
+        return rows
 
     def _is_free_text(self, state: dict[str, Any], player: PlayerId) -> bool:
-        """狼人杀的白天讨论阶段没有固定动作集，允许自然语言发言。"""
-        if self.game_id != "secret-mafia":
-            return False
+        """自由文本阶段：狼人杀白天讨论、囚徒困境的沟通阶段。"""
         if self.current_player(state) != player:
             return False
-        return self._phase_name(state) == "DAY_DISCUSSION"
+        phase = self._phase_name(state)
+        if self.game_id == "secret-mafia":
+            return phase == "DAY_DISCUSSION"
+        if self.game_id == "iterated-prisoners-dilemma":
+            return phase == "CONVERSATION"
+        return False
 
     def observe(self, state: dict[str, Any], player: PlayerId) -> dict[str, Any]:
         """按当前局面重建一个玩家视角。
@@ -675,6 +916,7 @@ class TextArenaGame:
             }
             if free_text:
                 out["freeText"] = True
+                out["freeTextKind"] = "mafia" if self.game_id == "secret-mafia" else "prisoners"
             return out
 
         return {
@@ -818,7 +1060,7 @@ class TextArenaGame:
         if free_text:
             action = str(move.value or "").strip()[:1200]
             if not action:
-                return MoveResult(legal=False, reason="白天讨论需要先说一句话", retryable=True)
+                return MoveResult(legal=False, reason="自由发言阶段需要先说一句话", retryable=True)
         else:
             action = normalize_action(move.value)
         if action is None:
@@ -831,6 +1073,8 @@ class TextArenaGame:
         env = copy.deepcopy(state["env"])
         before = _snapshot(env)
         moved_seat = self._seat_of(state, player)
+        before_phase = self._phase_name(state)
+        secret_decision = self.game_id == "iterated-prisoners-dilemma" and before_phase == "DECISION"
 
         try:
             env.step(action)
@@ -861,6 +1105,16 @@ class TextArenaGame:
         if self.game_id in textarena_legal.STALEMATE_FIXUPS:
             self._settle_stalemate(env, moved_seat)
             after = _snapshot(env)
+        if self.game_id == "quantum-tictactoe" and not after.done:
+            # 上游只处理了"成环固化"与回合上限，没处理棋盘剩不下两个空格
+            # 的边界：此时轮到的一方没有任何合法动作，对局会空转到 25 手。
+            # 实测多个种子在这里卡住；按无子可下判和，保证能干净终局。
+            next_seat = getattr(env.state, "current_player_id", None)
+            if next_seat in (0, 1) and not textarena_legal.quantum_tictactoe_moves(
+                env.state.game_state, next_seat
+            ):
+                env.state.set_draw("棋盘上已没有两个可放置的格子，判和。")
+                after = _snapshot(env)
 
         finished = after.done
         # 结算按席位给奖励，先手轮转后必须用 seats 翻译回选手身份。
@@ -880,17 +1134,54 @@ class TextArenaGame:
             "history": (state.get("history") or [])
             + [{"by": player, "kind": "move",
                 # 秘密出牌赛制：连"刚出的这张"也不能记具体牌面。
-                "value": "[hidden]" if SUPPORTED.get(self.game_id, {}).get("hideHistoryValue") else action}],
+                "value": "[hidden]"
+                if secret_decision or SUPPORTED.get(self.game_id, {}).get("hideHistoryValue")
+                else action}],
             # 上游的新观察必须在这里抓一次并缓存：它是消费型队列，
             # 等 observe() 时再读就已经空了。
             "observations": [] if finished else _observations(env),
         }
+        if self.game_id == "iterated-prisoners-dilemma":
+            before_gs = state.get("gameState") or {}
+            after_gs = after.game_state or {}
+            before_scores = _ipd_scores(before_gs.get("scores"))
+            after_scores = _ipd_scores(after_gs.get("scores"))
+            if after_scores != before_scores:
+                # 一轮结算完成：此刻双方选择才成为公开事实。先手提交时留下的
+                # action.proposed / history 是 [hidden]，由 lastRound 统一揭晓。
+                before_decisions = before_gs.get("decisions") or {}
+                decisions: dict[str, str | None] = {}
+                for seat in (0, 1):
+                    if seat == moved_seat:
+                        decisions[str(seat)] = "defect" if "defect" in action.lower() else "cooperate"
+                    else:
+                        value = _seat_value(before_decisions, seat)
+                        decisions[str(seat)] = str(value).lower() if value else None
+                next_state["lastRound"] = {
+                    "round": int(before_gs.get("round") or 1),
+                    "decisions": decisions,
+                    "scores": after_scores,
+                    "delta": [after_scores[i] - before_scores[i] for i in range(2)],
+                }
 
-        return legal_result(
-            self.public_state,
-            next_state,
-            [AppliedEffect(kind="action", detail={"action": action})],
+        effect = (
+            AppliedEffect(kind="secret_action", detail={"seat": moved_seat})
+            if secret_decision
+            else AppliedEffect(kind="action", detail={"action": action})
         )
+        return legal_result(self.public_state, next_state, [effect])
+
+    def public_move_value(self, state: dict[str, Any], player: PlayerId, move: Move) -> str:
+        """公开事件里能写出的动作值。IPD 的待定决策隐藏到本轮结算。"""
+        if self.game_id == "iterated-prisoners-dilemma" and self._phase_name(state) == "DECISION":
+            return "[hidden]"
+        return str(move.value or "")
+
+    def thought_visibility(self, state: dict[str, Any], player: PlayerId) -> dict[str, Any] | None:
+        """同时决策阶段的内心戏只对作者可见，避免思考里带出未结算的选择。"""
+        if self.game_id == "iterated-prisoners-dilemma" and self._phase_name(state) == "DECISION":
+            return {"players": [player]}
+        return None
 
     @staticmethod
     def _complete_checkers_turn(env: Any, moved_seat: int) -> None:
