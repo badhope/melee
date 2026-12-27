@@ -2,7 +2,7 @@
 
 > 这是全团队唯一的信息锚点。基线版本以远程 `main` 已发布的提交为准；工作树里的未提交改动只能标为“进行中”，不能写成已交付。
 >
-> 远端基线：tag `v1.19.2`（环穹擂台高清质感贴图包：拉丝黄铜 / 黑曜石地面 / 蚀刻玻璃 / 身份石碑四类 12 张生成式高清贴图、法线/粗糙度与静态 AO 烘焙，高/中/低画质分档；发布提交以 tag 为准，精确 hash 以 `git rev-parse v1.19.2` 为准）
+> 远端基线：tag `v1.19.3`（环穹擂台观感打磨：黑曜石地面压暗降对比、24 片稀疏蚀刻玻璃与立柱对齐、身份石碑文字更清楚、选手舱底座/光环收拢为黑曜石与黄铜雕塑感；发布提交以 tag 为准，精确 hash 以 `git rev-parse v1.19.3` 为准）
 > 基线日期：2026-12-27
 > 维护规则：每次发版同时更新本文件、`CHANGELOG.md` 与 `services/match/version.py`；三处版本必须一致。
 
@@ -11,8 +11,8 @@
 | 项 | 当前值 | 说明 |
 |---|---|---|
 | 产品定位 | AI 原生可视化对抗观赛平台 | 不是模型排行榜，也不是通用评测集；核心是“一场对抗如何发生、为什么发生、教练能否改变它” |
-| 已发布版本 | `1.19.2` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v1.19.2` 已同步；在 1.19.1「环穹擂台」基础上加入高清质感贴图包：拉丝黄铜、黑曜石地面/环台、蚀刻玻璃围栏、全息身份石碑面板四类 12 张生成式高清贴图（2.07 MB），含法线 / 粗糙度 / 静态 AO 烘焙，high 12 张、medium 7 张、low 程序化回退；无贴图采样低画质路径、`?textures=off` A/B 入口与 `__arena3dDebug.textures` 诊断；未重打 Windows 二进制，安装包仍未签名 |
-| 工作树状态 | clean | 1.19.2 发布后工作树 clean |
+| 已发布版本 | `1.19.3` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v1.19.3` 已同步；在 1.19.2 高清贴图包基础上完成一轮直播复盘后的观感打磨：12 张贴图重烘焙至 1.62 MB，黑曜石地面/环台压暗降对比、蚀刻玻璃改为与 24 根立柱对齐的 24 片清透分格、身份石碑变暗并把金币/状态文字改为白/金色、选手舱底座回到黑曜石/黄铜质感并收细光环、桌沿/底盘与胜者脉冲收柔；真实 4 人 Coup 直播（33 步、211 事件、丙获胜）复验零页面报错；未重打 Windows 二进制，安装包仍未签名 |
+| 工作树状态 | clean | 1.19.3 发布后工作树 clean |
 | 运行时 | Python 3.12 / FastAPI / SQLite / SSE | 单进程可跑，Windows 安装包与 Linux 服务同一套代码 |
 | 前端 | 零构建静态页 + REST/SSE | `apps/web/` 直接挂服务根路径，无 npm 运行时依赖 |
 | 事件真相 | append-only event log | 直播、回放、战报、导播、OBS、嵌入页共用同一份事件流；引擎不决定画面 |
@@ -23,6 +23,7 @@
 | 1.19.0 gate | 1498 passed / 1 skipped | Lines 92.66%, branches 85.41%; UI audit 49/49 (Chromium; Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 20/0, acceptance 38/0 (34 games), resilience 15/0, frontend 54/54; ruff/bandit/licenses/contract/CVE/Docker passed |
 | 1.19.1 gate | 1504 passed / 1 skipped | Lines 92.64%, branches 85.39%; UI audit 49/49 (Chromium; Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 20/0, acceptance 38/0 (34 games), resilience 15/0, frontend 54/54; ruff/bandit/licenses/contract/CVE/Docker passed |
 | 1.19.2 gate | 1509 passed / 1 skipped | Lines 92.64%, branches 85.39%; UI audit 49/49 (Chromium; Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 20/0, acceptance 38/0 (34 games), resilience 15/0, frontend 54/54; ruff/bandit/licenses/contract/CVE/Docker passed |
+| 1.19.3 gate | 1509 passed / 1 skipped | Lines 92.64%, branches 85.39%; UI audit 49/49 (Chromium; Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 20/0, acceptance 38/0 (34 games), resilience 15/0, frontend 54/54; ruff/bandit/licenses/contract/CVE/Docker passed |
 | 1.18.0 门禁 | 1463 passed / 1 skipped | 行覆盖 92.48%、分支 85.19%；审计 49/49（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0（33 个赛制）、韧性 15/0、前端 53/53；ruff/bandit/许可证/契约/CVE/Docker 通过 |
 | 1.17.0 门禁 | 1423 passed / 1 skipped | 行覆盖 92.67%、分支 85.29%；审计 49/49（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0（30 个赛制）、韧性 15/0、前端 53/53；ruff/bandit/许可证/契约/CVE/Docker 通过 |
 | 1.16.0 门禁 | 1377 passed / 1 skipped | 行覆盖 92.85%、分支 85.22%；审计 49/49（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 巡检通过、验收 38/0（27 个赛制）、韧性 15/0、前端 50/50；ruff/bandit/许可证/契约/CVE/Docker 通过 |
@@ -160,6 +161,12 @@
 | 维护 | 全量门禁与三平台同步 | 每次发版必跑 | `scripts/verify_all.sh` 全绿；版本、双语 CHANGELOG、ROADMAP、基线、验收包同一批同步 |
 
 ## 4. 迭代规划路线图
+
+### 1.19.3 — 环穹擂台观感打磨（2026-12-27）
+
+- 直播复盘后重烘焙 12 张贴图至 1.62 MB：黑曜石地面/环台降饱和压暗、降低矿脉对比与法线强度、粗糙度 0.40–0.52、降低金属度；玻璃围栏改为 24 片与 24 根立柱对齐的清透分格（上下细框线 + 稀疏霜纹，叠加透明度 0.24→0.17）；`glassEtch` 24× 重复。
+- 选手舱底座/上层/坐垫改深色黑曜石材质并降低队伍色自发光，当前/响应/胜者光环变细（半径 1.03→0.98、管径 0.042→0.024），身份石碑玻璃变暗、蚀刻底纹透明度 0.26→0.14、金币/状态文字改为白/金色；对局台底盘/桌沿与胜者金环脉冲收柔。
+- 实跑 4 人 Coup（seed 33：33 步、211 事件、丙获胜）并抓取直播中/质疑交锋/终局/高画质胜者近景，桌面端零页面报错；性能结构不变（148/146 calls、41,658/41,370 三角面、34/29/21 纹理）；`test_halo_textures.py` 更新 24× 断言；全量门禁见 1.19.3 行。
 
 ### 1.19.2 — 环穹擂台高清质感贴图包（2026-12-27）
 

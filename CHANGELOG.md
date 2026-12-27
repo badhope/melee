@@ -4,6 +4,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 The full history, including the early 0.x builds, lives in the [Chinese archive](docs/zh-CN/CHANGELOG.md). This file keeps the releases a reader is most likely to care about.
 
+## [1.19.3] — 2026-12-27
+
+### Changed
+
+- **Halo Arena material and lighting polish after reviewing a real live Coup broadcast.**
+  - Re-baked the 12-map HD pack from 2.07 MB down to 1.62 MB (same map dimensions): the obsidian floor/terrace is now desaturated, darkened and lower-contrast (subtle cool veins, gentler normal map, 0.40–0.52 roughness, lower metalness) so it reads as dark polished stone instead of bright marble with gold glare; the etched glass rail was rebuilt as 24 sparse glass panels aligned with the 24 rail posts (fine top/bottom frame lines + faint frost, overlay opacity 0.24→0.17) instead of a dense vertical-stripe wall.
+  - Pod materials tuned toward sculpted obsidian/brass: darker base/upper/cushion, lower team emissive wash, thinner and subtler active/responder/winner halos; monolith slab darkened with lower gradient and etch opacity, and coin/status labels switched to white/gold for legibility; stage-disc/table rims softened and the winner ring pulse calmed.
+  - `glassEtch` now repeats 24× around the rail (was 16×) so panel mullions align with the 24 posts; `test_halo_textures.py` updated, asset dimension and 2.5 MB budget tests still pass.
+  - Re-ran a real 4-player Coup live round (seed 33: 33 moves, 211 events, 丙 wins) and captured active, challenge/duel, ended and high-quality winner close-up screenshots on desktop with zero page errors. Performance structure is unchanged from 1.19.2 (148/146 draw calls, 41,658/41,370 triangles, 34/29/21 texture objects at high/medium/low); the pack is 1.62 MB.
+- No Windows binary was rebuilt; the installer stays unsigned until a code-signing certificate is issued.
+
 ## [1.19.2] — 2026-12-27
 
 ### Added

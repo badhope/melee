@@ -180,8 +180,8 @@ function addStageDisc(group, radius, css) {
   disc.receiveShadow = true
   group.add(disc)
   const ring = new THREE.Mesh(
-    new THREE.TorusGeometry(radius - 0.14, 0.035, 8, 96),
-    new THREE.MeshBasicMaterial({ color: css('--a3-cyan'), transparent: true, opacity: 0.36 }),
+    new THREE.TorusGeometry(radius - 0.14, 0.026, 8, 96),
+    new THREE.MeshBasicMaterial({ color: css('--a3-cyan'), transparent: true, opacity: 0.2 }),
   )
   ring.rotation.x = HALF_PI
   ring.position.y = -0.3
@@ -206,7 +206,7 @@ function addTable(group, radius, css) {
   group.add(felt)
   const rim = new THREE.Mesh(
     new THREE.TorusGeometry(radius - 0.18, 0.045, 8, 96),
-    new THREE.MeshBasicMaterial({ color: css('--a3-gold'), transparent: true, opacity: 0.55 }),
+    new THREE.MeshBasicMaterial({ color: css('--a3-gold'), transparent: true, opacity: 0.5 }),
   )
   rim.rotation.x = HALF_PI
   rim.position.y = -0.12
@@ -2181,16 +2181,16 @@ function monolithTexture(teamColor, css, dim) {
   ctx.clearRect(0, 0, 256, 384)
   ctx.scale(scale, scale)
   const grad = ctx.createLinearGradient(0, 0, 0, 384)
-  grad.addColorStop(0, withAlpha(teamColor, dim ? 0.34 : 0.72))
-  grad.addColorStop(0.42, withAlpha(teamColor, dim ? 0.1 : 0.24))
-  grad.addColorStop(1, withAlpha(teamColor, dim ? 0.03 : 0.08))
+  grad.addColorStop(0, withAlpha(teamColor, dim ? 0.24 : 0.56))
+  grad.addColorStop(0.42, withAlpha(teamColor, dim ? 0.07 : 0.17))
+  grad.addColorStop(1, withAlpha(teamColor, dim ? 0.02 : 0.05))
   ctx.fillStyle = grad
   rr(ctx, 4, 4, 248, 376, 16)
   ctx.fill()
   // 细扫描线：让石碑像一块正在刷新的玻璃屏。
   ctx.fillStyle = css('--a3-white')
   for (let y = 16; y < 384; y += 14) {
-    ctx.globalAlpha = dim ? 0.025 : 0.07
+    ctx.globalAlpha = dim ? 0.018 : 0.045
     ctx.fillRect(12, y, 232, 1.2)
   }
   ctx.globalAlpha = 1
@@ -2209,18 +2209,18 @@ function monolithTexture(teamColor, css, dim) {
     rr(ctx, 5, 5, 246, 374, 15)
     ctx.clip()
     ctx.globalCompositeOperation = 'lighter'
-    ctx.globalAlpha = dim ? 0.1 : 0.26
+    ctx.globalAlpha = dim ? 0.055 : 0.14
     ctx.drawImage(pattern, 0, 0)
     ctx.restore()
   }
   ctx.lineWidth = 3
-  ctx.strokeStyle = withAlpha(teamColor, dim ? 0.32 : 0.85)
+  ctx.strokeStyle = withAlpha(teamColor, dim ? 0.26 : 0.68)
   rr(ctx, 5, 5, 246, 374, 15)
   ctx.stroke()
   // 顶部身份条与底部光带。
-  ctx.fillStyle = withAlpha(css('--a3-gold'), dim ? 0.18 : 0.55)
+  ctx.fillStyle = withAlpha(css('--a3-gold'), dim ? 0.14 : 0.42)
   ctx.fillRect(22, 20, 150, 4)
-  ctx.fillStyle = withAlpha(teamColor, dim ? 0.25 : 0.8)
+  ctx.fillStyle = withAlpha(teamColor, dim ? 0.18 : 0.62)
   ctx.fillRect(22, 356, 212, 5)
   const texture = pixelTexture(canvas)
   texture.userData = { shared: true }
@@ -2279,10 +2279,10 @@ export function createArenaPod({
 
   // 底座：黑曜石台阶 + 黄铜包边 + 队伍色内圈。
   const white = css('--a3-white')
-  const bottomMat = new THREE.MeshStandardMaterial({ color: css('--a3-pod'), metalness: 0.42, roughness: 0.36, emissive: teamObj, emissiveIntensity: dim ? 0.01 : 0.07 })
+  const bottomMat = new THREE.MeshStandardMaterial({ color: css('--a3-pod'), metalness: 0.34, roughness: 0.38, emissive: teamObj, emissiveIntensity: dim ? 0.004 : 0.022 })
   applyArenaMaps(bottomMat, {
     color: 'floorColor', normal: 'floorNormal', roughness: 'floorRough',
-    normalScale: 0.3, white,
+    normalScale: 0.22, white,
   })
   const bottom = new THREE.Mesh(
     new THREE.CylinderGeometry(0.9, 1.04, 0.24, 36),
@@ -2292,10 +2292,10 @@ export function createArenaPod({
   bottom.castShadow = true
   bottom.receiveShadow = true
   pod.add(bottom)
-  const upperMat = new THREE.MeshStandardMaterial({ color: css('--a3-stage'), metalness: 0.42, roughness: 0.38, emissive: teamObj, emissiveIntensity: dim ? 0.01 : 0.1 })
+  const upperMat = new THREE.MeshStandardMaterial({ color: css('--a3-pod'), metalness: 0.32, roughness: 0.4, emissive: teamObj, emissiveIntensity: dim ? 0.004 : 0.035 })
   applyArenaMaps(upperMat, {
     color: 'floorColor', normal: 'floorNormal', roughness: 'floorRough',
-    normalScale: 0.28, white,
+    normalScale: 0.22, white,
   })
   const upper = new THREE.Mesh(
     new THREE.CylinderGeometry(0.78, 0.9, 0.13, 36),
@@ -2304,10 +2304,10 @@ export function createArenaPod({
   upper.position.y = 0.3
   upper.receiveShadow = true
   pod.add(upper)
-  const rimMat = new THREE.MeshStandardMaterial({ color: gold, metalness: 0.72, roughness: 0.26, emissive: new THREE.Color(gold), emissiveIntensity: dim ? 0.02 : 0.15 })
+  const rimMat = new THREE.MeshStandardMaterial({ color: gold, metalness: 0.78, roughness: 0.28, emissive: new THREE.Color(gold), emissiveIntensity: dim ? 0.012 : 0.09 })
   applyArenaMaps(rimMat, {
     color: 'brassColor', normal: 'brassNormal', roughness: 'brassRough',
-    normalScale: 0.42, white,
+    normalScale: 0.36, white,
   })
   const rim = new THREE.Mesh(
     new THREE.TorusGeometry(0.82, 0.044, 8, 48),
@@ -2318,13 +2318,13 @@ export function createArenaPod({
   pod.add(rim)
   const cushion = new THREE.Mesh(
     new THREE.CylinderGeometry(0.63, 0.7, 0.07, 32),
-    new THREE.MeshStandardMaterial({ color: css('--a3-stage'), metalness: 0.2, roughness: 0.72, emissive: teamObj, emissiveIntensity: dim ? 0.01 : 0.13 }),
+    new THREE.MeshStandardMaterial({ color: css('--a3-pod'), metalness: 0.08, roughness: 0.8, emissive: teamObj, emissiveIntensity: dim ? 0.004 : 0.035 }),
   )
   cushion.position.y = 0.405
   pod.add(cushion)
   const teamRing = new THREE.Mesh(
-    new THREE.TorusGeometry(0.66, 0.03, 8, 48),
-    new THREE.MeshBasicMaterial({ color: teamColor, transparent: true, opacity: dim ? 0.22 : 0.85 }),
+    new THREE.TorusGeometry(0.68, 0.022, 8, 48),
+    new THREE.MeshBasicMaterial({ color: teamColor, transparent: true, opacity: dim ? 0.16 : 0.62 }),
   )
   teamRing.rotation.x = HALF_PI
   teamRing.position.y = 0.45
@@ -2333,16 +2333,16 @@ export function createArenaPod({
   if (active || responder || winner) {
     const haloColor = winner || responder ? gold : teamColor
     const halo = new THREE.Mesh(
-      new THREE.TorusGeometry(1.03, 0.042, 8, 64),
-      new THREE.MeshBasicMaterial({ color: haloColor, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false }),
+      new THREE.TorusGeometry(0.98, 0.024, 8, 64),
+      new THREE.MeshBasicMaterial({ color: haloColor, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }),
     )
     halo.rotation.x = HALF_PI
     halo.position.y = 0.46
     pod.add(halo)
     if (winner) {
       const outer = new THREE.Mesh(
-        new THREE.TorusGeometry(1.2, 0.026, 6, 64),
-        new THREE.MeshBasicMaterial({ color: gold, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false }),
+        new THREE.TorusGeometry(1.1, 0.016, 6, 64),
+        new THREE.MeshBasicMaterial({ color: gold, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false }),
       )
       outer.rotation.x = HALF_PI
       outer.position.y = 0.3
@@ -2362,22 +2362,22 @@ export function createArenaPod({
     const slabGeo = new THREE.BoxGeometry(1.8, 2.28, 0.06)
     const slabMat = new THREE.MeshStandardMaterial({
       color: css('--a3-pod'),
-      metalness: 0.7,
-      roughness: 0.26,
+      metalness: 0.52,
+      roughness: 0.24,
       transparent: true,
-      opacity: dim ? 0.36 : 0.72,
+      opacity: dim ? 0.42 : 0.84,
       depthWrite: false,
       emissive: teamObj,
-      emissiveIntensity: dim ? 0.035 : active || responder ? 0.42 : 0.18,
+      emissiveIntensity: dim ? 0.02 : active || responder ? 0.24 : 0.1,
     })
-    applyArenaMaps(slabMat, { normal: 'panelNormal', normalScale: 0.32 })
+    applyArenaMaps(slabMat, { normal: 'panelNormal', normalScale: 0.26 })
     const slab = new THREE.Mesh(slabGeo, slabMat)
     slab.position.y = 1.15
     monolith.add(slab)
     const faceMat = new THREE.MeshBasicMaterial({
       map: monolithTexture(teamColor, css, dim),
       transparent: true,
-      opacity: dim ? 0.45 : 0.96,
+      opacity: dim ? 0.38 : 0.9,
       depthWrite: false,
       side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending,
@@ -2417,8 +2417,8 @@ export function createArenaPod({
   if (sub) {
     addSprite(pod, sub, {
       x: out.x * 0.6, y: 2.22, z: out.z * 0.6,
-      color: dim ? css('--a3-faint') : active || responder ? gold : css('--a3-cyan-soft'),
-      height: 0.27, maxWidth: 1.95, font: 700,
+      color: dim ? css('--a3-faint') : active || responder || winner ? gold : css('--a3-white'),
+      height: 0.28, maxWidth: 1.95, font: 700,
     })
   }
   if (extra) {

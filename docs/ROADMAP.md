@@ -6,7 +6,7 @@ Every item here has a **checkable acceptance criterion**. If you cannot test it,
 
 Versioning is [semantic](https://semver.org/): the current release line is **1.x**. A minor bump adds capability without breaking the event contract; a major bump would change the event schema or the API in a way existing clients cannot follow.
 
-## Where it stands after 1.19.2
+## Where it stands after 1.19.3
 
 The live loop is complete: rules → agents and coach → append-only log → 2D/3D watch, director, recap, clips and share surfaces. What remains is product closure around that loop. This table is the working map; the release column is the plan below.
 
@@ -14,7 +14,7 @@ The live loop is complete: rules → agents and coach → append-only log → 2D
 |---|---|---|---|
 | Rules, games & imports | 34 verified games (Coup added in 1.19.0; Clobber, Five in a Row and Chess Openings in 1.18.0), legal-move checks, imports and external agents | Go, Stratego, Catan, Dark Hex, Diplomacy and remaining benchmark gaps; tournament formats beyond round-robin, reusable rosters, multi-table scheduling | 1.24 |
 | Agents & coach | Scripted bots, BYOK protocols, HTTPAgent, MCP/A2A, live coach | Preflight doctor, per-match cost/latency insights, redacted diagnostic bundle | 1.23 |
-| Watch & 3D | All 34 games have 2D + 3D views (Coup adds a dedicated podium round table); Halo Arena HD texture pack (1.19.2): 12 maps / baked static AO / high-medium-low tiers; HiDPI supersampling, on-demand shadows, hidden-tab pause, instanced board tiles and battleship tiles, cached 3D text sprites | Full LOD/pooling, mobile 3D touch gestures, 30-minute soak and load baseline | 1.21 |
+| Watch & 3D | All 34 games have 2D + 3D views (Coup adds a dedicated podium round table); Halo Arena HD texture pack (1.19.2) polished in 1.19.3: 12 maps / baked static AO / high-medium-low tiers / darker obsidian / 24-panel glass rail; HiDPI supersampling, on-demand shadows, hidden-tab pause, instanced board tiles and battleship tiles, cached 3D text sprites | Full LOD/pooling, mobile 3D touch gestures, 30-minute soak and load baseline | 1.21 |
 | Replay & distribution | Highlights, share cards, OG pages, embed page, OBS overlay | Link to an exact event, vertical captioned clips, versioned embed SDK | 1.22 |
 | Seasons & operations | Round-robin season, timed starts, archive, scheduler | Knockout and Swiss formats, concurrency cap, team snapshots | 1.24 |
 | Ops & observability | Auth, quotas, rate limits, metrics, tracing, backup script | Alert rules and dashboard, restore drill, shared media lifecycle, load baseline | 1.25 |
@@ -156,6 +156,17 @@ These are decisions, not backlog. Re-adding them needs a new rationale.
 - Season points for multi-team formats — the standings model assumes two sides.
 
 ## Released
+
+### 1.19.3 — 2026-12-27
+
+**Halo Arena material and lighting polish after reviewing a live Coup broadcast.**
+
+| Item | Acceptance | Result |
+|---|---|---|
+| Floor & glass | Obsidian floor no longer reads as bright marble with gold glare; glass rail reads as clear framed panes instead of a vertical-stripe wall | Re-baked floor (desaturated/darkened, 0.40–0.52 roughness, lower metalness) and glass (24 sparse panels aligned with 24 posts, 0.17 overlay); pack 2.07 MB → 1.62 MB; 61 affected tests pass |
+| Pods & legibility | Bases read as obsidian/brass rather than saturated discs; halos thinner; monolith names/coins readable; table/stage rims subdued | Lower emissives, thinner halos, darker monolith slab and etch overlay, white/gold sub-labels, softer stage/table rings and winner pulse; `test_halo_textures.py` updated for 24× repeat |
+| Live round | Run a fresh 4-player Coup round and capture active / duel / ended / close-up with zero page errors | Seed 33: 33 moves, 211 events, 丙 wins; desktop Chromium captures at medium live and high ended/close-up; zero page errors; performance structure unchanged from 1.19.2 (148/146 calls, 41,658/41,370 tris, 34/29/21 textures) |
+| Gate | Full suite green and docs synced | See the 1.19.3 row in PROJECT-BASELINE |
 
 ### 1.19.2 — 2026-12-27
 

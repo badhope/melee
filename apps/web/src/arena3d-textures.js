@@ -58,10 +58,10 @@ export async function loadArenaTexturePack() {
       texture.colorSpace = meta.srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace
       texture.anisotropy = 4
       if (key.startsWith('glass')) {
-        // 围栏是一整圈圆柱：蚀刻纹理沿圆周重复，竖向只铺一次。
+        // 围栏是一整圈圆柱：24 片玻璃面板与 24 根立柱对齐，竖向只铺一次。
         texture.wrapS = THREE.RepeatWrapping
         texture.wrapT = THREE.ClampToEdgeWrapping
-        texture.repeat.set(16, 1)
+        texture.repeat.set(24, 1)
       } else {
         texture.wrapS = THREE.ClampToEdgeWrapping
         texture.wrapT = THREE.ClampToEdgeWrapping

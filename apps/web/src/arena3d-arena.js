@@ -112,21 +112,21 @@ export function createHaloArena({ css, quality = 'high', textures = undefined })
 
   const darkMetal = new THREE.MeshStandardMaterial({ color: css('--a3-pod'), metalness: 0.72, roughness: 0.36 })
   const brassColorHi = css('--a3-brass-hi') || gold
-  const brass = new THREE.MeshStandardMaterial({ color: brassColorHi, metalness: 0.6, roughness: 0.32, emissive: new THREE.Color(gold), emissiveIntensity: 0.06 })
+  const brass = new THREE.MeshStandardMaterial({ color: brassColorHi, metalness: 0.58, roughness: 0.34, emissive: new THREE.Color(gold), emissiveIntensity: 0.06 })
   applyArenaMaps(brass, {
     color: 'brassColor', normal: 'brassNormal', roughness: 'brassRough',
     normalScale: 0.5, white,
   }, texOpts)
   const glass = new THREE.MeshPhysicalMaterial({
     color: cyan,
-    metalness: 0.2,
-    roughness: 0.1,
+    metalness: 0.08,
+    roughness: 0.12,
     transparent: true,
     opacity: 0.12,
     side: THREE.DoubleSide,
     depthWrite: false,
   })
-  applyArenaMaps(glass, { normal: 'glassNormal', roughness: 'glassRough', normalScale: 0.2 }, texOpts)
+  applyArenaMaps(glass, { normal: 'glassNormal', roughness: 'glassRough', normalScale: 0.14 }, texOpts)
   const cyanLine = new THREE.MeshBasicMaterial({ color: cyan, transparent: true, opacity: 0.42 })
   const goldLine = new THREE.MeshBasicMaterial({ color: gold, transparent: true, opacity: 0.55 })
 
@@ -158,10 +158,10 @@ export function createHaloArena({ css, quality = 'high', textures = undefined })
     mesh.receiveShadow = true
     baseGroup.add(mesh)
   }
-  const floorMat = new THREE.MeshStandardMaterial({ color: css('--a3-stage'), metalness: 0.26, roughness: 0.38 })
+  const floorMat = new THREE.MeshStandardMaterial({ color: css('--a3-stage'), metalness: 0.16, roughness: 0.42 })
   applyArenaMaps(floorMat, {
     color: 'floorColor', normal: 'floorNormal', roughness: 'floorRough', ao: 'floorAo',
-    normalScale: 0.34, aoIntensity: 0.9, white,
+    normalScale: 0.22, aoIntensity: 0.92, white,
   }, texOpts)
   const floor = new THREE.Mesh(
     new THREE.CylinderGeometry(ARENA_RADIUS - 0.15, ARENA_RADIUS - 0.05, 0.12, 96),
@@ -172,12 +172,12 @@ export function createHaloArena({ css, quality = 'high', textures = undefined })
   baseGroup.add(floor)
   // 内圈深色玻璃平台：反射转播环的冷暖光，让看台不是一块纯黑地面。
   const terraceMat = new THREE.MeshStandardMaterial({
-    color: css('--a3-core'), metalness: 0.28, roughness: 0.34,
-    emissive: new THREE.Color(cyan), emissiveIntensity: 0.03, side: THREE.DoubleSide,
+    color: css('--a3-core'), metalness: 0.18, roughness: 0.38,
+    emissive: new THREE.Color(cyan), emissiveIntensity: 0.025, side: THREE.DoubleSide,
   })
   applyArenaMaps(terraceMat, {
     color: 'floorColor', normal: 'floorNormal', roughness: 'floorRough', ao: 'floorAo',
-    normalScale: 0.34, aoIntensity: 0.9, white,
+    normalScale: 0.22, aoIntensity: 0.92, white,
   }, texOpts)
   const terrace = new THREE.Mesh(
     new THREE.RingGeometry(6.45, 11.95, 96),
@@ -224,7 +224,7 @@ export function createHaloArena({ css, quality = 'high', textures = undefined })
     const railEtch = new THREE.Mesh(
       new THREE.CylinderGeometry(ARENA_RADIUS - 0.145, ARENA_RADIUS - 0.145, 0.68, 72, 1, true),
       new THREE.MeshBasicMaterial({
-        map: glassEtchMap, color: cyan, transparent: true, opacity: 0.24,
+        map: glassEtchMap, color: cyan, transparent: true, opacity: 0.17,
         blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
       }),
     )
@@ -549,7 +549,7 @@ export function createHaloArena({ css, quality = 'high', textures = undefined })
 
     if (activeArc.visible) activeArcMat.opacity = 0.72 + Math.sin(seconds * 4) * 0.16
     if (seatBeam.visible) seatBeamMat.opacity = 0.05 + Math.sin(seconds * 1.9) * 0.016
-    if (winRingMat.opacity > 0) winRingMat.opacity = 0.48 + Math.sin(seconds * 2.4) * 0.16
+    if (winRingMat.opacity > 0) winRingMat.opacity = 0.42 + Math.sin(seconds * 2.4) * 0.12
 
     if (thoughtCurve && thoughtParticle.visible) {
       const u = (seconds * 0.42) % 1

@@ -76,7 +76,7 @@ def test_halo_texture_module_declares_manifest_tiers_and_pbr_application():
     assert "SRGBColorSpace" in src and "NoColorSpace" in src
     assert "texture.channel = 0" in src
     assert "shared: true" in src
-    assert "texture.repeat.set(16, 1)" in src
+    assert "texture.repeat.set(24, 1)" in src
     assert "material.normalMap = normal" in src
     assert "material.roughnessMap = rough" in src
     assert "material.aoMap = ao" in src
