@@ -6,4 +6,4 @@
 
 from __future__ import annotations
 
-APP_VERSION = "1.19.3"
+APP_VERSION = "1.19.4"

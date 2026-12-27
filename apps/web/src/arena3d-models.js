@@ -1999,6 +1999,210 @@ function buildTak(group, model, { css, teamColors }) {
   })
 }
 
+
+// ---- Coup 桌面牌具贴图：牌背 + 悬浮全息牌（全部由 CSS 令牌生成，不写死颜色） ----
+const CARD_BACK_TEX = new Map()
+function coupCardBackTexture(css) {
+  const key = `${css('--coup-hidden')}|${css('--a3-gold')}|${css('--a3-cyan')}`
+  const cached = CARD_BACK_TEX.get(key)
+  if (cached) return cached
+  const canvas = document.createElement('canvas')
+  canvas.width = 256
+  canvas.height = 360
+  const ctx = canvas.getContext('2d')
+  ctx.fillStyle = css('--coup-hidden')
+  ctx.fillRect(0, 0, 256, 360)
+  ctx.save()
+  rr(ctx, 4, 4, 248, 352, 16)
+  ctx.clip()
+  ctx.strokeStyle = withAlpha(css('--a3-cyan'), 0.16)
+  ctx.lineWidth = 1.4
+  for (let i = -360; i < 360; i += 22) {
+    ctx.beginPath()
+    ctx.moveTo(i, 0)
+    ctx.lineTo(i + 360, 360)
+    ctx.stroke()
+  }
+  ctx.strokeStyle = withAlpha(css('--a3-gold'), 0.85)
+  ctx.lineWidth = 4
+  rr(ctx, 6, 6, 244, 348, 14)
+  ctx.stroke()
+  ctx.strokeStyle = withAlpha(css('--a3-cyan'), 0.62)
+  ctx.lineWidth = 2
+  rr(ctx, 17, 17, 222, 326, 9)
+  ctx.stroke()
+  ctx.save()
+  ctx.translate(128, 180)
+  ctx.strokeStyle = withAlpha(css('--a3-gold'), 0.92)
+  ctx.lineWidth = 4.5
+  ctx.beginPath()
+  ctx.moveTo(0, -64)
+  ctx.lineTo(52, 0)
+  ctx.lineTo(0, 64)
+  ctx.lineTo(-52, 0)
+  ctx.closePath()
+  ctx.stroke()
+  ctx.strokeStyle = withAlpha(css('--a3-cyan'), 0.78)
+  ctx.lineWidth = 2.5
+  ctx.beginPath()
+  ctx.arc(0, 0, 27, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.beginPath()
+  ctx.moveTo(-19, 0)
+  ctx.lineTo(19, 0)
+  ctx.moveTo(0, -19)
+  ctx.lineTo(0, 19)
+  ctx.stroke()
+  ctx.fillStyle = withAlpha(css('--a3-gold'), 0.78)
+  for (const [px, py] of [[-96, -128], [96, -128], [-96, 128], [96, 128]]) {
+    ctx.beginPath()
+    ctx.arc(px, py, 5, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.restore()
+  ctx.restore()
+  const texture = pixelTexture(canvas)
+  texture.userData = { shared: true }
+  CARD_BACK_TEX.set(key, texture)
+  return texture
+}
+
+const ROLE_CARD_TEX = new Map()
+function coupRoleCardTexture(role, color, css) {
+  const key = `${role}|${color}|${css('--a3-gold')}|${css('--a3-white')}`
+  const cached = ROLE_CARD_TEX.get(key)
+  if (cached) return cached
+  const canvas = document.createElement('canvas')
+  canvas.width = 256
+  canvas.height = 360
+  const ctx = canvas.getContext('2d')
+  ctx.fillStyle = color
+  ctx.fillRect(0, 0, 256, 360)
+  ctx.save()
+  rr(ctx, 4, 4, 248, 352, 16)
+  ctx.clip()
+  const ink = css('--a3-space')
+  ctx.strokeStyle = withAlpha(ink, 0.18)
+  ctx.lineWidth = 1.4
+  for (let i = -360; i < 360; i += 24) {
+    ctx.beginPath()
+    ctx.moveTo(i, 0)
+    ctx.lineTo(i + 360, 360)
+    ctx.stroke()
+  }
+  ctx.strokeStyle = withAlpha(css('--a3-gold'), 0.9)
+  ctx.lineWidth = 4
+  rr(ctx, 6, 6, 244, 348, 14)
+  ctx.stroke()
+  ctx.strokeStyle = withAlpha(css('--a3-white'), 0.72)
+  ctx.lineWidth = 2
+  rr(ctx, 18, 18, 220, 324, 9)
+  ctx.stroke()
+  ctx.save()
+  ctx.translate(128, 180)
+  ctx.strokeStyle = withAlpha(css('--a3-white'), 0.9)
+  ctx.lineWidth = 4
+  ctx.beginPath()
+  ctx.moveTo(0, -58)
+  ctx.lineTo(46, 0)
+  ctx.lineTo(0, 58)
+  ctx.lineTo(-46, 0)
+  ctx.closePath()
+  ctx.stroke()
+  ctx.strokeStyle = withAlpha(css('--a3-gold'), 0.86)
+  ctx.lineWidth = 2.5
+  ctx.beginPath()
+  ctx.arc(0, 0, 25, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.beginPath()
+  ctx.moveTo(-18, 0)
+  ctx.lineTo(18, 0)
+  ctx.moveTo(0, -18)
+  ctx.lineTo(0, 18)
+  ctx.stroke()
+  ctx.fillStyle = withAlpha(css('--a3-gold'), 0.85)
+  for (const [px, py] of [[-92, -124], [92, -124], [-92, 124], [92, 124]]) {
+    ctx.beginPath()
+    ctx.arc(px, py, 5, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.restore()
+  ctx.restore()
+  const texture = pixelTexture(canvas)
+  texture.userData = { shared: true }
+  ROLE_CARD_TEX.set(key, texture)
+  return texture
+}
+
+const HOLO_CARD_TEX = new Map()
+function coupHoloCardTexture(css) {
+  const key = `${css('--a3-space')}|${css('--a3-white')}|${css('--a3-gold')}`
+  const cached = HOLO_CARD_TEX.get(key)
+  if (cached) return cached
+  const canvas = document.createElement('canvas')
+  canvas.width = 256
+  canvas.height = 360
+  const ctx = canvas.getContext('2d')
+  const ink = css('--a3-white')
+  // 半透明青蓝牌面 + 白色线稿：叠加混合后是一张有实体感的发光全息牌，而不是散落的白线。
+  ctx.clearRect(0, 0, 256, 360)
+  ctx.fillStyle = withAlpha(css('--a3-cyan'), 0.24)
+  ctx.fillRect(0, 0, 256, 360)
+  ctx.save()
+  rr(ctx, 5, 5, 246, 350, 16)
+  ctx.clip()
+  ctx.strokeStyle = withAlpha(ink, 1)
+  ctx.lineWidth = 8
+  rr(ctx, 10, 10, 236, 340, 14)
+  ctx.stroke()
+  ctx.strokeStyle = withAlpha(ink, 0.78)
+  ctx.lineWidth = 4
+  rr(ctx, 25, 25, 206, 310, 8)
+  ctx.stroke()
+  ctx.strokeStyle = withAlpha(ink, 0.48)
+  ctx.lineWidth = 2.2
+  for (let y = 48; y < 322; y += 20) {
+    ctx.beginPath()
+    ctx.moveTo(38, y)
+    ctx.lineTo(38 + (y % 40 === 8 ? 120 : 88), y)
+    ctx.stroke()
+  }
+  ctx.save()
+  ctx.translate(128, 168)
+  ctx.strokeStyle = withAlpha(ink, 1)
+  ctx.lineWidth = 7
+  ctx.beginPath()
+  ctx.moveTo(0, -58)
+  ctx.lineTo(48, 0)
+  ctx.lineTo(0, 58)
+  ctx.lineTo(-48, 0)
+  ctx.closePath()
+  ctx.stroke()
+  ctx.strokeStyle = withAlpha(ink, 0.86)
+  ctx.lineWidth = 4
+  ctx.beginPath()
+  ctx.arc(0, 0, 26, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.beginPath()
+  ctx.moveTo(0, -62)
+  ctx.lineTo(0, 62)
+  ctx.moveTo(-50, 0)
+  ctx.lineTo(50, 0)
+  ctx.stroke()
+  ctx.fillStyle = withAlpha(ink, 0.85)
+  for (const [px, py] of [[-88, -112], [88, -112], [-88, 112], [88, 112]]) {
+    ctx.fillRect(px - 7, py - 7, 14, 14)
+  }
+  ctx.restore()
+  ctx.fillStyle = withAlpha(css('--a3-gold'), 0.8)
+  ctx.fillRect(42, 300, 172, 5)
+  ctx.restore()
+  const texture = pixelTexture(canvas)
+  texture.userData = { shared: true }
+  HOLO_CARD_TEX.set(key, texture)
+  return texture
+}
+
 function buildCoup(group, model, { css, teamColors, registerSeat, teamForSeat }) {
   const roleColors = {
     duke: css('--coup-duke'),
@@ -2016,22 +2220,73 @@ function buildCoup(group, model, { css, teamColors, registerSeat, teamForSeat })
   addSprite(root, model.headline, { x: 0, y: 4.18, z: -2.35, color: css('--a3-gold'), height: 0.42, maxWidth: 5.8, font: 800 })
   addSprite(root, model.subline, { x: 0, y: 3.76, z: -2.35, color: css('--a3-cyan-soft'), height: 0.27, maxWidth: 5.4, font: 600 })
 
-  // 中央牌库：一摞深色牌背 + 剩余张数。
-  const deckMat = new THREE.MeshStandardMaterial({ color: css('--a3-pod'), metalness: 0.35, roughness: 0.5, emissive: new THREE.Color(css('--a3-cyan')), emissiveIntensity: 0.1 })
-  for (let layer = 0; layer < 4; layer += 1) {
-    const card = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.045, 0.74), deckMat)
-    card.position.set(0, -0.02 + layer * 0.05, 0)
-    card.rotation.y = CAMERA_YAW
+  // 中央牌库：一摞带牌背纹样的牌 + 剩余张数；旁边放几张弃牌，让桌面有真实牌局痕迹。
+  const cardBack = coupCardBackTexture(css)
+  const deckMat = new THREE.MeshStandardMaterial({ map: cardBack, metalness: 0.22, roughness: 0.5, emissive: new THREE.Color(css('--a3-cyan')), emissiveIntensity: 0.16 })
+  const deckTurns = [0, 0.03, -0.025, 0.04, -0.018]
+  deckTurns.forEach((turn, layer) => {
+    const card = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.066, 1.02), deckMat)
+    card.position.set(0.02 * Math.sin(layer * 2.1), -0.02 + layer * 0.062, 0.02 * Math.cos(layer * 1.7))
+    card.rotation.y = CAMERA_YAW + turn
+    card.castShadow = true
     root.add(card)
-  }
+  })
   const deckRing = new THREE.Mesh(
-    new THREE.TorusGeometry(0.5, 0.025, 8, 36),
-    new THREE.MeshBasicMaterial({ color: css('--a3-gold'), transparent: true, opacity: 0.7 }),
+    new THREE.TorusGeometry(0.7, 0.034, 8, 44),
+    new THREE.MeshBasicMaterial({ color: css('--a3-gold'), transparent: true, opacity: 0.78 }),
   )
   deckRing.rotation.x = HALF_PI
-  deckRing.position.set(0, 0.22, 0)
+  deckRing.position.y = 0.35
   root.add(deckRing)
-  addSprite(root, String(model.deckCount), { x: 0, y: 0.62, z: 0.02, color: css('--a3-gold'), height: 0.3, maxWidth: 0.8, font: 800 })
+  addSprite(root, String(model.deckCount), { x: 0, y: 0.88, z: 0.02, color: css('--a3-gold'), height: 0.38, maxWidth: 0.9, font: 800 })
+
+  const discardMat = new THREE.MeshStandardMaterial({ map: cardBack, metalness: 0.25, roughness: 0.5, color: css('--a3-cyan-soft'), emissive: new THREE.Color(css('--a3-cyan')), emissiveIntensity: 0.05 })
+  for (let i = 0; i < 3; i += 1) {
+    const card = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.05, 0.82), discardMat)
+    card.position.set(1.18 + i * 0.08, -0.03 + i * 0.048, -0.68 - i * 0.06)
+    card.rotation.y = CAMERA_YAW + 0.42 + i * 0.22
+    root.add(card)
+  }
+
+  // 悬浮全息牌环：呼应概念图中央牌阵；单次实例化，随渲染循环缓慢旋转与浮动。
+  const holo = new THREE.Group()
+  holo.position.set(0, 1.04, 0)
+  holo.userData.spin = { speed: 0.24, bob: 0.05, bobSpeed: 0.9, phase: 0.3 }
+  const holoGeo = new THREE.PlaneGeometry(0.62, 0.86)
+  const holoMat = new THREE.MeshBasicMaterial({
+    map: coupHoloCardTexture(css), color: css('--a3-cyan-soft'), transparent: true, opacity: 0.72,
+    blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+  })
+  const holoCount = 9
+  const holoCards = new THREE.InstancedMesh(holoGeo, holoMat, holoCount)
+  const holoDummy = new THREE.Object3D()
+  for (let i = 0; i < holoCount; i += 1) {
+    const outer = i < 6
+    const ringIndex = outer ? i : i - 6
+    const ringCount = outer ? 6 : 3
+    const angle = (ringIndex / ringCount) * Math.PI * 2 + (outer ? 0.35 : 0.95)
+    const radius = outer ? 1.52 : 0.8
+    const y = outer ? 0.32 : 0.72
+    const cos = Math.cos(angle)
+    const sin = Math.sin(angle)
+    holoDummy.position.set(cos * radius, y + Math.sin(i * 1.7) * 0.05, sin * radius)
+    // 牌面朝上并微微倾向镜头：广播机位能看到全息牌图案，而不是一圈侧立的线框。
+    holoDummy.rotation.set(-HALF_PI + 0.62 + (i % 3 - 1) * 0.1, (i % 2 ? 0.14 : -0.14), angle + (i % 4 - 1.5) * 0.08)
+    const size = outer ? 1 : 0.76
+    holoDummy.scale.set(size, size, size)
+    holoDummy.updateMatrix()
+    holoCards.setMatrixAt(i, holoDummy.matrix)
+  }
+  holoCards.instanceMatrix.needsUpdate = true
+  holo.add(holoCards)
+  const holoRing = new THREE.Mesh(
+    new THREE.TorusGeometry(1.62, 0.016, 6, 72),
+    new THREE.MeshBasicMaterial({ color: css('--a3-gold'), transparent: true, opacity: 0.36, blending: THREE.AdditiveBlending, depthWrite: false }),
+  )
+  holoRing.rotation.x = HALF_PI
+  holoRing.position.y = -0.1
+  holo.add(holoRing)
+  root.add(holo)
 
   // 新「环穹擂台」：选手舱退到对局桌外圈；偶数人错开半步避免挡住镜头中心。
   const seatCount = model.seats.length
@@ -2040,11 +2295,11 @@ function buildCoup(group, model, { css, teamColors, registerSeat, teamForSeat })
     const angle = -Math.PI / 2 + seatOffset + (index / seatCount) * Math.PI * 2
     return { x: Math.cos(angle) * 5.95, z: Math.sin(angle) * 5.95 }
   })
-  const cardGeo = new THREE.BoxGeometry(0.46, 0.055, 0.66)
-  const hiddenMat = new THREE.MeshStandardMaterial({ color: css('--coup-hidden'), metalness: 0.4, roughness: 0.42, emissive: new THREE.Color(css('--a3-cyan')), emissiveIntensity: 0.08 })
+  const cardGeo = new THREE.BoxGeometry(0.7, 0.04, 0.98)
+  const hiddenMat = new THREE.MeshStandardMaterial({ map: cardBack, metalness: 0.28, roughness: 0.46, emissive: new THREE.Color(css('--a3-cyan')), emissiveIntensity: 0.1 })
   const cardMats = {}
   for (const [role, color] of Object.entries(roleColors)) {
-    cardMats[role] = new THREE.MeshStandardMaterial({ color, metalness: 0.35, roughness: 0.36, emissive: new THREE.Color(color), emissiveIntensity: 0.25 })
+    cardMats[role] = new THREE.MeshStandardMaterial({ map: coupRoleCardTexture(role, color, css), metalness: 0.22, roughness: 0.46, emissive: new THREE.Color(color), emissiveIntensity: 0.16 })
   }
   model.seats.forEach((seat, index) => {
     const { x, z } = slots[index]
@@ -2069,38 +2324,38 @@ function buildCoup(group, model, { css, teamColors, registerSeat, teamForSeat })
     const towardZ = -z / length
     const perpX = -towardZ
     const perpZ = towardX
-    // 卡牌落在桌面内侧，离桌沿留出空隙。
-    const centerX = x + towardX * 2.05
-    const centerZ = z + towardZ * 2.05
+    // 卡牌落在桌面内侧的绿色台呢上：更大、更靠近中心，牌背与翻开身份牌都能看清。
+    const centerX = x + towardX * 2.42
+    const centerZ = z + towardZ * 2.42
     const angle = Math.atan2(towardX, towardZ)
     seat.cards.forEach((card, cardIndex) => {
-      const offset = cardIndex === 0 ? -0.29 : 0.29
+      const offset = cardIndex === 0 ? -0.48 : 0.48
       const cx = centerX + perpX * offset
       const cz = centerZ + perpZ * offset
       const material = card.revealed ? (cardMats[card.role] || hiddenMat) : hiddenMat
       const mesh = new THREE.Mesh(cardGeo, material)
-      mesh.position.set(cx, 0.06, cz)
+      mesh.position.set(cx, -0.035, cz)
       mesh.rotation.y = angle
       mesh.castShadow = true
       root.add(mesh)
       const edge = new THREE.LineSegments(
         new THREE.EdgesGeometry(cardGeo),
-        new THREE.LineBasicMaterial({ color: card.revealed ? css('--a3-white-soft') : css('--a3-gold'), transparent: true, opacity: card.revealed ? 0.55 : 0.6 }),
+        new THREE.LineBasicMaterial({ color: card.revealed ? css('--a3-white-soft') : css('--a3-gold'), transparent: true, opacity: card.revealed ? 0.7 : 0.72 }),
       )
       edge.position.copy(mesh.position)
       edge.rotation.copy(mesh.rotation)
       root.add(edge)
       if (card.revealed) {
         addSprite(root, card.label, {
-          x: cx, y: 0.38, z: cz,
+          x: cx, y: 0.26, z: cz,
           color: css('--a3-white'),
-          height: 0.16, maxWidth: 0.9, font: 700,
+          height: 0.23, maxWidth: 1.1, font: 800,
         })
       } else {
         addSprite(root, '?', {
-          x: cx, y: 0.34, z: cz,
+          x: cx, y: 0.25, z: cz,
           color: css('--a3-gold'),
-          height: 0.2, maxWidth: 0.4, font: 800,
+          height: 0.22, maxWidth: 0.4, font: 800,
         })
       }
     })
@@ -2131,8 +2386,8 @@ function buildCoup(group, model, { css, teamColors, registerSeat, teamForSeat })
   root.add(new THREE.LineSegments(spokeGeo, new THREE.LineBasicMaterial({ color: css('--a3-gold'), transparent: true, opacity: 0.2 })))
 
   // 每位选手桌沿的一小摞金币（最多 4 枚，单次实例化）。
-  const coinGeo = new THREE.CylinderGeometry(0.085, 0.085, 0.034, 16)
-  const coinMat = new THREE.MeshStandardMaterial({ color: css('--a3-chip-gold'), metalness: 0.88, roughness: 0.28, emissive: new THREE.Color(css('--a3-gold')), emissiveIntensity: 0.22 })
+  const coinGeo = new THREE.CylinderGeometry(0.125, 0.125, 0.046, 18)
+  const coinMat = new THREE.MeshStandardMaterial({ color: css('--a3-chip-gold'), metalness: 0.85, roughness: 0.25, emissive: new THREE.Color(css('--a3-gold')), emissiveIntensity: 0.28 })
   const coinSpots = []
   model.seats.forEach((seat, index) => {
     const { x, z } = slots[index]
@@ -2141,12 +2396,14 @@ function buildCoup(group, model, { css, teamColors, registerSeat, teamForSeat })
     const towardZ = -z / length
     const perpX = -towardZ
     const perpZ = towardX
-    const count = Math.min(4, Math.max(0, Number(seat.coins) || 0))
+    const count = Math.min(5, Math.max(0, Number(seat.coins) || 0))
     for (let n = 0; n < count; n += 1) {
+      const stack = n < 3 ? 0 : 1
+      const level = n < 3 ? n : n - 3
       coinSpots.push({
-        x: x + towardX * 1.55 + perpX * 0.62 + (n % 2) * 0.07,
-        y: -0.015 + n * 0.036,
-        z: z + towardZ * 1.55 + perpZ * 0.62,
+        x: x + towardX * 2.9 + perpX * (0.92 + stack * 0.3),
+        y: -0.04 + level * 0.044,
+        z: z + towardZ * 2.9 + perpZ * (0.92 + stack * 0.3),
       })
     }
   })

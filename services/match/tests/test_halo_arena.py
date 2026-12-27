@@ -91,3 +91,31 @@ def test_seat_focus_hint_is_bilingual():
     i18n = read(SRC / "i18n.js")
     assert "'arena3d.orbitHint': 'Drag to orbit · scroll to zoom · click a seat to focus'" in i18n
     assert "'arena3d.orbitHint': '拖动环绕 · 滚轮缩放 · 点击座位聚焦'" in i18n
+
+
+def test_coup_table_is_furnished_with_cards_chips_and_animated_holo_cards():
+    models = read(SRC / "arena3d-models.js")
+    js = read(SRC / "arena3d.js")
+    # 桌面牌具材质与贴图：牌背 / 身份牌面 / 全息牌，全部由令牌生成。
+    for sig in ("function coupCardBackTexture(css)", "function coupRoleCardTexture(role, color, css)", "function coupHoloCardTexture(css)"):
+        assert sig in models
+    assert "CARD_BACK_TEX" in models and "ROLE_CARD_TEX" in models and "HOLO_CARD_TEX" in models
+    coup = models.split("function buildCoup", 1)[1].split("export function createArenaPod", 1)[0]
+    for needle in (
+        "BoxGeometry(0.7, 0.04, 0.98)",          # 更大的身份牌
+        "towardX * 2.42",                         # 靠近桌面中心
+        "CylinderGeometry(0.125, 0.125, 0.046",   # 更大的金币堆
+        "PlaneGeometry(0.62, 0.86)",              # 悬浮全息牌
+        "InstancedMesh(holoGeo, holoMat, holoCount)",
+        "const holoCount = 9",
+        "deckTurns",
+        "discardMat",
+        "userData.spin = { speed: 0.24, bob: 0.05",
+    ):
+        assert needle in coup, f"buildCoup 缺少 {needle}"
+    # 全息牌环在渲染循环里旋转/浮动，不新增独立 rAF。
+    assert "specialSpinners" in js
+    assert "specialGroup.traverse((child) => {" in js and "child.userData?.spin" in js
+    assert "item.node.rotation.y = item.baseRot + seconds * (item.speed || 0)" in js
+    # 隐藏信息边界仍在：未翻开的牌只用牌背，不用角色色卡面。
+    assert "const material = card.revealed ? (cardMats[card.role] || hiddenMat) : hiddenMat" in coup

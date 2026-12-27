@@ -4,6 +4,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 The full history, including the early 0.x builds, lives in the [Chinese archive](docs/zh-CN/CHANGELOG.md). This file keeps the releases a reader is most likely to care about.
 
+## [1.19.4] — 2026-12-27
+
+### Added
+
+- **Coup's 3D table is now furnished instead of an empty green felt disc.**
+  - Per-seat cards are larger (0.70 × 0.98) and moved closer to table centre (towardX × 2.42), with generated Canvas card backs (navy / gold / cyan lattice + diamond emblem) for hidden cards and per-role patterned faces for revealed roles; labels are larger. Hidden cards still use card backs only — no role information leaks.
+  - Central deck enlarged to five stacked card-back cards (0.74 × 1.02) with a golden ring and bigger remaining-count label (7); a three-card discard pile sits beside it. Coins are real larger 3D cylinders (r=0.125) in up to two stacks per seat (up to 5 coins), placed on the felt next to each seat's cards.
+  - A nine-card floating holographic card ring (translucent cyan card fill, white geometric linework, gold orbit ring, single InstancedMesh draw call) hovers above the deck, rotating at 0.24 rad/s and bobbing ±0.05 inside the main render loop via collected `specialSpinners` — no extra rAF, and it is released on table rebuild.
+  - `test_halo_arena.py` adds a contract for the card backs / role faces / holo ring / spinner wiring and keeps the hidden-information boundary assertion.
+- Re-ran a real 4-player Coup live round (seed 33: 33 moves, 211 events, 丙 wins) and re-captured live, challenge/duel, top-down, ended and high-quality winner close-up screenshots on desktop with zero page errors; top-down now shows card backs, revealed role cards, chips, deck and floating holo cards clearly.
+
+### Changed
+
+- Coup ended-scene stats: draw calls 148 → 155, triangles 41,658 → 43,070, GPU texture objects 34 → 42 on high / 29 → 37 on medium; low 153 calls / 42,782 triangles / 29 textures (no HD photo maps applied). HD texture pack unchanged at 1.62 MB.
+- No Windows binary was rebuilt; the installer stays unsigned until a code-signing certificate is issued.
+
 ## [1.19.3] — 2026-12-27
 
 ### Changed

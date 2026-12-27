@@ -74,6 +74,7 @@ let closeStream = null
 let loading = true
 let sceneInfo = null
 const tweens = []
+let specialSpinners = []
 
 /** 颜色只从 arena3d.css 的令牌读，主题/视觉调整不需要改 JS。 */
 function css(name) {
@@ -497,6 +498,7 @@ function rebuildSpecial(model) {
   if (stageGroup) stageGroup.visible = false
   if (abstractGroup) abstractGroup.visible = false
   clearGroup(specialGroup)
+  specialSpinners = []
   specialGroup.visible = true
   seatAnchors.clear()
   lastPlayersKey = ''
@@ -518,6 +520,12 @@ function rebuildSpecial(model) {
     teamColors: TEAM_COLORS,
     teamForSeat,
     registerSeat: (index, world) => seatAnchors.set(index, world.clone()),
+  })
+  // 收集桌面自带动画（如 Coup 悬浮全息牌环），在渲染循环内推进，不另开 rAF。
+  specialGroup.traverse((child) => {
+    const spin = child.userData?.spin
+    if (!spin) return
+    specialSpinners.push({ node: child, baseRot: child.rotation.y, baseY: child.position.y, ...spin })
   })
   // 非 Coup 专用桌台仍使用旧的座椅逻辑：给它们补一圈近似锚点，座位聚焦与追光仍可用。
   const seatCount = Array.isArray(model.seats) ? model.seats.length : 0
@@ -1179,6 +1187,11 @@ function loop() {
     }
   }
   arenaShell?.update(now)
+  const seconds = now * 0.001
+  for (const item of specialSpinners) {
+    item.node.rotation.y = item.baseRot + seconds * (item.speed || 0)
+    if (item.bob) item.node.position.y = item.baseY + Math.sin(seconds * (item.bobSpeed || 1) + (item.phase || 0)) * item.bob
+  }
   stepCameraTween(now)
   controls?.update()
   if (tweens.length && qualityProfile.shadows) renderer.shadowMap.needsUpdate = true

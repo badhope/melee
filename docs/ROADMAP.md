@@ -6,7 +6,7 @@ Every item here has a **checkable acceptance criterion**. If you cannot test it,
 
 Versioning is [semantic](https://semver.org/): the current release line is **1.x**. A minor bump adds capability without breaking the event contract; a major bump would change the event schema or the API in a way existing clients cannot follow.
 
-## Where it stands after 1.19.3
+## Where it stands after 1.19.4
 
 The live loop is complete: rules → agents and coach → append-only log → 2D/3D watch, director, recap, clips and share surfaces. What remains is product closure around that loop. This table is the working map; the release column is the plan below.
 
@@ -14,7 +14,7 @@ The live loop is complete: rules → agents and coach → append-only log → 2D
 |---|---|---|---|
 | Rules, games & imports | 34 verified games (Coup added in 1.19.0; Clobber, Five in a Row and Chess Openings in 1.18.0), legal-move checks, imports and external agents | Go, Stratego, Catan, Dark Hex, Diplomacy and remaining benchmark gaps; tournament formats beyond round-robin, reusable rosters, multi-table scheduling | 1.24 |
 | Agents & coach | Scripted bots, BYOK protocols, HTTPAgent, MCP/A2A, live coach | Preflight doctor, per-match cost/latency insights, redacted diagnostic bundle | 1.23 |
-| Watch & 3D | All 34 games have 2D + 3D views (Coup adds a dedicated podium round table); Halo Arena HD texture pack (1.19.2) polished in 1.19.3: 12 maps / baked static AO / high-medium-low tiers / darker obsidian / 24-panel glass rail; HiDPI supersampling, on-demand shadows, hidden-tab pause, instanced board tiles and battleship tiles, cached 3D text sprites | Full LOD/pooling, mobile 3D touch gestures, 30-minute soak and load baseline | 1.21 |
+| Watch & 3D | All 34 games have 2D + 3D views (Coup adds a dedicated podium round table); Halo Arena HD texture pack (1.19.2) polished in 1.19.3: 12 maps / baked static AO / high-medium-low tiers / darker obsidian / 24-panel glass rail / Coup table card backs, chips, deck and floating holo-card ring (1.19.4); HiDPI supersampling, on-demand shadows, hidden-tab pause, instanced board tiles and battleship tiles, cached 3D text sprites | Full LOD/pooling, mobile 3D touch gestures, 30-minute soak and load baseline | 1.21 |
 | Replay & distribution | Highlights, share cards, OG pages, embed page, OBS overlay | Link to an exact event, vertical captioned clips, versioned embed SDK | 1.22 |
 | Seasons & operations | Round-robin season, timed starts, archive, scheduler | Knockout and Swiss formats, concurrency cap, team snapshots | 1.24 |
 | Ops & observability | Auth, quotas, rate limits, metrics, tracing, backup script | Alert rules and dashboard, restore drill, shared media lifecycle, load baseline | 1.25 |
@@ -156,6 +156,17 @@ These are decisions, not backlog. Re-adding them needs a new rationale.
 - Season points for multi-team formats — the standings model assumes two sides.
 
 ## Released
+
+### 1.19.4 — 2026-12-27
+
+**Coup's 3D table furnished: card backs, role cards, chips, deck, discard pile and a floating holo-card ring.**
+
+| Item | Acceptance | Result |
+|---|---|---|
+| Table furniture | Cards/chips/deck are clearly visible from broadcast and top views; hidden cards never reveal role info | Larger cards (0.70×0.98) closer to centre; generated card backs on hidden cards and role-patterned faces on revealed cards; 5-card deck + discard pile; 3D coin stacks (up to 5, two stacks); top-down Chromium capture shows all clearly |
+| Holo cards & motion | Floating holographic card array above the deck with real motion in the main loop and no extra rAF | 9 translucent cards in one InstancedMesh + gold orbit ring; `specialSpinners` rotates 0.24 rad/s and bobs ±0.05; released on rebuild |
+| Live round | Real 4-player Coup round works end-to-end with new table, zero page errors | Seed 33: 33 moves, 211 events, 丙 wins; active/duel/top/ended/close-up captures; zero page errors; stats 155 calls / 43,070 tris / 42 textures high (148→155 calls vs 1.19.3) |
+| Gate | Full suite green and docs synced | See the 1.19.4 row in PROJECT-BASELINE |
 
 ### 1.19.3 — 2026-12-27
 
