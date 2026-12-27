@@ -57,6 +57,7 @@ def test_director_routes_on_live_match(client):
 
     detail = client.get(f"/director/{match_id}").json()
     assert detail["matchId"] == match_id
+    assert detail["status"] in {"live", "ended"}
     assert "cues" in detail and "recent" in detail
 
     cue = client.post(f"/director/{match_id}/cue", json={"shot": "close", "durationMs": 900, "note": "看这里"})
@@ -72,6 +73,8 @@ def test_director_routes_on_live_match(client):
 def test_director_rejects_unknown_shot(client):
     data = create(client)
     wait_finished(data["matchId"])
+    ended = client.get(f"/director/{data['matchId']}").json()
+    assert ended["status"] == "ended"
     response = client.post(f"/director/{data['matchId']}/cue", json={"shot": "zoom"})
     assert response.status_code == 400
 

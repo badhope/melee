@@ -35,6 +35,7 @@
     <div class="evTabs" role="tablist" aria-label="Evaluation views" data-i18n-attr="aria-label:eval.tabAria">
       <button id="evTabBoard" class="evTab on" type="button" role="tab" aria-selected="true" aria-controls="evPanelBoard" data-i18n="eval.tabBoard">Leaderboard</button>
       <button id="evTabStudio" class="evTab" type="button" role="tab" aria-selected="false" aria-controls="evPanelStudio" tabindex="-1" data-i18n="eval.tabStudio">Eval studio</button>
+      <button id="evTabTracks" class="evTab" type="button" role="tab" aria-selected="false" aria-controls="evPanelTracks" tabindex="-1" data-i18n="eval.tabTracks">Tracks &amp; tasks</button>
     </div>
     <span id="evRoleHint" class="evRoleHint" role="status"></span>
   </div>
@@ -51,12 +52,46 @@
       </div>
     </div>
     <p class="evNote" data-i18n="eval.boardNote">Overall score is the mean of the best score on each of the 8 hard-suite tracks; untested tracks count as 0. Runs from older suites are excluded from the eval-v2 board.</p>
+    <div class="evBoardTools">
+      <label class="evSearchWrap">
+        <span data-i18n="eval.searchAria">Search models</span>
+        <input id="evBoardSearch" class="evInput evSearch" type="search" autocomplete="off" maxlength="80" placeholder="Search model, provider or model ID" data-i18n-attr="placeholder:eval.searchPh">
+      </label>
+      <label class="evSortWrap">
+        <span data-i18n="eval.sortAria">Sort leaderboard</span>
+        <select id="evBoardSort" class="evInput evSort">
+          <option value="overall" data-i18n="eval.sortOverall">Overall score</option>
+          <option value="coverage" data-i18n="eval.sortCoverage">Track coverage</option>
+          <option value="cost" data-i18n="eval.sortCost">Lowest cost</option>
+          <option value="latency" data-i18n="eval.sortLatency">Fastest run</option>
+          <option value="name" data-i18n="eval.sortName">Model name (A–Z)</option>
+        </select>
+      </label>
+      <button id="evBoardShare" class="evBtn ghost sm" type="button" data-i18n="eval.shareBoard">Copy board link</button>
+      <span id="evCompareTray" class="evCompareTray" role="status"></span>
+    </div>
     <div class="evBoardLayout">
       <div id="evBoardList" class="evBoardList" aria-live="polite"></div>
       <aside id="evProfile" class="evProfile" aria-live="polite">
         <div class="evProfileEmpty" data-i18n="eval.profileEmpty">Run or publish an evaluation to see the capability profile.</div>
       </aside>
     </div>
+    <section id="evCompare" class="evCompare" hidden aria-labelledby="evCompareTitle">
+      <div class="evCompareHead">
+        <div>
+          <p class="evEyebrow" data-i18n="eval.compareEyebrow">HEAD TO HEAD</p>
+          <h2 id="evCompareTitle" data-i18n="eval.compareTitle">Model comparison</h2>
+        </div>
+        <button id="evCompareClose" class="evBtn ghost sm" type="button" data-i18n="eval.compareClear">Clear comparison</button>
+      </div>
+      <div class="evCompareGrid">
+        <div class="evCompareRadarWrap">
+          <div class="evRadarWrap"><canvas id="evCompareRadar" role="img" aria-label="Model comparison radar"></canvas></div>
+          <div id="evCompareLegend" class="evCompareLegend"></div>
+        </div>
+        <div id="evCompareTable" class="evCompareTableWrap"></div>
+      </div>
+    </section>
   </section>
 
   <section id="evPanelStudio" class="evPanel" role="tabpanel" aria-labelledby="evTabStudio" hidden>
@@ -137,6 +172,19 @@
         </section>
       </div>
     </div>
+  </section>
+
+  <section id="evPanelTracks" class="evPanel" role="tabpanel" aria-labelledby="evTabTracks" hidden>
+    <div class="evSectionHead">
+      <div>
+        <p class="evEyebrow" data-i18n="eval.tasksEyebrow">BENCHMARK GUIDE</p>
+        <h2 data-i18n="eval.tasksTitle">What the 8 tracks test</h2>
+      </div>
+      <span id="evTasksCount" class="evBadge"></span>
+    </div>
+    <p class="evNote" data-i18n="eval.tasksNote">Browse every public task prompt in eval-v2: tracks, skills, verifiers, answer formats and multi-turn tool requirements. Hidden answers and verifier specs stay on the server.</p>
+    <div id="evTrackGuides" class="evTrackGuides"></div>
+    <div id="evTaskList" class="evTaskList" aria-live="polite"></div>
   </section>
 </main>
 <script type="module" src="./src/eval.js"></script>

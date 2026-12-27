@@ -2,7 +2,7 @@
 
 > 这是全团队唯一的信息锚点。基线版本以远程 `main` 已发布的提交为准；工作树里的未提交改动只能标为“进行中”，不能写成已交付。
 >
-> 远端基线：tag `v2.2.1`（`eval-v2` 榜单与工作台细节打磨；发布提交以 tag 为准，精确 hash 以 `git rev-parse v2.2.1` 为准）
+> 远端基线：tag `v2.3.0`（评测榜探索工具、3D 天空/PBR 材质与桌面物理；发布提交以 tag 为准，精确 hash 以 `git rev-parse v2.3.0` 为准）
 > 基线日期：2026-12-28
 > 维护规则：每次发版同时更新本文件、`CHANGELOG.md` 与 `services/match/version.py`；三处版本必须一致。
 
@@ -11,8 +11,8 @@
 | 项 | 当前值 | 说明 |
 |---|---|---|
 | 产品定位 | AI 原生可视化对抗观赛平台 | 不是模型排行榜，也不是通用评测集；核心是“一场对抗如何发生、为什么发生、教练能否改变它” |
-| 已发布版本 | `2.2.1` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v2.2.1` 已同步。Builds on 2.2.0 (hard `eval-v2`, 8 tracks / 31 tasks, 6 multi-turn environments, encrypted BYOK studio); 2.2.1 makes Code Reasoning visible across score strips, capability bars, radar and EN/ZH labels, fixes polling flicker/focus loss, latest-run boot detail, seed cap, legacy publish guard (400 + hidden button), admin/viewer ownership and read-only UX, and hardens `web_html_spec` gate-zero scoring, `json_close` partial credit, config-incident staging comparison and runner exception isolation. No Windows binary was rebuilt; the installer remains unsigned |
-| 工作树状态 | clean | 2.2.1 发布后工作树 clean |
+| 已发布版本 | `2.3.0` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v2.3.0` 已同步。Builds on 2.2.x (hard `eval-v2`, 8 tracks / 31 tasks, BYOK studio): 2.3.0 adds a Tracks & tasks tab, leaderboard search / server-side sort / copyable deep links, and an up-to-3-model comparison radar + best-cell table; adds 10 generated maps (equirectangular sky panorama + felt/wood/marble PBR sets; 22 maps ~2.68 MB) with PMREM sky reflections, plus spring/drop-bounce/shockwave physics with sub-stepped timing; fixes Web Coding focus-layout blanks, director ended-match read-only lock, and Embed SDK ready-queue/play semantics. No Windows binary was rebuilt; the installer remains unsigned |
+| 工作树状态 | clean | 2.3.0 发布后工作树 clean |
 | 运行时 | Python 3.12 / FastAPI / SQLite / SSE | 单进程可跑，Windows 安装包与 Linux 服务同一套代码 |
 | 前端 | 零构建静态页 + REST/SSE | `apps/web/` 直接挂服务根路径，无 npm 运行时依赖 |
 | 事件真相 | append-only event log | 直播、回放、战报、导播、OBS、嵌入页共用同一份事件流；引擎不决定画面 |
@@ -24,6 +24,7 @@
 | 1.19.1 gate | 1504 passed / 1 skipped | Lines 92.64%, branches 85.39%; UI audit 49/49 (Chromium; Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 20/0, acceptance 38/0 (34 games), resilience 15/0, frontend 54/54; ruff/bandit/licenses/contract/CVE/Docker passed |
 | 1.19.2 gate | 1509 passed / 1 skipped | Lines 92.64%, branches 85.39%; UI audit 49/49 (Chromium; Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 20/0, acceptance 38/0 (34 games), resilience 15/0, frontend 54/54; ruff/bandit/licenses/contract/CVE/Docker passed |
 | 1.19.3 gate | 1509 passed / 1 skipped | Lines 92.64%, branches 85.39%; UI audit 49/49 (Chromium; Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 20/0, acceptance 38/0 (34 games), resilience 15/0, frontend 54/54; ruff/bandit/licenses/contract/CVE/Docker passed |
+| 2.3.0 gate | 1578 passed / 1 skipped | Lines 92.82%, branches 86.04%; UI audit 49/49 (Chromium; Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 20/0, accessibility 0 problems across 9 pages, web gzip budget 254.6/720 KiB (html 25.2, css 35.3, js 194.1), acceptance 38/0 (35 games), resilience 15/0, frontend 60/60, visual regression 4 shots zero diff, installer template v2.3.0; ruff/bandit/licenses/contract/CVE(1 moderate)/Docker/installer passed; ALL GREEN (`/tmp/melee-verify-230.log`) |
 | 2.2.1 gate | 1575 passed / 1 skipped | Lines 92.78%, branches 85.95%; UI audit 49/49 (Chromium; Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 20/0, accessibility 0 problems across 9 pages, web gzip budget 242.5/720 KiB (html 24.6, css 34.1, js 183.8), acceptance 38/0 (35 games), resilience 15/0, frontend 54/54, visual regression 4 shots zero diff, installer template v2.2.1; ruff/bandit/licenses/contract/CVE/Docker/installer passed; ALL GREEN (`/tmp/melee-verify-221.log`) |
 | 2.2.0 gate | 1574 passed / 1 skipped | Lines 92.81%, branches 86.00%; UI audit 49/49 (Chromium; Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 20/0, accessibility 0 problems across 9 pages, web gzip budget 241.0/720 KiB, acceptance 38/0 (35 games), resilience 15/0, frontend 54/54, visual regression zero diff, installer template v2.2.0; ruff/bandit/licenses/contract/CVE/Docker/installer passed; ALL GREEN (`/tmp/melee-verify-220.log`) |
 | 2.1.0 gate | 1571 passed / 1 skipped | Lines 93.35%, branches 86.28%; UI audit 49/49 (Chromium; Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 20/0, accessibility 0 problems across 9 pages, web gzip budget 240.9/720 KiB, acceptance 38/0 (35 games), resilience 15/0, frontend 54/54, visual regression zero diff; ruff/bandit/licenses/contract/CVE/Docker/installer passed; ALL GREEN |
@@ -56,7 +57,15 @@
 
 ## 2. 已交付功能清单
 
-以远程 `v2.2.1` 为准。
+以远程 `v2.3.0` 为准。
+
+### 2.0.4 Eval board investigation tools, 3D sky/PBR materials & table physics (2.3.0)
+
+- Eval board (`eval.html` / `eval.js` / `eval.css` / i18n): third **Tracks & tasks** tab with 8 track guide cards and the 31 public prompts (filtered by track); leaderboard search (name/provider/model ID), server-side `sort` (`overall` / `coverage` / `cost` / `latency` / `name`, unknown → 400), copy-link deep links (`track`, `sort`, `model`), comparison rail for up to 3 models with multi-series Canvas radar, legend and 13-row metric table (overall, coverage, lowest cost, fastest task, track wins + 8 tracks, best cell highlighted, mobile swipe hint); keyboard tabs and preserved focus; EN/ZH keys.
+- 3D arena (`arena3d.js` / `arena3d-models.js` / `arena3d-textures.js` / `mini-stage.js` + `assets/arena/`): 10 new generated maps (2:1 2048×1024 equirectangular sky panorama; 1024² colour/normal/roughness sets for emerald felt, walnut wood and ivory marble; 22 maps total ~2.68 MB). Medium/high apply the sky panorama as a drifting blurred background + PMREM `scene.environment`; low and `?textures=off` keep procedural fallback. Materials cover platform tables, chess boards, Codenames grids, Coup table ring and pod cushions, plus the home/watch mini-stage.
+- Physics (`arena3d-physics.js`, Node tests): spring progress for piece moves and camera presets, drop-bounce on new pieces/tokens, landing shockwaves (cyan on moves, gold for dedicated-table updates), ≤33 ms sub-stepping for low-FPS real-time settle, `window.__arena3dDebug.physics`.
+- Interaction fixes: Web Coding focus layout always resolves a valid focused player (never blank with existing submissions or when toggling a focused card) and toggling a focused card returns to grid; director API exposes `status: live | ended`, director UI disables cut pushes on ended matches with a localized read-only notice; Embed SDK queues controls until `ready` and replays without double-shift, watch player exposes non-toggle `play()` / `pausePlayback()` and `setLang` updates `<html lang>`.
+- Contracts & tests: `test_halo_textures.py` expects 22 maps under a 3.2 MB budget and locks sky/PMREM/felt/wood/marble/physics wiring; evaluation tests 19 (new sort ordering + invalid-sort API test); `arena3d-physics.test.mjs` 4 tests, `player.test.mjs` 2 tests; Playwright eval desktop/mobile (320/390 px), 3D high/low physics and full-site interaction audit (director ended lock, Web Coding focus/modal, venues, home empty state, embed demo) passed.
 
 ### 2.0.3 eval-v2 leaderboard & studio polish (2.2.1)
 

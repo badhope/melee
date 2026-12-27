@@ -159,6 +159,18 @@ These are decisions, not backlog. Re-adding them needs a new rationale.
 
 ## Released
 
+### 2.3.0 — 2026-12-28
+
+**Eval board investigation tools + 3D sky/PBR materials + table physics (minor).**
+
+| Item | Acceptance | Result |
+|---|---|---|
+| Eval board exploration | Users can browse the task set and investigate models, not just read a ranking | Third **Tracks & tasks** tab (8 guides, 31 public prompts); leaderboard search, server-side sort (`overall`/`coverage`/`cost`/`latency`/`name`, unknown → 400), copyable deep links (`track`, `sort`, `model`), up-to-3-model compare rail with multi-series Canvas radar + best-cell table, mobile swipe hint |
+| 3D HD materials & sky | Tables and backdrop read as real materials; clear quality fallback | 10 new generated maps (2:1 2048×1024 sky + felt/wood/marble colour-normal-roughness 1024² sets; 22 maps ~2.68 MB); PMREM-reflected drifting sky on medium/high, procedural fallback on low / `?textures=off`; wired into tables, chess, Codenames, Coup cushions and home/watch mini-stage |
+| Physical feedback | Motion feels alive on landing, moving and camera cuts without slow-motion at low FPS | Pure `arena3d-physics.js` (springs, bounce, shockwave) + 4 Node tests; drop-bounce pieces, spring moves/camera, cyan/gold landing ripples, ≤33 ms sub-stepping; `__arena3dDebug.physics` |
+| Interaction fixes | No blank focus view, no raw 400 on ended-director cuts, reliable embed controls | Web Coding focus picks a valid player and toggles back to grid; director `status: ended` locks cuts with localized notice; Embed SDK ready-queue replay + non-toggle `play`/`pausePlayback`; 2 player Node tests |
+| Gate | Full tests green, docs synced | See the 2.3.0 row in PROJECT-BASELINE |
+
 ### 2.2.1 — 2026-12-28
 
 **`eval-v2` leaderboard and studio polish (patch).**

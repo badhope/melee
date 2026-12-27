@@ -67,7 +67,7 @@ Interactive environments execute **no model-authored code**, make **no network c
 
 4. Poll `GET /eval/runs/{runId}` for live progress and per-task results; a completed private run whose suite is the current `eval-v2` can be published with `POST /eval/runs/{runId}/publish` (older-suite runs are rejected with 400 and hide the publish action). UI polling skips DOM rebuilds while the snapshot signature is unchanged, and the latest run detail is loaded on boot.
 
-5. Read the public board: `GET /eval/leaderboard?track=cyber` (or `track=all`).
+5. Read the public board: `GET /eval/leaderboard?track=cyber` (or `track=all`), optionally with `sort=overall|coverage|cost|latency|name` (unknown values return 400).
 
 The worker executes runs from the durable queue (`run-eval`; included in default `MELEE_WORKER_KINDS`). Keys stay in the `eval_models` table (encrypted); queue payloads only contain `runId`.
 
@@ -77,6 +77,7 @@ The worker executes runs from the durable queue (`run-eval`; included in default
 - **Per-track score** = that track's best public `eval-v2` run score for the model. `attempts` shows how many runs tried that track.
 - **Overall score** = mean of the model's best scores across all **8** tracks; untested tracks count as **0**. Coverage is shown explicitly, so running only one easy task cannot top the board.
 - Tie-breaks: overall → coverage → lowest recorded cost (only when pricing was configured) → fastest total task latency → name.
+- **Sort modes:** `overall` (default: score, coverage, cost, latency, name), `coverage` (tracks covered desc), `cost` (lowest best cost first, unknown cost last), `latency` (fastest best task elapsed first), and `name` (A–Z). The response echoes `"sort"`; an unknown value is rejected with HTTP 400 (`未知排序`). The UI selector sends the chosen mode to the API; search filters by name, provider host or model ID in the browser.
 - Costs appear only if the model registration supplied input/output prices per million tokens; otherwise cost is `null` / `n/a`.
 - Entries show the declared model name, provider host (e.g. `api.example.com`, or `local-endpoint` for loopback) and provider model ID. **Model identity is BYOK / self-declared**; the platform proves it executed the run, not who owns the weights.
 
@@ -105,16 +106,17 @@ The worker executes runs from the durable queue (`run-eval`; included in default
 | GET | `/eval/runs` | read | Own runs (admin: all), newest first |
 | GET | `/eval/runs/{id}` | read (owner / admin / public completed) | Run summary, per-track summary, per-task results |
 | POST | `/eval/runs/{id}/publish` | write_eval (owner) | Publish a completed private run |
-| GET | `/eval/leaderboard?track=&limit=` | read | Public best-per-track aggregation + overall (current suite only) |
+| GET | `/eval/leaderboard?track=&limit=&sort=overall\|coverage\|cost\|latency\|name` | read | Public best-per-track aggregation + overall (current suite only); unknown `sort` or `track` → 400 |
 
 In token mode (`MELEE_AUTH=token`) protect `/eval` with a Bearer token; map tokens with `MELEE_TOKEN_ROLE_MAP` (`admin` / `director` / `coach` can write, `viewer` reads). The web page accepts `?token=…` like the other melee pages, without persisting it to `localStorage`.
 
 ## UI (`eval.html`)
 
 - Bright editorial default theme (dark supported via the shared theme switch).
-- **Leaderboard tab**: track chips, ranked entries, 8-segment per-track strip, selected model capability radar (Canvas, HiDPI, redraws on resize/theme), per-track bars, coverage/cost/latency tags.
+- **Leaderboard tab**: track chips, model search (name / provider / model ID), sort selector (`overall` / `coverage` / `cost` / `latency` / `name`), copy-link button (shareable deep link with `track`, `sort`, `model`), ranked entries with 8-segment per-track strip, selected model capability radar (Canvas, HiDPI, redraws on resize/theme), per-track bars, coverage/cost/latency tags. Each row has a compare button (up to 3 models); when 2–3 are selected a comparison panel opens with a multi-series Canvas radar, legend, and a 13-row metric table (overall score, coverage, lowest cost, fastest task, track wins, then all 8 tracks), highlighting the best cell per row and showing a horizontal-swipe hint under 640 px.
 - **Eval studio tab**: 4 numbered cards — connect model (saved list + encrypted add form + test), choose tracks/profile/seed/publish (quick shows 8 tasks), live run with progress bar/task-level collapsible results/publish action, own run history.
-- Bilingual EN/ZH dictionaries, keyboard-accessible controls, skip-link, reduced-motion rules, 390 px mobile layout without horizontal overflow.
+- **Tracks & tasks tab**: 8 track guide cards (focus, task count, response/verifier style) plus a task browser filtered by track; each public task card shows title, category, response format, single/multi-turn and tool requirement, points, and the public prompt (verifiers and answers never appear).
+- Bilingual EN/ZH dictionaries, keyboard-accessible controls (tabs support arrow keys, compare buttons preserve focus), skip-link, reduced-motion rules, 390 px mobile layout without horizontal overflow (320 px verified).
 
 ## Reproduce & test
 
@@ -124,7 +126,7 @@ python scripts/check_a11y.py
 python scripts/check_i18n.py
 ```
 
-The test suite (18 test functions) covers: 8-track / 31-task catalogue and quick-8 selection, seed-dependent dynamic flags, every verifier with good and bad answers (text-exact, integer, fraction, SQL, json_close partial credit, web_html_spec gates), SQL sandbox denials, all six interactive environments (golden scripts plus wrong-turn/cheat failure paths), multi-turn runner loops (invalid JSON, max turns, fatal/non-fatal errors, token summing), model protocol wire formats, encrypted-at-rest keys, SSRF rejection, full API flow against a local OpenAI-compatible fake provider including interactive tasks, token roles & owner isolation, leaderboard best-per-track/overall/attempts + suite isolation, frontend static contracts (8-track order, no fixed 7-column CSS, i18n keys), web gate zero-scoring, JSON extra-key/nested-leaf counting, legacy publish rejection, `owned` flags, config extra-field rejection and runner unexpected-exception isolation.
+The test suite (19 test functions) covers: 8-track / 31-task catalogue and quick-8 selection, seed-dependent dynamic flags, every verifier with good and bad answers (text-exact, integer, fraction, SQL, json_close partial credit, web_html_spec gates), SQL sandbox denials, all six interactive environments (golden scripts plus wrong-turn/cheat failure paths), multi-turn runner loops (invalid JSON, max turns, fatal/non-fatal errors, token summing), model protocol wire formats, encrypted-at-rest keys, SSRF rejection, full API flow against a local OpenAI-compatible fake provider including interactive tasks, token roles & owner isolation, leaderboard best-per-track/overall/attempts + suite isolation and all five sort modes/API validation, frontend static contracts (8-track order, search/sort/share/compare/tracks-tab markers, no fixed 7-column CSS, i18n keys), web gate zero-scoring, JSON extra-key/nested-leaf counting, legacy publish rejection, `owned` flags, config extra-field rejection and runner unexpected-exception isolation.
 
 ## Known limits
 

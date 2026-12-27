@@ -200,18 +200,22 @@ function addStageDisc(group, radius, css) {
 }
 
 function addTable(group, radius, css) {
-  const rail = new THREE.Mesh(
-    new THREE.CylinderGeometry(radius, radius + 0.32, 0.32, 72),
-    new THREE.MeshStandardMaterial({ color: css('--a3-table-rail'), metalness: 0.55, roughness: 0.4 }),
-  )
+  const railMat = new THREE.MeshStandardMaterial({ color: css('--a3-table-rail'), metalness: 0.42, roughness: 0.46 })
+  applyArenaMaps(railMat, {
+    color: 'woodColor', normal: 'woodNormal', roughness: 'woodRough',
+    normalScale: 0.42, white: css('--a3-white'),
+  })
+  const rail = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius + 0.32, 0.32, 72), railMat)
   rail.position.y = -0.28
   rail.receiveShadow = true
   rail.castShadow = true
   group.add(rail)
-  const felt = new THREE.Mesh(
-    new THREE.CylinderGeometry(radius - 0.3, radius - 0.3, 0.08, 72),
-    new THREE.MeshStandardMaterial({ color: css('--a3-felt'), roughness: 0.93, metalness: 0.02 }),
-  )
+  const feltMat = new THREE.MeshStandardMaterial({ color: css('--a3-felt'), roughness: 0.93, metalness: 0.02 })
+  applyArenaMaps(feltMat, {
+    color: 'feltColor', normal: 'feltNormal', roughness: 'feltRough',
+    normalScale: 0.5, white: css('--a3-white'),
+  })
+  const felt = new THREE.Mesh(new THREE.CylinderGeometry(radius - 0.3, radius - 0.3, 0.08, 72), feltMat)
   felt.position.y = -0.1
   felt.receiveShadow = true
   group.add(felt)
@@ -382,10 +386,12 @@ function buildCodenames(group, model, { css }) {
   root.rotation.y = CAMERA_YAW
   group.add(root)
 
-  const slab = new THREE.Mesh(
-    new THREE.BoxGeometry(width, 0.34, depth),
-    new THREE.MeshStandardMaterial({ color: css('--a3-table-rail'), metalness: 0.55, roughness: 0.4 }),
-  )
+  const slabMat = new THREE.MeshStandardMaterial({ color: css('--a3-table-rail'), metalness: 0.42, roughness: 0.46 })
+  applyArenaMaps(slabMat, {
+    color: 'woodColor', normal: 'woodNormal', roughness: 'woodRough',
+    normalScale: 0.42, white: css('--a3-white'),
+  })
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(width, 0.34, depth), slabMat)
   slab.position.y = -0.26
   slab.receiveShadow = true
   root.add(slab)
@@ -396,10 +402,12 @@ function buildCodenames(group, model, { css }) {
   slabEdges.position.copy(slab.position)
   root.add(slabEdges)
 
-  const felt = new THREE.Mesh(
-    new THREE.BoxGeometry(width - 0.7, 0.1, depth - 0.7),
-    new THREE.MeshStandardMaterial({ color: css('--a3-felt'), roughness: 0.93, metalness: 0.02 }),
-  )
+  const feltMat = new THREE.MeshStandardMaterial({ color: css('--a3-felt'), roughness: 0.93, metalness: 0.02 })
+  applyArenaMaps(feltMat, {
+    color: 'feltColor', normal: 'feltNormal', roughness: 'feltRough',
+    normalScale: 0.5, white: css('--a3-white'),
+  })
+  const felt = new THREE.Mesh(new THREE.BoxGeometry(width - 0.7, 0.1, depth - 0.7), feltMat)
   felt.position.y = -0.05
   felt.receiveShadow = true
   root.add(felt)
@@ -2584,10 +2592,9 @@ export function createArenaPod({
   rim.rotation.x = HALF_PI
   rim.position.y = 0.22
   pod.add(rim)
-  const cushion = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.63, 0.7, 0.07, 32),
-    new THREE.MeshStandardMaterial({ color: css('--a3-pod'), metalness: 0.08, roughness: 0.8, emissive: teamObj, emissiveIntensity: dim ? 0.004 : 0.035 }),
-  )
+  const cushionMat = new THREE.MeshStandardMaterial({ color: css('--a3-pod'), metalness: 0.08, roughness: 0.8, emissive: teamObj, emissiveIntensity: dim ? 0.004 : 0.035 })
+  applyArenaMaps(cushionMat, { normal: 'feltNormal', roughness: 'feltRough', normalScale: 0.22 })
+  const cushion = new THREE.Mesh(new THREE.CylinderGeometry(0.63, 0.7, 0.07, 32), cushionMat)
   cushion.position.y = 0.405
   pod.add(cushion)
   const teamRing = new THREE.Mesh(

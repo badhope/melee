@@ -72,6 +72,9 @@ function scoreAwards() {
 function render() {
   const list = players()
   const subs = submissions()
+  if (layout === 'focus' && (!focusedPlayer || !list.includes(focusedPlayer))) {
+    focusedPlayer = subs[0]?.player || list[0] || null
+  }
   const byPlayer = new Map(subs.map((item) => [item.player, item]))
   const prompt = view.prompt
   el('wcMatch').textContent = matchId || '—'
@@ -154,8 +157,17 @@ function render() {
         </footer>`
       card.querySelector('.wcInspect').addEventListener('click', () => openModal(player))
       card.querySelector('.wcFocus').addEventListener('click', () => {
-        focusedPlayer = focusedPlayer === player ? null : player
-        if (focusedPlayer) layout = 'focus'
+        if (layout === 'focus') {
+          layout = 'grid'
+          el('wcLayoutGrid').classList.add('on')
+          el('wcLayoutFocus').classList.remove('on')
+          render()
+          return
+        }
+        focusedPlayer = player
+        layout = 'focus'
+        el('wcLayoutFocus').classList.add('on')
+        el('wcLayoutGrid').classList.remove('on')
         render()
       })
       grid.appendChild(card)
@@ -244,7 +256,16 @@ document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && !el('wcModal').hidden) closeModal()
 })
 el('wcLayoutGrid').addEventListener('click', () => { layout = 'grid'; el('wcLayoutGrid').classList.add('on'); el('wcLayoutFocus').classList.remove('on'); render() })
-el('wcLayoutFocus').addEventListener('click', () => { layout = 'focus'; el('wcLayoutFocus').classList.add('on'); el('wcLayoutGrid').classList.remove('on'); if (!submissions().length) { focusedPlayer = players()[0] || null } render() })
+el('wcLayoutFocus').addEventListener('click', () => {
+  layout = 'focus'
+  el('wcLayoutFocus').classList.add('on')
+  el('wcLayoutGrid').classList.remove('on')
+  const list = players()
+  if (!focusedPlayer || !list.includes(focusedPlayer)) {
+    focusedPlayer = submissions()[0]?.player || list[0] || null
+  }
+  render()
+})
 
 async function attach(id) {
   closeStream?.()

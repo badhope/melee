@@ -45,6 +45,10 @@
       if (!ALLOWED_CONTROL.includes(type)) return false
       const message = { source: 'melee-parent', version: VERSION, type: type, matchId: opts.matchId }
       if (payload && typeof payload === 'object') Object.assign(message, payload)
+      if (!ready) {
+        pending.push(message)
+        return true
+      }
       iframe.contentWindow.postMessage(message, origin)
       return true
     }
@@ -61,7 +65,10 @@
       if (data.matchId && data.matchId !== opts.matchId) return
       if (data.type === 'ready') {
         ready = true
-        while (pending.length) send(pending.shift().type, pending.shift())
+        while (pending.length) {
+          var queued = pending.shift()
+          iframe.contentWindow.postMessage(queued, origin)
+        }
         if (typeof opts.onReady === 'function') opts.onReady(data.payload || {})
       } else if (data.type === 'event') {
         if (typeof opts.onEvent === 'function') opts.onEvent(data.payload && data.payload.event)

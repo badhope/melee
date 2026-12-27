@@ -110,10 +110,19 @@ const player = createPlayer({
 const embedBridge = initEmbedBridge({
   getMatchId: () => currentMatchId,
   onControl: {
-    play: () => { player.play?.(); view = player.state.mode === 'live' ? view : replayView(events, player.state.cursor); render() },
-    pause: () => { player.pause(); render() },
+    play: () => {
+      player.play()
+      view = player.state.mode === 'live' ? view : replayView(events, player.state.cursor)
+      render()
+    },
+    pause: () => { player.pausePlayback(); render() },
     seek: (data) => { seekToEventSeq(data.eventSeq) },
-    setLang: (data) => { setLang(data.lang || 'en'); applyI18n(); render() },
+    setLang: (data) => {
+      setLang(data.lang === 'zh' ? 'zh' : 'en')
+      document.documentElement.lang = data.lang === 'zh' ? 'zh-CN' : 'en'
+      applyI18n()
+      render()
+    },
   },
 })
 const emitEmbedEvent = (event) => {
@@ -328,7 +337,7 @@ function seekToEventSeq(seq) {
     // Out-of-range links safely clamp to the nearest available event.
     index = wanted <= events[0].seq ? 0 : events.length - 1
   }
-  player.pause()
+  player.pausePlayback()
   player.seek(index + 1)
   timeline = buildTimeline(events)
   render()

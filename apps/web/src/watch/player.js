@@ -53,6 +53,7 @@ export function createPlayer({ getEvents, render, onChange } = {}) {
       state.dismissedEnd = false
       notify()
     },
+    /** UI 暂停按钮：在播放/暂停之间切换；进入回放时停在当前最新一帧。 */
     pause() {
       if (state.mode === 'live') {
         state.mode = 'replay'
@@ -61,6 +62,22 @@ export function createPlayer({ getEvents, render, onChange } = {}) {
       state.playing = !state.playing
       notify()
       return state.playing
+    },
+    /** 外部 SDK 语义：明确开始/恢复播放，不切换当前状态。 */
+    play() {
+      state.playing = true
+      notify()
+      return true
+    },
+    /** 外部 SDK 语义：明确暂停，不因为当前已暂停而反向恢复。 */
+    pausePlayback() {
+      if (state.mode === 'live') {
+        state.mode = 'replay'
+        state.cursor = events().length
+      }
+      state.playing = false
+      notify()
+      return false
     },
     seek(position) {
       state.mode = 'replay'

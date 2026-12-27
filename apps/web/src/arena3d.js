@@ -13,7 +13,8 @@ import { buildArenaScene } from './arena3d-scenes.js'
 import { buildSpecialScene, clearSpriteCache, createArenaPod, CAMERA_YAW, SPECIAL_FOCUS_Y, SPECIAL_SCENE_SIZES, setModelTextureScale, spriteCacheStats } from './arena3d-models.js'
 import { applyStagePack, fetchStagePack, stageFromQuery } from './stage-pack.js'
 import { createHaloArena } from './arena3d-arena.js'
-import { loadArenaTexturePack, setArenaTexturePack, setArenaTextureLevel, arenaTextureStatus } from './arena3d-textures.js'
+import { loadArenaTexturePack, setArenaTexturePack, setArenaTextureLevel, arenaTextureStatus, applyArenaMaps } from './arena3d-textures.js'
+import { createSpring, stepSpring, springSettled, createBounce, stepBounce, createShockwave, stepShockwave } from './arena3d-physics.js'
 import { QUALITY_MODES, normalizeQualityMode, qualityEnvFromBrowser, qualitySettings, resolveQuality } from './arena3d-quality.js'
 
 installFatalHandlers()
@@ -51,6 +52,14 @@ let specialGroup = null
 let arenaShell = null
 let arenaTexturePack = null
 let arenaTextureLoadMs = 0
+let arenaEnvTexture = null
+let arenaPmrem = null
+let backdropState = { active: false, mode: 'off' }
+const activeBouncers = new Set()
+const shockwavePool = []
+let shockwaves = []
+let fxGroup = null
+let lastFrameAt = 0
 const seatAnchors = new Map()
 let focusedSeatIndex = null
 let playerSeatMap = []
@@ -173,6 +182,21 @@ function initThree() {
   scene.add(podGroup)
   specialGroup = new THREE.Group()
   scene.add(specialGroup)
+  fxGroup = new THREE.Group()
+  fxGroup.name = 'arena-fx'
+  scene.add(fxGroup)
+  const ringGeo = new THREE.RingGeometry(0.62, 0.78, 64)
+  for (let i = 0; i < 5; i += 1) {
+    const mesh = new THREE.Mesh(
+      ringGeo,
+      new THREE.MeshBasicMaterial({ color: css('--a3-cyan'), transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }),
+    )
+    mesh.rotation.x = -Math.PI / 2
+    mesh.position.y = 0.04
+    mesh.visible = false
+    fxGroup.add(mesh)
+    shockwavePool.push(mesh)
+  }
 
   controls = new OrbitControls(camera, renderer.domElement)
   controls.enableDamping = true
@@ -237,6 +261,18 @@ function disposeArena() {
     })
   }
   clearSpriteCache()
+  activeBouncers.clear()
+  for (const mesh of shockwavePool) { if (mesh?.parent) mesh.parent.remove(mesh) }
+  shockwaves = []
+  arenaEnvTexture?.dispose?.()
+  arenaEnvTexture = null
+  arenaPmrem?.dispose?.()
+  arenaPmrem = null
+  backdropState = { active: false, mode: 'off' }
+  if (scene) {
+    scene.environment = null
+    scene.background = null
+  }
   arenaShell?.dispose?.()
   arenaShell = null
   renderer?.dispose?.()
@@ -320,6 +356,7 @@ function applyRenderQuality(mode, { persist = true, rebuild = true } = {}) {
   }
   setModelTextureScale(qualityProfile.textureScale)
   setArenaTextureLevel(qualityLevel)
+  applyArenaBackdrop()
   if (stageHost) {
     stageHost.dataset.quality = qualityLevel
     stageHost.dataset.qualityMode = qualityMode
@@ -340,6 +377,39 @@ function applyRenderQuality(mode, { persist = true, rebuild = true } = {}) {
     lastBoardKey = ''
     mountArenaShell()
     sync()
+  }
+}
+
+/**
+ * 夜空全景背景 + PMREM 环境反射：medium/high 使用生成的 2:1 全景图，
+ * 让黄铜、玻璃与选手舱反射真实天光；low 或关闭贴图时回退 CSS 渐变保持轻量。
+ */
+function applyArenaBackdrop() {
+  if (!scene) return
+  const sky = arenaTexturePack?.skyPanorama || null
+  if (!sky || texturesDisabled || qualityLevel === 'low') {
+    scene.background = null
+    scene.environment = null
+    backdropState = { active: false, mode: 'off' }
+    return
+  }
+  scene.background = sky
+  scene.backgroundBlurriness = 0.04
+  scene.backgroundIntensity = 0.82
+  if (renderer && THREE.PMREMGenerator) {
+    try {
+      if (!arenaPmrem) arenaPmrem = new THREE.PMREMGenerator(renderer)
+      const target = arenaPmrem.fromEquirectangular(sky)
+      arenaEnvTexture?.dispose?.()
+      arenaEnvTexture = target.texture
+      scene.environment = arenaEnvTexture
+      scene.environmentIntensity = 0.55
+      backdropState = { active: true, mode: 'sky+pmrem' }
+    } catch {
+      backdropState = { active: true, mode: 'sky' }
+    }
+  } else {
+    backdropState = { active: true, mode: 'sky' }
   }
 }
 
@@ -388,6 +458,14 @@ function exposeDebugApi() {
     },
     get textures() {
       return { ...arenaTextureStatus(), loadMs: arenaTextureLoadMs }
+    },
+    get physics() {
+      return {
+        bouncers: activeBouncers.size,
+        shockwaves: shockwaves.length,
+        cameraSpring: Boolean(cameraTween),
+        backdrop: backdropState,
+      }
     },
     get lifecycle() {
       return { disposed, paused: rafPaused, touchPointers: touchPointers.size, stage: arenaStagePack?.id || 'default' }
@@ -480,6 +558,7 @@ async function loadMatch() {
     }
     arenaTextureLoadMs = Math.round(performance.now() - textureStart)
     setArenaTexturePack(arenaTexturePack, qualityLevel)
+    applyArenaBackdrop()
     mountArenaShell()
     loading = false
     sync()
@@ -616,6 +695,8 @@ function rebuildSpecial(model) {
     })
   }
   markShadowsDirty()
+  // 同一桌赛制在直播中每步都会重建道具：在桌心扩散一圈轻量冲击波纹，提示状态变化。
+  if (!kindChanged) spawnShockwave(0, 0, 1.15, css('--a3-gold'))
   // 同一桌赛制在直播中每步都会重建道具，但镜头不能跟着每步弹回广播位。
   if (kindChanged) setCameraPreset('broadcast', true)
 }
@@ -968,14 +1049,16 @@ function setBoard(board) {
         used.add(matched.key)
         matched.group.userData.glyph = glyph
         nextMap.set(key, matched.group)
-        tweenPosition(matched.group, new THREE.Vector3(originX + c * cell, 0, originZ + r * cell), 620)
+        const target = new THREE.Vector3(originX + c * cell, 0, originZ + r * cell)
+        tweenPosition(matched.group, target, 620, () => spawnShockwave(target.x, target.z, 0.8, css('--a3-cyan')))
         continue
       }
       const group = makePiece(glyph, cell)
-      group.position.set(originX + c * cell, 0, originZ + r * cell)
+      group.position.set(originX + c * cell, 0.72, originZ + r * cell)
       group.scale.setScalar(0.01)
       pieceLayer.add(group)
       tweenScale(group, 1, 440)
+      attachBounce(group, { y: 0.72, vy: 0, gravity: -12.5, restitution: 0.34 })
       nextMap.set(key, group)
     }
   }
@@ -1033,7 +1116,15 @@ function rebuildBoard(rows, cols) {
 
   const tileGeo = new THREE.BoxGeometry(cell * 0.96, 0.12, cell * 0.96)
   const lightMat = new THREE.MeshStandardMaterial({ color: css('--a3-board-light'), roughness: 0.7, metalness: 0.05 })
+  applyArenaMaps(lightMat, {
+    color: 'marbleColor', normal: 'marbleNormal', roughness: 'marbleRough',
+    normalScale: 0.2, white: css('--a3-white'),
+  })
   const darkMat = new THREE.MeshStandardMaterial({ color: css('--a3-board-dark'), roughness: 0.72, metalness: 0.12 })
+  applyArenaMaps(darkMat, {
+    color: 'floorColor', normal: 'floorNormal', roughness: 'floorRough',
+    normalScale: 0.26, white: css('--a3-white'),
+  })
   // 8×8 棋盘 64 块格砖如果各建一个 Mesh 就是 64 次 draw call；
   // 按深浅色归成两个 InstancedMesh（2 次 draw call），把预算留给棋子和转播。
   const tileBuckets = [[], []]
@@ -1061,10 +1152,12 @@ function rebuildBoard(rows, cols) {
     scene.add(stageGroup)
   }
   clearGroup(stageGroup)
-  const disc = new THREE.Mesh(
-    new THREE.CylinderGeometry(boardRadius + 1.4, boardRadius + 1.7, 0.42, 72),
-    new THREE.MeshStandardMaterial({ color: css('--a3-stage'), metalness: 0.5, roughness: 0.42 }),
-  )
+  const discMat = new THREE.MeshStandardMaterial({ color: css('--a3-stage'), metalness: 0.5, roughness: 0.42 })
+  applyArenaMaps(discMat, {
+    color: 'floorColor', normal: 'floorNormal', roughness: 'floorRough',
+    normalScale: 0.22, white: css('--a3-white'),
+  })
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(boardRadius + 1.4, boardRadius + 1.7, 0.42, 72), discMat)
   disc.position.y = -0.33
   disc.receiveShadow = true
   stageGroup.add(disc)
@@ -1223,43 +1316,135 @@ function textSprite(text, { color = '#fff', height = 0.5, maxWidth = 2.4, font =
   return sprite
 }
 
-function tweenPosition(group, to, ms) {
+function attachBounce(node, { y = 0, vy = 0, gravity = -12, restitution = 0.35 } = {}) {
+  if (!node) return
+  node.userData.bounce = createBounce({ y, vy, floor: 0, gravity, restitution })
+  activeBouncers.add(node)
+}
+
+function spawnShockwave(x, z, strength = 1, color = null) {
+  if (!shockwavePool.length) return
+  const mesh = shockwavePool.find((item) => !item.visible)
+  if (!mesh) return
+  mesh.visible = true
+  mesh.position.set(x, 0.045, z)
+  mesh.scale.setScalar(0.55)
+  mesh.material.color.set(color || css('--a3-cyan'))
+  mesh.material.opacity = 0.5
+  const wave = createShockwave({ duration: 0.72, maxScale: Math.max(0.8, 2.25 * strength), alpha: 0.5 })
+  shockwaves.push({ mesh, wave })
+}
+
+function tweenPosition(group, to, ms = 620, done = null) {
   const from = group.position.clone()
-  if (from.distanceTo(to) < 0.001) return
-  tweens.push({ group, kind: 'pos', from, to, start: performance.now(), ms, ease: easeOutCubic })
+  if (Math.hypot(from.x - to.x, from.z - to.z) < 0.001) {
+    done?.()
+    return
+  }
+  for (let i = tweens.length - 1; i >= 0; i -= 1) {
+    if (tweens[i].group === group && tweens[i].kind === 'pos') tweens.splice(i, 1)
+  }
+  // 弹簧而不是固定缓动：落子就位时会带一点自然的过冲再回弹。
+  tweens.push({
+    group,
+    kind: 'pos',
+    spring: createSpring({ value: 0, target: 1, stiffness: 170, damping: 15 }),
+    from,
+    to,
+    done,
+  })
 }
 
-function tweenScale(group, to, ms, done) {
+function tweenScale(group, to, ms = 440, done = null) {
   const from = group.scale.x || 1
-  tweens.push({ group, kind: 'scale', from, to, start: performance.now(), ms, done, ease: easeOutCubic })
+  if (Math.abs(from - to) < 0.001) {
+    done?.()
+    return
+  }
+  for (let i = tweens.length - 1; i >= 0; i -= 1) {
+    if (tweens[i].group === group && tweens[i].kind === 'scale') tweens.splice(i, 1)
+  }
+  tweens.push({
+    group,
+    kind: 'scale',
+    spring: createSpring({ value: 0, target: 1, stiffness: 230, damping: 14 }),
+    from,
+    to,
+    done,
+  })
 }
 
-function easeOutCubic(x) {
-  return 1 - (1 - x) ** 3
-}
-
-function loop() {
-  const now = performance.now()
+function stepArenaPhysics(dt) {
   for (let i = tweens.length - 1; i >= 0; i -= 1) {
     const item = tweens[i]
-    const t = Math.min(1, (now - item.start) / item.ms)
-    const e = item.ease(t)
-    if (item.kind === 'pos') item.group.position.lerpVectors(item.from, item.to, e)
-    else item.group.scale.setScalar(item.from + (item.to - item.from) * e)
-    if (t >= 1) {
+    const p = stepSpring(item.spring, 1, dt)
+    if (item.kind === 'pos') {
+      item.group.position.x = item.from.x + (item.to.x - item.from.x) * p
+      item.group.position.z = item.from.z + (item.to.z - item.from.z) * p
+    } else {
+      item.group.scale.setScalar(Math.max(0.001, item.from + (item.to - item.from) * p))
+    }
+    if (springSettled(item.spring, 0.004, 0.03)) {
+      if (item.kind === 'pos') {
+        item.group.position.x = item.to.x
+        item.group.position.z = item.to.z
+      } else {
+        item.group.scale.setScalar(item.to)
+      }
       tweens.splice(i, 1)
       item.done?.()
     }
   }
+  for (const node of [...activeBouncers]) {
+    const body = node.userData?.bounce
+    if (!body || !node.parent) {
+      activeBouncers.delete(node)
+      continue
+    }
+    const result = stepBounce(body, dt)
+    node.position.y = body.y
+    if (result.impact) {
+      spawnShockwave(node.position.x, node.position.z, 0.9, css('--a3-cyan'))
+      markShadowsDirty()
+    }
+    if (result.resting) {
+      node.position.y = 0
+      activeBouncers.delete(node)
+      delete node.userData.bounce
+    }
+  }
+  for (let i = shockwaves.length - 1; i >= 0; i -= 1) {
+    const item = shockwaves[i]
+    const result = stepShockwave(item.wave, dt)
+    item.mesh.scale.setScalar(result.scale)
+    item.mesh.material.opacity = result.opacity
+    if (result.done) {
+      item.mesh.visible = false
+      shockwaves.splice(i, 1)
+    }
+  }
+  stepCameraTween(dt)
+}
+
+function loop() {
+  const now = performance.now()
+  const rawDt = lastFrameAt ? Math.max(0.001, Math.min(0.25, (now - lastFrameAt) / 1000)) : 0.016
+  lastFrameAt = now
+  // 软件渲染/低帧率时用子步推进物理，落子回弹和镜头弹簧不会因为掉帧变成慢动作。
+  const steps = Math.max(1, Math.ceil(rawDt / 0.033))
+  const stepDt = rawDt / steps
+  for (let i = 0; i < steps; i += 1) stepArenaPhysics(stepDt)
   arenaShell?.update(now)
+  if (backdropState.active && scene?.backgroundRotation) {
+    scene.backgroundRotation.y = (now * 0.000004) % (Math.PI * 2)
+  }
   const seconds = now * 0.001
   for (const item of specialSpinners) {
     item.node.rotation.y = item.baseRot + seconds * (item.speed || 0)
     if (item.bob) item.node.position.y = item.baseY + Math.sin(seconds * (item.bobSpeed || 1) + (item.phase || 0)) * item.bob
   }
-  stepCameraTween(now)
   controls?.update()
-  if (tweens.length && qualityProfile.shadows) renderer.shadowMap.needsUpdate = true
+  if ((tweens.length || activeBouncers.size || shockwaves.length) && qualityProfile.shadows) renderer.shadowMap.needsUpdate = true
   renderer?.render(scene, camera)
 }
 
@@ -1376,22 +1561,30 @@ function tweenCamera(to, target) {
     to: to.clone(),
     fromTarget: controls.target.clone(),
     toTarget: target.clone(),
-    start: performance.now(),
-    ms: 620,
+    posSpring: createSpring({ value: 0, target: 1, stiffness: 120, damping: 21 }),
+    targetSpring: createSpring({ value: 0, target: 1, stiffness: 120, damping: 21 }),
   }
 }
 
-function stepCameraTween(now) {
+function stepCameraTween(dt = 0.016) {
   if (!cameraTween || cameraTween.token !== cameraTweenToken) {
     cameraTween = null
     return
   }
-  const t = Math.min(1, (now - cameraTween.start) / cameraTween.ms)
-  const e = easeOutCubic(t)
-  camera.position.lerpVectors(cameraTween.from, cameraTween.to, e)
-  controls.target.lerpVectors(cameraTween.fromTarget, cameraTween.toTarget, e)
-  if (t >= 1) cameraTween = null
+  const p = stepSpring(cameraTween.posSpring, 1, dt)
+  const t = stepSpring(cameraTween.targetSpring, 1, dt)
+  camera.position.lerpVectors(cameraTween.from, cameraTween.to, p)
+  controls.target.lerpVectors(cameraTween.fromTarget, cameraTween.toTarget, t)
+  if (
+    springSettled(cameraTween.posSpring, 0.0005, 0.01)
+    && springSettled(cameraTween.targetSpring, 0.0005, 0.01)
+  ) {
+    camera.position.copy(cameraTween.to)
+    controls.target.copy(cameraTween.toTarget)
+    cameraTween = null
+  }
 }
+
 function renderPlayerList() {
   const box = el('a3Players')
   if (!box) return

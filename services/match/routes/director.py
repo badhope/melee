@@ -25,6 +25,7 @@ async def director_state(match_id: str, request: Request) -> dict[str, Any]:
     events = events_of(db_path, match_id)
     return {
         "matchId": match_id,
+        "status": "ended" if any(event.get("type") == "match.ended" for event in events) else "live",
         "eventCount": len(events),
         "cues": auto_cue_summary(db_path, match_id),
         "recent": recent_cues(db_path, match_id),

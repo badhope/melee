@@ -289,12 +289,16 @@ async def eval_leaderboard(
     request: Request,
     track: str = Query(default="all"),
     limit: int = Query(default=50, ge=1, le=200),
+    sort: str = Query(default="overall"),
 ) -> dict[str, Any]:
     guard(request, "read")
     selected = None if track in {"", "all"} else track
     if selected is not None and selected not in TRACK_BY_ID:
         raise HTTPException(status_code=400, detail=f"未知赛道：{selected}")
-    board = store.leaderboard(db_path_of(request), track=selected, limit=limit)
+    order = (sort or "overall").strip().lower()
+    if order not in store.LEADERBOARD_SORTS:
+        raise HTTPException(status_code=400, detail=f"未知排序：{sort}")
+    board = store.leaderboard(db_path_of(request), track=selected, limit=limit, sort=order)
     board["tracks"] = [
         {"id": item["id"], "name": item["name"], "nameEn": item["nameEn"], "icon": item["icon"]}
         for item in TRACKS

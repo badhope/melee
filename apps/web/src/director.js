@@ -14,6 +14,7 @@ const SHOTS = ['wide', 'close', 'thought', 'reveal', 'slowmo']
 let currentMatch = ''
 let selectedShot = 'wide'
 let timer = null
+let directorEnded = false
 
 function setStatus(message, kind = '') {
   const node = el('status')
@@ -85,8 +86,21 @@ function highlightShot(shot) {
   })
 }
 
+function syncDirectorLock(ended, { announce = false } = {}) {
+  const wasEnded = directorEnded
+  directorEnded = Boolean(ended)
+  const push = el('push')
+  if (push) {
+    push.disabled = directorEnded
+    push.setAttribute('aria-disabled', String(directorEnded))
+  }
+  if (directorEnded && announce && !wasEnded) setStatus(t('director.matchEnded'), 'bad')
+  if (!directorEnded && wasEnded && announce) setStatus(t('director.connectedAuto'))
+}
+
 async function openMatch(matchId) {
   currentMatch = matchId
+  syncDirectorLock(false)
   el('matchId').value = matchId
   el('btnWatch').href = `watch.html?match=${encodeURIComponent(matchId)}`
   // 从 URL 直接打开的比赛可能还没出现在"正在直播"列表里（worker 刚领取），
@@ -140,6 +154,7 @@ async function refreshDirector() {
       el('log'),
     )
     setConn(t('director.connectedAuto'), 'ok')
+    syncDirectorLock(data.status === 'ended', { announce: true })
   } catch (error) {
     setStatus(t('director.refreshFailed', { error: error.message || error }), 'bad')
   }
@@ -148,6 +163,10 @@ async function refreshDirector() {
 async function pushCue() {
   if (!currentMatch) {
     setStatus(t('director.pickFirst'), 'bad')
+    return
+  }
+  if (directorEnded) {
+    setStatus(t('director.matchEnded'), 'bad')
     return
   }
   const body = {

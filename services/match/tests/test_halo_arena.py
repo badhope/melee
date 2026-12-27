@@ -51,9 +51,13 @@ def test_arena3d_wires_halo_shell_fx_and_in_loop_camera_tween():
     assert "arenaShell = createHaloArena({ css, quality: qualityLevel, textures: arenaTexturePack })" in js
     assert "mountArenaShell()" in js
     assert "arenaShell?.update(now)" in js
-    assert "stepCameraTween(now)" in js
+    assert "stepCameraTween(dt)" in js
     assert "stepCameraTween" in js and "cameraTween = {" in js
-    # 渲染循环内推进镜头补间，避免后台/限帧时独立 rAF 不触发。
+    # 2.3 起镜头切换走欠阻尼弹簧进度，仍在渲染循环内推进。
+    assert "posSpring: createSpring({ value: 0, target: 1, stiffness: 120, damping: 21 })" in js
+    assert "targetSpring: createSpring({ value: 0, target: 1, stiffness: 120, damping: 21 })" in js
+    assert "stepSpring(cameraTween.posSpring, 1, dt)" in js
+    assert "springSettled(cameraTween.posSpring" in js
     assert "requestAnimationFrame(animate)" not in js
     # Coup 专用桌台注册座位世界锚点，供追光/思考流/座位聚焦使用。
     assert "registerSeat: (index, world) => seatAnchors.set(index, world.clone())" in js

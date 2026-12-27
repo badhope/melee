@@ -853,7 +853,11 @@ def test_eval_frontend_static_contract():
     html = (root / "apps/web/eval.html").read_text(encoding="utf-8")
     js = (root / "apps/web/src/eval.js").read_text(encoding="utf-8")
     css = (root / "apps/web/eval.css").read_text(encoding="utf-8")
-    for marker in ("eval.js", "eval.css", 'id="main"', "skip-link", "aria-live", "evModelForm", "evSuiteProfile", "evTrackPick"):
+    for marker in (
+        "eval.js", "eval.css", 'id="main"', "skip-link", "aria-live", "evModelForm", "evSuiteProfile", "evTrackPick",
+        "evTabBoard", "evTabStudio", "evTabTracks", "evBoardSearch", "evBoardSort", "evBoardShare",
+        "evCompareTray", "evCompare", "evCompareRadar", "evPanelTracks", "evTrackGuides", "evTaskList",
+    ):
         assert marker in html, marker
     assert "evRadarCanvas" in js and "drawRadar" in js
     assert "innerHTML" not in js, "user/model text must never be rendered with innerHTML"
@@ -861,6 +865,14 @@ def test_eval_frontend_static_contract():
         assert path in js, path
     assert "Math.min(1, track.taskCount)" in js and "trackCount: 8" in js
     assert "['cyber', 'code', 'web', 'sql', 'data', 'agent', 'math', 'office']" in js
+    for marker in (
+        "evBoardSort", "evBoardSearch", "evBoardShare", "evCompareTray", "evCompare",
+        "evCompareRadar", "evCompareTable", "evTaskList", "evTrackGuides", "evPanelTracks",
+        "BOARD_SORTS", "selectedCompareEntries", "drawCompareRadar", "shareBoard",
+        "history.replaceState", "navigator.clipboard", "compareKeys.size >= 3",
+    ):
+        assert marker in js, marker
+    assert "aria-pressed" in js
     assert "runSignature" in js and "renderedRunSignature" in js and "applyWriteAccess" in js and "showInitError" in js
     assert "grid-auto-flow: column" in css and "repeat(7" not in css
     assert "evTabsBar" in html and 'id="evRoleHint" class="evRoleHint" role="status"' in html
@@ -879,5 +891,7 @@ def test_eval_frontend_static_contract():
         "eval.trackShort.code", "eval.roleWriterHint", "eval.seedInvalid", "eval.legacySuite",
         "eval.resultSkipped", "eval.protocolOpenai", "eval.kpiAria", "eval.tabAria",
     ):
+        assert i18n.count(f"'{key}'") == 2, key
+    for key in ("eval.tabTracks", "eval.searchPh", "eval.sortName", "eval.compareTitle", "eval.tasksTitle", "eval.shareCopied", "eval.clearSearch"):
         assert i18n.count(f"'{key}'") == 2, key
     assert "Seven-track" not in i18n and "七赛道" not in i18n

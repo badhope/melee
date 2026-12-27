@@ -4,6 +4,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 The full history, including the early 0.x builds, lives in the [Chinese archive](docs/zh-CN/CHANGELOG.md). This file keeps the releases a reader is most likely to care about.
 
+## [2.3.0] — 2026-12-28
+
+### Added — Eval board investigation tools, 3D sky/PBR materials and physical feedback
+
+- **Eval board exploration:** a third **Tracks & tasks** tab lists all 8 track guides and the 31 public task prompts (category, response format, single/multi-turn tool requirement, points). The leaderboard adds model/provider/model-ID search, server-side sorting (`overall`, `coverage`, `cost`, `latency`, `name`; `GET /eval/leaderboard?sort=` validates and rejects unknown values with 400), copyable deep links (`track`, `sort`, `model`), and a comparison rail for up to 3 models with a multi-series Canvas radar and a metric-by-metric table (overall score, coverage, lowest cost, fastest task, track wins, all 8 tracks; each row's best cell is highlighted, with a mobile horizontal-swipe hint).
+- **3D arena sky and PBR materials:** ten generated maps added under `apps/web/assets/arena/` — a 2:1 2048×1024 sky panorama plus 1024² colour/normal/roughness sets for emerald felt, walnut wood and ivory marble (22 maps, ~2.68 MB total). Medium/high quality renders the equirectangular sky as a blurred background with PMREM environment reflections and slow rotation; low quality or `?textures=off` keeps the procedural fallback. Platform tables, chess boards, Codenames grid, Coup table ring and pod cushions use the new materials, as do the home and watch mini-stages.
+- **Table physical feedback:** new pure module `arena3d-physics.js` (spring, drop bounce, shockwave) with Node tests. Pieces and tokens drop-bounce onto the table, moves and camera presets use under-damped springs, landings emit cyan ripple rings (gold for dedicated-table state updates), and physics is sub-stepped (≤ 33 ms) so low-FPS software WebGL still settles in real time; `window.__arena3dDebug.physics` exposes `bouncers`, `shockwaves`, `cameraSpring` and `backdrop`.
+- **UX fixes:** Web Coding focus layout no longer goes blank when submissions already exist or when the focused card's button is toggled (it always chooses a valid player, and toggling a focused card returns to the grid); the director page consumes the new `status: live | ended` field from `GET /director/{id}`, disables camera cuts on ended matches and shows a localized read-only notice instead of a 400 console error; the Embed SDK queues control messages until `ready` and replays them without the old double-shift bug, and the watch player gains non-toggle `play()` / `pausePlayback()` while `setLang` updates `<html lang>`.
+- **Tests & verification:** evaluation tests expanded to 19 (sort-mode ordering and invalid-sort API tests), halo texture contract updated to 22 maps with sky/PMREM/felt/wood/marble/physics static assertions, new `arena3d-physics.test.mjs` (4 tests) and `player.test.mjs` (2 tests). Playwright checks cover the eval board on desktop and 320–390 px mobile, comparison radar/table, search/sort/share/tasks, high/low 3D quality, physics settle, and a full-site interaction audit (home filters/empty state, watch 3D pane/replay, season modal, director live cut and ended lock, admin, venues, Web Coding focus/modal, embed demo).
+- No Windows binary was rebuilt; the installer remains unsigned until a certificate is issued.
+
 ## [2.2.1] — 2026-12-28
 
 ### Fixed — `eval-v2` leaderboard & studio polish

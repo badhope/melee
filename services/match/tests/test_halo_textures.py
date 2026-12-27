@@ -26,6 +26,16 @@ EXPECTED = {
     "glass-roughness.jpg": (512, 512),
     "panel-etch.jpg": (512, 768),
     "panel-normal.jpg": (512, 768),
+    "sky-panorama.jpg": (2048, 1024),
+    "felt-color.jpg": (1024, 1024),
+    "felt-normal.jpg": (1024, 1024),
+    "felt-roughness.jpg": (1024, 1024),
+    "wood-color.jpg": (1024, 1024),
+    "wood-normal.jpg": (1024, 1024),
+    "wood-roughness.jpg": (1024, 1024),
+    "marble-color.jpg": (1024, 1024),
+    "marble-normal.jpg": (1024, 1024),
+    "marble-roughness.jpg": (1024, 1024),
 }
 
 
@@ -46,7 +56,7 @@ def test_halo_texture_pack_assets_exist_with_expected_dimensions_and_budget():
             assert im.mode in {"RGB", "L"}
         assert path.stat().st_size < 600_000, f"{name} 单张超过 600KB，影响加载"
         total += path.stat().st_size
-    assert total < 2_600_000, f"贴图包总计 {total} 字节，超出 2.5MB 预算"
+    assert total < 3_200_000, f"贴图包总计 {total} 字节，超出 3.2MB 预算"
 
 
 def test_halo_texture_module_declares_manifest_tiers_and_pbr_application():
@@ -66,11 +76,14 @@ def test_halo_texture_module_declares_manifest_tiers_and_pbr_application():
         "floorColor", "floorNormal", "floorRough", "floorAo",
         "glassEtch", "glassNormal", "glassRough",
         "panelEtch", "panelNormal",
+        "skyPanorama", "feltColor", "feltNormal", "feltRough",
+        "woodColor", "woodNormal", "woodRough",
+        "marbleColor", "marbleNormal", "marbleRough",
     ):
         assert f"{key}:" in src, f"manifest 缺少 {key}"
     for file_name in EXPECTED:
         assert file_name in src, f"manifest 未引用 {file_name}"
-    # low 档不应用任何贴图，medium 起才启用；高画质用全部 12 张。
+    # low 档不应用任何贴图，medium 起才启用；高画质用全部 22 张。
     assert "tier: 1" in src and "tier: 2" in src
     assert "tier: 0" not in src
     assert "SRGBColorSpace" in src and "NoColorSpace" in src
@@ -133,3 +146,38 @@ def test_halo_texture_assets_are_served_same_origin(client):
     # 贴图走同源静态文件，CSP 的 img-src 'self' 已覆盖，不需要放开外域。
     csp = client.get("/arena3d.html").headers["content-security-policy"]
     assert "img-src 'self' data:" in csp
+
+
+def test_arena_sky_backdrop_pbr_tables_and_physics_are_wired():
+    """v2.3：全景天空 + PMREM 环境、毛毡/木纹/大理石桌面贴图与弹簧/冲击波/落桌物理。"""
+    textures = read(SRC / "arena3d-textures.js")
+    for needle in (
+        "panoramic: true", "tile: true",
+        "EquirectangularReflectionMapping", "generateMipmaps = false",
+        "texture.repeat.set(2, 2)", "texture.anisotropy = 8",
+    ):
+        assert needle in textures, needle
+    models = read(SRC / "arena3d-models.js")
+    for needle in (
+        "color: 'woodColor', normal: 'woodNormal', roughness: 'woodRough'",
+        "color: 'feltColor', normal: 'feltNormal', roughness: 'feltRough'",
+        "normal: 'feltNormal', roughness: 'feltRough'",
+    ):
+        assert needle in models, needle
+    arena = read(SRC / "arena3d.js")
+    for needle in (
+        "new THREE.PMREMGenerator(renderer)",
+        "scene.background = sky",
+        "scene.environment = arenaEnvTexture",
+        "scene.backgroundRotation",
+        "stepArenaPhysics",
+        "createBounce", "createShockwave", "createSpring",
+        "from './arena3d-physics.js'",
+    ):
+        assert needle in arena, needle
+    physics = read(SRC / "arena3d-physics.js")
+    for fn in ("createSpring", "stepSpring", "springSettled", "createBounce", "stepBounce", "createShockwave", "stepShockwave"):
+        assert f"export function {fn}" in physics, fn
+    mini = read(SRC / "mini-stage.js")
+    for needle in ("felt-color.jpg", "wood-color.jpg", "sky-panorama.jpg", "PMREMGenerator", "EquirectangularReflectionMapping"):
+        assert needle in mini, needle

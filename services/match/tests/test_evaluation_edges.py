@@ -716,6 +716,10 @@ def test_eval_route_edges(tmp_path, monkeypatch):
         assert client.delete("/eval/models/em_missing").status_code == 404
         assert client.get("/eval/runs/er_missing").status_code == 404
         assert client.get("/eval/leaderboard?track=invalid").status_code == 400
+        bad_sort = client.get("/eval/leaderboard?sort=bogus")
+        assert bad_sort.status_code == 400 and "未知排序" in bad_sort.json()["detail"]
+        name_board = client.get("/eval/leaderboard?sort=name").json()
+        assert name_board["sort"] == "name" and name_board["entries"] == []
         model = client.post("/eval/models", json={
             "name": "Edge", "baseUrl": "http://127.0.0.1:1/v1", "model": "m", "apiKey": "sk-edge-secret",
         }).json()
@@ -809,3 +813,47 @@ def test_runner_unexpected_exception_isolation(tmp_path, monkeypatch):
     assert detail["status"] == "completed" and item["status"] == "done" and not item["passed"]
     assert item["detail"] == "环境验证异常：RuntimeError"
     reset_settings()
+
+
+def test_leaderboard_sort_modes_order_and_reject_unknown(tmp_path):
+    db = tmp_path / "sort.db"
+    tasks = {task.id: task for task in build_all_tasks(11)}
+    specs = [
+        # name, provider, task scores, elapsed_ms, cost_usd
+        ("Zulu", "z.example", {"cyber-reverse-vm": 1.0}, 400, 0.50),
+        ("Alpha", "a.example", {"math-urn-optimal-stop": 0.5}, 100, 0.01),
+        ("Beta", "b.example", {"cyber-reverse-vm": 0.25, "math-urn-optimal-stop": 0.75}, 700, 0.70),
+    ]
+    for name, provider, scores, elapsed, cost in specs:
+        model = store.create_model(
+            db, owner="alice", name=name, base_url=f"https://{provider}/v1", model=name.lower(),
+            protocol="openai", api_key_enc="enc:v1:x", key_fingerprint=name.lower(),
+        )
+        internal = store.get_model_internal(db, model["modelId"])
+        run = store.create_run(
+            db, owner="alice", model=internal,
+            tasks=[tasks[tid].snapshot() for tid in scores],
+            tracks=list(dict.fromkeys(tasks[tid].track for tid in scores)),
+            profile="quick", seed=11, suite_version="eval-v2", public=True,
+        )
+        for tid, score in scores.items():
+            store.save_result(
+                db, run["runId"], tid, status="done", score=score, passed=score >= 1.0,
+                elapsed_ms=elapsed, output="ok", check={"detail": "ok", "checks": []},
+                input_tokens=10, output_tokens=5, cost_usd=cost,
+            )
+        store.finish_run(db, run["runId"])
+
+    def names(sort: str) -> list[str]:
+        return [entry["name"] for entry in store.leaderboard(db, sort=sort)["entries"]]
+
+    assert store.leaderboard(db)["sort"] == "overall"
+    # Overall tie at 12.5 (Beta covers 2 tracks, Zulu 1) is broken by coverage.
+    assert names("overall") == ["Beta", "Zulu", "Alpha"]
+    assert names("coverage") == ["Beta", "Zulu", "Alpha"]
+    assert names("cost") == ["Alpha", "Zulu", "Beta"]
+    assert names("latency") == ["Alpha", "Zulu", "Beta"]
+    assert names("name") == ["Alpha", "Beta", "Zulu"]
+    assert store.leaderboard(db, sort="name")["entries"][0]["rank"] == 1
+    with pytest.raises(ValueError):
+        store.leaderboard(db, sort="bogus")

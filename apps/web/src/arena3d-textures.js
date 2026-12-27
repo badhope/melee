@@ -20,6 +20,16 @@ export const ARENA_TEXTURE_FILES = {
   glassRough: { file: 'glass-roughness.jpg', tier: 2 },
   panelEtch: { file: 'panel-etch.jpg', srgb: true, tier: 1 },
   panelNormal: { file: 'panel-normal.jpg', tier: 2 },
+  skyPanorama: { file: 'sky-panorama.jpg', srgb: true, tier: 1, panoramic: true },
+  feltColor: { file: 'felt-color.jpg', srgb: true, tier: 1, tile: true },
+  feltNormal: { file: 'felt-normal.jpg', tier: 2, tile: true },
+  feltRough: { file: 'felt-roughness.jpg', tier: 1, tile: true },
+  woodColor: { file: 'wood-color.jpg', srgb: true, tier: 1, tile: true },
+  woodNormal: { file: 'wood-normal.jpg', tier: 2, tile: true },
+  woodRough: { file: 'wood-roughness.jpg', tier: 1, tile: true },
+  marbleColor: { file: 'marble-color.jpg', srgb: true, tier: 1, tile: true },
+  marbleNormal: { file: 'marble-normal.jpg', tier: 2, tile: true },
+  marbleRough: { file: 'marble-roughness.jpg', tier: 1, tile: true },
 }
 
 /** low=0 / medium=1 / high=2；未知值按 high 处理，与画质模块保持同一口径。 */
@@ -62,9 +72,22 @@ export async function loadArenaTexturePack() {
         texture.wrapS = THREE.RepeatWrapping
         texture.wrapT = THREE.ClampToEdgeWrapping
         texture.repeat.set(24, 1)
+      } else if (meta.tile) {
+        texture.wrapS = THREE.RepeatWrapping
+        texture.wrapT = THREE.RepeatWrapping
+        texture.repeat.set(2, 2)
+        texture.anisotropy = 8
       } else {
         texture.wrapS = THREE.ClampToEdgeWrapping
         texture.wrapT = THREE.ClampToEdgeWrapping
+      }
+      if (meta.panoramic) {
+        texture.mapping = THREE.EquirectangularReflectionMapping
+        texture.wrapS = THREE.RepeatWrapping
+        texture.wrapT = THREE.ClampToEdgeWrapping
+        texture.minFilter = THREE.LinearFilter
+        texture.magFilter = THREE.LinearFilter
+        texture.generateMipmaps = false
       }
       if (key === 'floorAo') texture.channel = 0
       texture.needsUpdate = true

@@ -591,12 +591,16 @@ def publish_run(db_path: str | Path, run_id: str, owner: str) -> dict[str, Any]:
 # ---------- leaderboard ----------
 
 
+LEADERBOARD_SORTS = ("overall", "coverage", "cost", "latency", "name")
+
+
 def leaderboard(
     db_path: str | Path,
     *,
     track: str | None = None,
     limit: int = 50,
     suite_version: str | None = None,
+    sort: str = "overall",
 ) -> dict[str, Any]:
     """Aggregate public completed runs of one suite: best score per model per track.
 
@@ -604,6 +608,9 @@ def leaderboard(
     with the hard ``eval-v2`` board.
     """
     limit = max(1, min(int(limit), 200))
+    sort = str(sort or "overall").strip().lower()
+    if sort not in LEADERBOARD_SORTS:
+        raise ValueError("unknown leaderboard sort: " + sort)
     suite = str(suite_version or SUITE_VERSION)
     conn = connect_eval(db_path)
     try:
@@ -695,14 +702,27 @@ def leaderboard(
         }
         entries.append(entry)
 
+    def cost_value(item: dict[str, Any]) -> float:
+        return float(item["bestCostUsd"]) if item.get("bestCostUsd") is not None else float("inf")
+
+    def elapsed_value(item: dict[str, Any]) -> float:
+        return float(item["bestElapsedMs"]) if item.get("bestElapsedMs") is not None else float("inf")
+
     def sort_key(item: dict[str, Any]) -> tuple:
-        return (
-            -float(item["score"]),
-            -int(item["tracksCovered"]),
-            float(item["bestCostUsd"]) if item.get("bestCostUsd") is not None else float("inf"),
-            float(item["bestElapsedMs"]) if item.get("bestElapsedMs") is not None else float("inf"),
-            item["name"],
-        )
+        score = -float(item["score"])
+        coverage = -int(item["tracksCovered"])
+        cost = cost_value(item)
+        elapsed = elapsed_value(item)
+        name = str(item["name"]).casefold()
+        if sort == "coverage":
+            return (coverage, score, cost, elapsed, name)
+        if sort == "cost":
+            return (cost, score, coverage, elapsed, name)
+        if sort == "latency":
+            return (elapsed, score, coverage, cost, name)
+        if sort == "name":
+            return (name, score, coverage, cost, elapsed)
+        return (score, coverage, cost, elapsed, name)
 
     entries.sort(key=sort_key)
     entries = entries[:limit]
@@ -711,6 +731,7 @@ def leaderboard(
     return {
         "track": track or "all",
         "suiteVersion": suite,
+        "sort": sort,
         "trackCount": len(TRACK_ORDER),
         "entries": entries,
         "totalModels": len(entries),

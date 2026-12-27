@@ -182,28 +182,78 @@
 .evChip.on { background: var(--txt); color: var(--bg); border-color: var(--txt); }
 .evChip:focus-visible { outline: 3px solid var(--b); outline-offset: 2px; }
 
+.evBoardTools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0 0 18px; }
+.evBoardTools label { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 11px; color: var(--faint); }
+.evSearchWrap { flex: 1 1 240px; min-width: 170px; }
+.evSortWrap { flex: 0 1 190px; min-width: 150px; }
+.evBoardTools .evBtn { align-self: flex-end; }
+.evInput {
+  width: 100%;
+  min-height: 40px;
+  padding: 0 13px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--txt);
+  font: inherit;
+  font-size: 13px;
+}
+.evInput::placeholder { color: var(--faint); }
+.evInput:focus-visible { outline: 3px solid var(--b); outline-offset: 1px; border-color: var(--a); }
+.evSort { appearance: none; -webkit-appearance: none; cursor: pointer; padding-right: 28px; }
+.evCompareTray { flex: 1 1 180px; min-width: 140px; font-size: 12px; color: var(--faint); line-height: 1.45; }
 .evBoardLayout { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(320px, .85fr); gap: 22px; align-items: start; }
 .evBoardList { display: flex; flex-direction: column; gap: 10px; }
 .evEntry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  width: 100%;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--panel);
+  color: inherit;
+  box-shadow: var(--shadow-sm);
+  transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease;
+}
+.evEntrySelect {
   display: grid;
   grid-template-columns: 54px minmax(0, 1fr) minmax(130px, auto);
   gap: 14px;
   align-items: center;
   width: 100%;
   padding: 16px 18px;
-  border: 1px solid var(--line);
+  border: 0;
   border-radius: 20px;
-  background: var(--panel);
+  background: none;
   color: inherit;
   text-align: left;
   font: inherit;
   cursor: pointer;
-  box-shadow: var(--shadow-sm);
-  transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease;
 }
+.evEntrySelect:focus-visible { outline: 3px solid var(--b); outline-offset: 2px; }
+.evCompareBtn {
+  align-self: center;
+  margin-right: 14px;
+  min-height: 32px;
+  padding: 0 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel-2);
+  color: var(--dim);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 650;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.evCompareBtn:hover { border-color: var(--a); color: var(--a); }
+.evCompareBtn[aria-pressed="true"] { background: var(--a); color: var(--a-ink); border-color: var(--a); }
+.evCompareBtn:focus-visible { outline: 3px solid var(--b); outline-offset: 2px; }
 .evEntry:hover { transform: translateY(-2px); border-color: var(--line-strong); box-shadow: var(--shadow-md); }
-.evEntry:focus-visible { outline: 3px solid var(--b); outline-offset: 2px; }
 .evEntry.on { border-color: var(--a); box-shadow: 0 0 0 2px var(--a-soft), var(--shadow-md); }
+.evEntry.compare-on:not(.on) { border-color: var(--b); }
 .evRank {
   display: grid;
   place-items: center;
@@ -256,6 +306,83 @@
 .evProfileBar span i { display: block; height: 100%; border-radius: inherit; background: var(--a); }
 .evProfileBar b { font-family: var(--mono); font-size: 11.5px; text-align: right; color: var(--txt); font-variant-numeric: tabular-nums; }
 .evProfileFoot { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
+
+.evCompare {
+  margin-top: 24px;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: linear-gradient(170deg, var(--panel) 0%, var(--panel-2) 100%);
+  box-shadow: var(--shadow-md);
+}
+.evCompareHead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 14px; margin-bottom: 14px; }
+.evCompareHead h2 { margin: 0; font-family: var(--serif); font-size: clamp(24px, 2.2vw, 32px); line-height: 1.1; letter-spacing: -.02em; }
+.evCompareGrid { display: grid; grid-template-columns: minmax(250px, .8fr) minmax(0, 1.2fr); gap: 20px; align-items: center; }
+.evCompareRadarWrap { min-width: 0; }
+.evCompareLegend { display: flex; flex-wrap: wrap; gap: 8px 14px; justify-content: center; margin-top: 6px; }
+.evCompareLegendItem { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dim); min-width: 0; }
+.evCompareLegendItem i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.evCompareLegendItem b { color: var(--txt); font-weight: 650; overflow-wrap: anywhere; }
+.evCompareLegendItem em { font-style: normal; color: var(--faint); font-family: var(--mono); font-size: 10px; }
+.evCompareTableWrap { overflow-x: auto; max-width: 100%; -webkit-overflow-scrolling: touch; }
+.evCompareSwipe { display: none; margin: 0 0 6px; font-size: 11px; color: var(--faint); }
+.evCompareTable { width: 100%; min-width: 460px; border-collapse: collapse; font-size: 12.5px; }
+.evCompareTable th, .evCompareTable td { padding: 8px 10px; border-bottom: 1px solid var(--line-soft); text-align: right; vertical-align: middle; white-space: nowrap; }
+.evCompareTable thead th { font-family: var(--serif); font-size: 14px; color: var(--txt); text-align: right; border-bottom: 1px solid var(--line); }
+.evCompareTable thead th b { display: block; font-weight: 700; max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
+.evCompareTable thead th small { display: block; font-family: var(--mono); font-size: 9.5px; font-weight: 400; color: var(--faint); margin-top: 2px; max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
+.evCompareTable .evCompareMetricCol, .evCompareTable tbody th { text-align: left; font-weight: 600; color: var(--dim); font-family: inherit; font-size: 12px; }
+.evCompareTable td.best { background: var(--a-soft); color: var(--txt); font-weight: 700; }
+
+.evTrackGuides { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0 0 20px; }
+.evTrackGuide {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--panel);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease;
+}
+.evTrackGuide:hover { transform: translateY(-2px); border-color: var(--line-strong); box-shadow: var(--shadow-md); }
+.evTrackGuide:focus-visible { outline: 3px solid var(--b); outline-offset: 2px; }
+.evTrackGuide.on { border-color: var(--a); background: var(--panel-2); box-shadow: 0 0 0 2px var(--a-soft), var(--shadow-md); }
+.evTrackGuideTop { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; width: 100%; }
+.evTrackGuideTop b { font-family: var(--serif); font-size: 16px; line-height: 1.2; color: var(--txt); }
+.evTrackGuideTop em { font-style: normal; font-family: var(--mono); font-size: 10px; color: var(--faint); white-space: nowrap; }
+.evTrackGuideDesc { font-size: 11.5px; line-height: 1.55; color: var(--dim); }
+.evTrackGuideSkills { font-size: 10.5px; color: var(--faint); line-height: 1.45; }
+.evTaskList { display: flex; flex-direction: column; gap: 10px; }
+.evTaskCard { border: 1px solid var(--line); border-radius: 16px; background: var(--panel); box-shadow: var(--shadow-sm); overflow: hidden; }
+.evTaskCard summary {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 42px 14px 16px;
+  cursor: pointer;
+  list-style: none;
+}
+.evTaskCard summary::-webkit-details-marker { display: none; }
+.evTaskCard summary::after { content: '+'; position: absolute; right: 16px; top: 50%; transform: translateY(-50%); font-family: var(--mono); color: var(--faint); font-size: 16px; }
+.evTaskCard[open] summary::after { content: '−'; }
+.evTaskCard summary:focus-visible { outline: 3px solid var(--b); outline-offset: -3px; border-radius: 16px; }
+.evTaskTitleWrap { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.evTaskTitleWrap b { font-size: 14px; color: var(--txt); }
+.evTaskTitleWrap small { font-family: var(--mono); font-size: 10px; color: var(--faint); }
+.evTaskTags { display: flex; flex-wrap: wrap; gap: 5px; }
+.evTaskBody { padding: 0 16px 16px; border-top: 1px solid var(--line-soft); }
+.evTaskPromptLabel { margin: 10px 0 6px; font-size: 10.5px; color: var(--faint); letter-spacing: .08em; text-transform: uppercase; }
+.evTaskPrompt { margin: 0; padding: 12px 14px; max-height: 300px; overflow: auto; border: 1px solid var(--line-soft); border-radius: 12px; background: var(--bg); color: var(--txt); font-family: var(--mono); font-size: 11.5px; line-height: 1.65; white-space: pre-wrap; word-break: break-word; }
 
 .evEmpty {
   padding: 34px 22px;
@@ -494,14 +621,28 @@
   .evKpi { min-height: 92px; padding: 12px 14px; }
   .evTabsBar { margin: 18px 0 14px; gap: 8px; }
   .evTabs { width: 100%; }
-  .evTab { flex: 1; padding: 0 12px; }
+  .evTab { flex: 1; padding: 0 7px; font-size: 12px; }
   .evRoleHint { display: block; width: 100%; padding: 0 6px; font-size: 11.5px; }
-  .evEntry { grid-template-columns: 42px minmax(0, 1fr); padding: 13px 13px; }
+  .evBoardTools { gap: 8px; }
+  .evSearchWrap { flex-basis: 100%; }
+  .evSortWrap { flex: 1 1 140px; }
+  .evBoardTools .evBtn { align-self: flex-end; }
+  .evCompareTray { flex-basis: 100%; }
+  .evEntry { grid-template-columns: minmax(0, 1fr); }
+  .evEntrySelect { grid-template-columns: 42px minmax(0, 1fr); padding: 13px 13px 10px; }
+  .evCompareBtn { justify-self: end; margin: 0 13px 12px; }
   .evRank { width: 36px; height: 36px; font-size: 17px; }
   .evEntryScore { grid-column: 2; display: flex; align-items: baseline; gap: 8px; text-align: left; }
   .evEntryScore b { font-size: 28px; }
   .evEntryScore span { margin: 0; }
   .evEntryMeta { white-space: normal; }
+  .evCompare { padding: 16px; border-radius: 20px; }
+  .evCompareGrid { grid-template-columns: 1fr; }
+  .evCompareSwipe { display: block; }
+  .evTrackGuides { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+  .evTrackGuide { padding: 12px; border-radius: 15px; }
+  .evTaskCard summary { padding: 12px 34px 12px 13px; }
+  .evTaskBody { padding: 0 13px 13px; }
   .evForm.two, .evField.two, .evField.three, .evPickGrid { grid-template-columns: 1fr; }
   .evStartRow .evBtn { width: 100%; }
   .evProfileBar { grid-template-columns: 86px minmax(0, 1fr) 48px; }

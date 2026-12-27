@@ -91,6 +91,21 @@ export function mountMiniStage(container, options = {}) {
 
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 60)
+  const sharedTextures = []
+  let envTexture = null
+  const arenaBase = new URL('../assets/arena/', import.meta.url).href
+  const loadArenaTex = (file, { srgb = false, tile = true } = {}) => {
+    const texture = new THREE.TextureLoader().load(new URL(file, arenaBase).href, () => renderOnce())
+    texture.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace
+    if (tile) {
+      texture.wrapS = THREE.RepeatWrapping
+      texture.wrapT = THREE.RepeatWrapping
+      texture.repeat.set(2, 2)
+    }
+    texture.anisotropy = 4
+    sharedTextures.push(texture)
+    return texture
+  }
   const target = new THREE.Vector3(0, 0.25, 0)
 
   // ---------- lights ----------
@@ -455,11 +470,72 @@ export function mountMiniStage(container, options = {}) {
   }
   if (REDUCED && REDUCED.addEventListener) REDUCED.addEventListener('change', onReducedChange)
 
+  function applyMiniArenaTextures() {
+    try {
+      const feltColor = loadArenaTex('felt-color.jpg', { srgb: true })
+      const feltNormal = loadArenaTex('felt-normal.jpg')
+      const feltRough = loadArenaTex('felt-roughness.jpg')
+      feltMat.map = feltColor
+      feltMat.normalMap = feltNormal
+      feltMat.normalScale.set(0.45, 0.45)
+      feltMat.roughnessMap = feltRough
+      feltMat.roughness = 1
+      feltMat.color.set(cssVar('--s3-cream', 'white'))
+
+      const woodColor = loadArenaTex('wood-color.jpg', { srgb: true })
+      const woodNormal = loadArenaTex('wood-normal.jpg')
+      const woodRough = loadArenaTex('wood-roughness.jpg')
+      railMat.map = woodColor
+      railMat.normalMap = woodNormal
+      railMat.normalScale.set(0.38, 0.38)
+      railMat.roughnessMap = woodRough
+      railMat.roughness = 1
+      railMat.metalness = 0.18
+      railMat.color.set(cssVar('--s3-cream', 'white'))
+
+      const brassColor = loadArenaTex('brass-color.jpg', { srgb: true })
+      const brassNormal = loadArenaTex('brass-normal.jpg')
+      const brassRough = loadArenaTex('brass-roughness.jpg')
+      deckMat.map = brassColor
+      deckMat.normalMap = brassNormal
+      deckMat.normalScale.set(0.3, 0.3)
+      deckMat.roughnessMap = brassRough
+      deckMat.roughness = 1
+      deckMat.metalness = 0.62
+
+      seats.forEach((seat) => {
+        seat.cushionMat.normalMap = feltNormal
+        seat.cushionMat.roughnessMap = feltRough
+        seat.cushionMat.normalScale.set(0.18, 0.18)
+      })
+
+      const sky = loadArenaTex('sky-panorama.jpg', { srgb: true, tile: false })
+      sky.mapping = THREE.EquirectangularReflectionMapping
+      sky.wrapS = THREE.RepeatWrapping
+      sky.wrapT = THREE.ClampToEdgeWrapping
+      sky.minFilter = THREE.LinearFilter
+      sky.magFilter = THREE.LinearFilter
+      sky.generateMipmaps = false
+      if (THREE.PMREMGenerator) {
+        try {
+          const pmrem = new THREE.PMREMGenerator(renderer)
+          envTexture = pmrem.fromEquirectangular(sky).texture
+          scene.environment = envTexture
+          if ('environmentIntensity' in scene) scene.environmentIntensity = 0.6
+          pmrem.dispose()
+        } catch { /* environment map is optional; texture maps still apply */ }
+      }
+      for (const material of [feltMat, railMat, deckMat, ...seats.map((seat) => seat.cushionMat)]) material.needsUpdate = true
+      renderOnce()
+    } catch { /* assets missing: fall back to procedural materials */ }
+  }
+
   resize()
   resetView()
   applyCamera()
   layoutSeats(4)
   renderOnce()
+  applyMiniArenaTextures()
   start()
 
   return {
@@ -523,6 +599,8 @@ export function mountMiniStage(container, options = {}) {
       canvas.removeEventListener('dblclick', onDblClick)
       canvas.removeEventListener('keydown', onKeyDown)
       disposeObject(scene)
+      for (const texture of sharedTextures) texture.dispose?.()
+      envTexture?.dispose?.()
       renderer.dispose()
       canvas.remove()
     },

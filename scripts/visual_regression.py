@@ -63,7 +63,16 @@ def capture(base: str, out_dir: Path, match_id: str) -> list[Path]:
         for name, template, lang, theme in SHOTS:
             path = template.format(match=match_id)
             sep = "&" if "?" in path else "?"
-            page.goto(f"{base}/{path}{sep}lang={lang}&theme={theme}", wait_until="domcontentloaded")
+            page.goto(f"{base}/{path}{sep}lang={lang}&theme={theme}", wait_until="networkidle")
+            # 首页 KPI 由 /stats 异步填充；等占位符消失再截，避免服务器稍慢时把
+            # “—” 截进基线，导致同一份代码两次截图被判成视觉回归。
+            try:
+                page.wait_for_function(
+                    "() => { const k = document.querySelector('#kpis .kpi b'); return !k || k.textContent.trim() !== '—'; }",
+                    timeout=15000,
+                )
+            except Exception:  # noqa: BLE001 - 非首页或数据服务失败时仍按原节奏截图
+                pass
             page.wait_for_timeout(700)
             target = out_dir / f"{name}.png"
             page.screenshot(path=str(target), clip={"x": 0, "y": 0, "width": 1440, "height": 900})

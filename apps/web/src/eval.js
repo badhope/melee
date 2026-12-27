@@ -24,6 +24,20 @@ let polling = false
 let radarResizeBound = false
 let radarThemeBound = false
 let activeTab = 'board'
+const BOARD_SORTS = ['overall', 'coverage', 'cost', 'latency', 'name']
+const COMPARE_COLORS = ['--a', '--b', '--game-3']
+const TABS = {
+  board: ['evTabBoard', 'evPanelBoard'],
+  studio: ['evTabStudio', 'evPanelStudio'],
+  tasks: ['evTabTracks', 'evPanelTracks'],
+}
+let boardSort = 'overall'
+let boardSearch = ''
+let compareKeys = new Set()
+let compareResizeBound = false
+let taskCatalog = []
+let tasksTrack = ''
+let tasksLoading = false
 
 function trackInfo(id) {
   return meta.tracksById.get(id) || { id, name: id, nameEn: id, icon: '' }
@@ -45,30 +59,35 @@ function errorText(error) {
 }
 
 function switchTab(tab, { keepHash = false } = {}) {
-  activeTab = tab === 'studio' ? 'studio' : 'board'
-  const boardTab = el('evTabBoard')
-  const studioTab = el('evTabStudio')
-  const boardPanel = el('evPanelBoard')
-  const studioPanel = el('evPanelStudio')
-  const onBoard = activeTab === 'board'
-  boardTab.classList.toggle('on', onBoard)
-  studioTab.classList.toggle('on', !onBoard)
-  boardTab.setAttribute('aria-selected', String(onBoard))
-  studioTab.setAttribute('aria-selected', String(!onBoard))
-  boardTab.tabIndex = onBoard ? 0 : -1
-  studioTab.tabIndex = onBoard ? -1 : 0
-  boardPanel.hidden = !onBoard
-  studioPanel.hidden = onBoard
+  activeTab = TABS[tab] ? tab : 'board'
+  for (const [name, [tabId, panelId]] of Object.entries(TABS)) {
+    const active = name === activeTab
+    const tabNode = el(tabId)
+    const panelNode = el(panelId)
+    if (tabNode) {
+      tabNode.classList.toggle('on', active)
+      tabNode.setAttribute('aria-selected', String(active))
+      tabNode.tabIndex = active ? 0 : -1
+    }
+    if (panelNode) panelNode.hidden = !active
+  }
   if (!keepHash) {
-    const hash = onBoard ? '' : '#studio'
+    const hash = activeTab === 'board' ? '' : `#${activeTab}`
     try { history.replaceState(null, '', `${location.pathname}${location.search}${hash}`) } catch { /* file:// */ }
   }
-  if (!onBoard) renderModels()
-  if (onBoard) {
+  if (activeTab === 'studio') renderModels()
+  if (activeTab === 'tasks') {
+    renderTaskGuides()
+    ensureTaskCatalog()
+  }
+  if (activeTab === 'board') {
     requestAnimationFrame(() => {
       const current = (board?.entries || []).find((item) => item.modelKey === selectedEntryKey) || (board?.entries || [])[0]
       const node = el('evRadarCanvas')
       if (current && node) drawRadar(node, current)
+      const cmp = el('evCompareRadar')
+      const entries = selectedCompareEntries()
+      if (cmp && entries.length >= 2) drawCompareRadar(cmp, entries)
     })
   }
 }
@@ -100,21 +119,80 @@ function renderTrackChips() {
   }
 }
 
-async function selectBoardTrack(trackId) {
-  boardTrack = trackId
-  renderTrackChips()
+function boardQuery() {
+  const params = new URLSearchParams()
+  if (boardTrack && boardTrack !== 'all') params.set('track', boardTrack)
+  if (boardSort && boardSort !== 'overall') params.set('sort', boardSort)
+  const qs = params.toString()
+  return qs ? `?${qs}` : ''
+}
+
+function syncBoardUrl() {
   try {
-    const query = trackId === 'all' ? '' : `?track=${encodeURIComponent(trackId)}`
-    board = await request(`/eval/leaderboard${query}`)
+    const url = new URL(location.href)
+    if (boardTrack && boardTrack !== 'all') url.searchParams.set('track', boardTrack)
+    else url.searchParams.delete('track')
+    if (boardSort && boardSort !== 'overall') url.searchParams.set('sort', boardSort)
+    else url.searchParams.delete('sort')
+    if (selectedEntryKey) url.searchParams.set('model', selectedEntryKey)
+    else url.searchParams.delete('model')
+    history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`)
+  } catch { /* file:// */ }
+}
+
+async function copyText(text) {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text)
+      return true
+    }
+  } catch { /* fall through to legacy path */ }
+  try {
+    const area = document.createElement('textarea')
+    area.value = text
+    area.setAttribute('readonly', '')
+    area.style.position = 'fixed'
+    area.style.opacity = '0'
+    document.body.appendChild(area)
+    area.select()
+    const ok = document.execCommand('copy')
+    area.remove()
+    return ok
+  } catch {
+    return false
+  }
+}
+
+async function shareBoard() {
+  syncBoardUrl()
+  const ok = await copyText(location.href)
+  toast(t(ok ? 'eval.shareCopied' : 'eval.shareFailed'), ok ? undefined : 'bad')
+}
+
+async function loadBoard() {
+  try {
+    board = await request(`/eval/leaderboard${boardQuery()}`)
+    const keys = new Set((board.entries || []).map((entry) => entry.modelKey))
+    for (const key of [...compareKeys]) if (!keys.has(key)) compareKeys.delete(key)
     if (!board.entries.some((entry) => entry.modelKey === selectedEntryKey)) {
       selectedEntryKey = board.entries[0]?.modelKey || ''
     }
+    renderTrackChips()
     renderBoard()
     updateKpis()
+    updateCompareTray()
+    renderCompare()
+    syncBoardUrl()
   } catch (error) {
-    el('evBoardList').textContent = t('eval.boardErr', { error: errorText(error) })
-    toast(t('eval.boardErr', { error: errorText(error) }), 'bad')
+    const line = t('eval.boardErr', { error: errorText(error) })
+    el('evBoardList').textContent = line
+    toast(line, 'bad')
   }
+}
+
+async function selectBoardTrack(trackId) {
+  boardTrack = trackId
+  await loadBoard()
 }
 
 function miniTrackStrip(entry) {
@@ -131,34 +209,351 @@ function miniTrackStrip(entry) {
   return strip
 }
 
-function renderBoard() {
-  const list = el('evBoardList')
-  list.textContent = ''
-  const entries = board?.entries || []
-  if (!entries.length) {
-    const empty = document.createElement('div')
-    empty.className = 'evEmpty'
-    const title = document.createElement('b')
-    title.textContent = t('eval.noEntriesTitle')
-    const body = document.createElement('p')
-    body.textContent = t('eval.noEntriesBody')
+function emptyState(titleText, bodyText, ctaText, onClick) {
+  const empty = document.createElement('div')
+  empty.className = 'evEmpty'
+  const title = document.createElement('b')
+  title.textContent = titleText
+  const body = document.createElement('p')
+  body.textContent = bodyText
+  empty.append(title, body)
+  if (ctaText && onClick) {
     const cta = document.createElement('button')
     cta.type = 'button'
     cta.className = 'evBtn primary'
-    cta.textContent = t('eval.goStudio')
-    cta.addEventListener('click', () => switchTab('studio'))
-    empty.append(title, body, cta)
-    list.appendChild(empty)
-    renderProfile(null)
+    cta.textContent = ctaText
+    cta.addEventListener('click', onClick)
+    empty.appendChild(cta)
+  }
+  return empty
+}
+
+function selectEntry(modelKey) {
+  selectedEntryKey = modelKey
+  const list = el('evBoardList')
+  for (const row of list?.querySelectorAll('.evEntry') || []) {
+    const on = row.dataset.modelKey === modelKey
+    row.classList.toggle('on', on)
+    row.querySelector('.evEntrySelect')?.setAttribute('aria-pressed', String(on))
+  }
+  const entry = (board?.entries || []).find((item) => item.modelKey === modelKey) || null
+  renderProfile(entry)
+  syncBoardUrl()
+}
+
+function toggleCompare(modelKey) {
+  if (compareKeys.has(modelKey)) {
+    compareKeys.delete(modelKey)
+  } else {
+    if (compareKeys.size >= 3) {
+      toast(t('eval.compareLimit'))
+      return
+    }
+    compareKeys.add(modelKey)
+  }
+  const selected = compareKeys.has(modelKey)
+  for (const row of el('evBoardList')?.querySelectorAll('.evEntry') || []) {
+    if (row.dataset.modelKey !== modelKey) continue
+    row.classList.toggle('compare-on', selected)
+    const btn = row.querySelector('.evCompareBtn')
+    if (btn) {
+      btn.setAttribute('aria-pressed', String(selected))
+      btn.textContent = t(selected ? 'eval.compareAdded' : 'eval.compareAdd')
+    }
+  }
+  updateCompareTray()
+  renderCompare()
+}
+
+function clearCompare() {
+  if (!compareKeys.size) return
+  compareKeys.clear()
+  for (const row of el('evBoardList')?.querySelectorAll('.evEntry') || []) {
+    row.classList.remove('compare-on')
+    const btn = row.querySelector('.evCompareBtn')
+    if (btn) {
+      btn.setAttribute('aria-pressed', 'false')
+      btn.textContent = t('eval.compareAdd')
+    }
+  }
+  updateCompareTray()
+  renderCompare()
+}
+
+function updateCompareTray() {
+  const tray = el('evCompareTray')
+  if (!tray) return
+  const n = compareKeys.size
+  if (!n) {
+    tray.textContent = t('eval.compareNeedTwo')
+  } else if (n < 2) {
+    tray.textContent = t('eval.compareTray', { n, left: 2 - n })
+  } else {
+    tray.textContent = t('eval.compareTrayTwo', { n })
+  }
+}
+
+function selectedCompareEntries() {
+  const entries = board?.entries || []
+  return entries.filter((entry) => compareKeys.has(entry.modelKey)).slice(0, 3)
+}
+
+function fmtPct(value) {
+  const numeric = Number(value || 0)
+  return `${numeric.toFixed(numeric % 1 === 0 ? 0 : 1)}%`
+}
+
+function renderCompare() {
+  const section = el('evCompare')
+  if (!section) return
+  const entries = selectedCompareEntries()
+  if (entries.length < 2) {
+    section.hidden = true
     return
   }
-  if (!entries.some((entry) => entry.modelKey === selectedEntryKey)) {
+  section.hidden = false
+  const legend = el('evCompareLegend')
+  if (legend) {
+    legend.textContent = ''
+    for (const [index, entry] of entries.entries()) {
+      const item = document.createElement('span')
+      item.className = 'evCompareLegendItem'
+      const dot = document.createElement('i')
+      dot.style.background = `var(${COMPARE_COLORS[index % COMPARE_COLORS.length]})`
+      const name = document.createElement('b')
+      name.textContent = entry.name
+      const score = document.createElement('em')
+      score.textContent = `${fmtPct(entry.overallScore)} · ${t('eval.covered', { n: entry.tracksCovered, total: entry.trackCount })}`
+      item.append(dot, name, score)
+      legend.appendChild(item)
+    }
+  }
+  const wrap = el('evCompareTable')
+  if (wrap) {
+    wrap.textContent = ''
+    const swipe = document.createElement('p')
+    swipe.className = 'evCompareSwipe'
+    swipe.textContent = t('eval.compareSwipe')
+    wrap.appendChild(swipe)
+    const table = document.createElement('table')
+    table.className = 'evCompareTable'
+    const thead = document.createElement('thead')
+    const headRow = document.createElement('tr')
+    const metricHead = document.createElement('th')
+    metricHead.scope = 'col'
+    metricHead.className = 'evCompareMetricCol'
+    metricHead.textContent = t('eval.compareMetric')
+    headRow.appendChild(metricHead)
+    for (const entry of entries) {
+      const th = document.createElement('th')
+      th.scope = 'col'
+      const strong = document.createElement('b')
+      strong.textContent = entry.name
+      const small = document.createElement('small')
+      small.textContent = entry.model
+      th.append(strong, small)
+      headRow.appendChild(th)
+    }
+    thead.appendChild(headRow)
+    table.appendChild(thead)
+
+    const wins = entries.map((entry) => TRACK_ORDER.filter((trackId) => {
+      const score = Number(entry.tracks?.[trackId]?.score || 0)
+      if (!entry.tracks?.[trackId]) return false
+      const best = Math.max(...entries.map((item) => (item.tracks?.[trackId] ? Number(item.tracks[trackId].score || 0) : -1)))
+      return score >= best
+    }).length)
+
+    const tbody = document.createElement('tbody')
+    const addRow = (label, cells, { bestIndex = -1 } = {}) => {
+      const tr = document.createElement('tr')
+      const th = document.createElement('th')
+      th.scope = 'row'
+      th.textContent = label
+      tr.appendChild(th)
+      cells.forEach((cell, index) => {
+        const td = document.createElement('td')
+        if (index === bestIndex) td.className = 'best'
+        td.textContent = cell.text
+        if (cell.title) td.title = cell.title
+        tr.appendChild(td)
+      })
+      tbody.appendChild(tr)
+    }
+    const maxIndex = (values) => {
+      const valid = values.filter((v) => v !== null && v !== undefined)
+      if (!valid.length) return -1
+      const max = Math.max(...valid)
+      return values.findIndex((v) => v === max)
+    }
+    const minIndex = (values) => {
+      const valid = values.filter((v) => v !== null && v !== undefined)
+      if (!valid.length) return -1
+      const min = Math.min(...valid)
+      return values.findIndex((v) => v === min)
+    }
+    const overall = entries.map((entry) => Number(entry.overallScore || 0))
+    const coverage = entries.map((entry) => Number(entry.tracksCovered || 0))
+    const costs = entries.map((entry) => (entry.bestCostUsd === null || entry.bestCostUsd === undefined ? null : Number(entry.bestCostUsd)))
+    const latencies = entries.map((entry) => (entry.bestElapsedMs === null || entry.bestElapsedMs === undefined ? null : Number(entry.bestElapsedMs)))
+    addRow(t('eval.compareOverall'), overall.map((value, index) => ({ text: fmtPct(value), title: t('eval.compareDelta', { gap: fmtPct(Math.max(...overall) - value) }) })), { bestIndex: maxIndex(overall) })
+    addRow(t('eval.compareCoverage'), coverage.map((value, index) => ({ text: `${value}/${entries[index].trackCount || 8}` })), { bestIndex: maxIndex(coverage) })
+    addRow(t('eval.compareCost'), costs.map((value) => ({ text: value === null ? '—' : `$${value.toFixed(4)}` })), { bestIndex: minIndex(costs) })
+    addRow(t('eval.compareLatency'), latencies.map((value) => ({ text: value === null ? '—' : `${value} ms` })), { bestIndex: minIndex(latencies) })
+    addRow(t('eval.compareWins'), wins.map((value) => ({ text: `${value}/${TRACK_ORDER.length}` })), { bestIndex: maxIndex(wins) })
+    for (const trackId of TRACK_ORDER) {
+      const scores = entries.map((entry) => (entry.tracks?.[trackId] ? Number(entry.tracks[trackId].score || 0) : null))
+      const best = maxIndex(scores)
+      const bestScore = best >= 0 ? scores[best] : 0
+      addRow(trackName(trackId), scores.map((value) => ({
+        text: value === null ? '—' : fmtPct(value),
+        title: value === null ? t('eval.compareUnmeasured') : (value < bestScore ? t('eval.compareDelta', { gap: fmtPct(bestScore - value) }) : ''),
+      })), { bestIndex: best })
+    }
+    table.appendChild(tbody)
+    wrap.appendChild(table)
+  }
+  const canvas = el('evCompareRadar')
+  if (canvas) {
+    canvas.setAttribute('aria-label', t('eval.compareRadarAria'))
+    requestAnimationFrame(() => drawCompareRadar(canvas, entries))
+  }
+  if (!compareResizeBound) {
+    compareResizeBound = true
+    let timer = null
+    const redrawCompare = () => {
+      const node = el('evCompareRadar')
+      const current = selectedCompareEntries()
+      if (node && current.length >= 2) drawCompareRadar(node, current)
+    }
+    window.addEventListener('resize', () => {
+      clearTimeout(timer)
+      timer = setTimeout(redrawCompare, 120)
+    })
+    document.addEventListener('melee:theme', () => requestAnimationFrame(redrawCompare))
+  }
+}
+
+function drawCompareRadar(canvas, entries) {
+  const rect = canvas.getBoundingClientRect()
+  const size = Math.max(220, Math.round(rect.width || 320))
+  const dpr = Math.min(2, window.devicePixelRatio || 1)
+  canvas.width = Math.round(size * dpr)
+  canvas.height = Math.round(size * dpr)
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+  ctx.clearRect(0, 0, size, size)
+  const css = getComputedStyle(document.documentElement)
+  const line = css.getPropertyValue('--line').trim()
+  const soft = css.getPropertyValue('--line-soft').trim()
+  const ink = css.getPropertyValue('--txt').trim()
+  const faint = css.getPropertyValue('--faint').trim()
+  const cx = size / 2
+  const cy = size / 2 + 2
+  const radius = size / 2 - 34
+  const count = TRACK_ORDER.length
+  const angle = (index) => -Math.PI / 2 + (index * Math.PI * 2) / count
+  const point = (index, ratio) => [cx + Math.cos(angle(index)) * radius * ratio, cy + Math.sin(angle(index)) * radius * ratio]
+  for (let ring = 1; ring <= 4; ring += 1) {
+    ctx.beginPath()
+    for (let i = 0; i < count; i += 1) {
+      const [x, y] = point(i, ring / 4)
+      if (i === 0) ctx.moveTo(x, y)
+      else ctx.lineTo(x, y)
+    }
+    ctx.closePath()
+    ctx.strokeStyle = ring === 4 ? line : soft
+    ctx.lineWidth = 1
+    ctx.stroke()
+  }
+  for (let i = 0; i < count; i += 1) {
+    const [x, y] = point(i, 1)
+    ctx.beginPath()
+    ctx.moveTo(cx, cy)
+    ctx.lineTo(x, y)
+    ctx.strokeStyle = soft
+    ctx.lineWidth = 1
+    ctx.stroke()
+  }
+  entries.forEach((entry, entryIndex) => {
+    const color = css.getPropertyValue(COMPARE_COLORS[entryIndex % COMPARE_COLORS.length]).trim() || ink
+    ctx.beginPath()
+    TRACK_ORDER.forEach((id, index) => {
+      const score = Math.max(0, Math.min(100, Number(entry.tracks?.[id]?.score || 0))) / 100
+      const [x, y] = point(index, score)
+      if (index === 0) ctx.moveTo(x, y)
+      else ctx.lineTo(x, y)
+    })
+    ctx.closePath()
+    ctx.globalAlpha = 0.12
+    ctx.fillStyle = color
+    ctx.fill()
+    ctx.globalAlpha = 1
+    ctx.strokeStyle = color
+    ctx.lineWidth = 2.2
+    ctx.stroke()
+    TRACK_ORDER.forEach((id, index) => {
+      const score = Math.max(0, Math.min(100, Number(entry.tracks?.[id]?.score || 0))) / 100
+      const [x, y] = point(index, score)
+      ctx.beginPath()
+      ctx.arc(x, y, 3.2, 0, Math.PI * 2)
+      ctx.fillStyle = color
+      ctx.fill()
+      ctx.strokeStyle = css.getPropertyValue('--panel').trim() || ink
+      ctx.lineWidth = 1.5
+      ctx.stroke()
+    })
+  })
+  ctx.font = `600 10.5px ${css.getPropertyValue('--mono').trim() || 'monospace'}`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  TRACK_ORDER.forEach((id, index) => {
+    const [x, y] = point(index, 1.18)
+    ctx.fillStyle = entries.some((entry) => entry.tracks?.[id]) ? ink : faint
+    ctx.fillText(t(`eval.trackShort.${id}`), x, y)
+  })
+}
+
+function renderBoard() {
+  const list = el('evBoardList')
+  list.textContent = ''
+  const allEntries = board?.entries || []
+  if (!allEntries.length) {
+    list.appendChild(emptyState(t('eval.noEntriesTitle'), t('eval.noEntriesBody'), t('eval.goStudio'), () => switchTab('studio')))
+    renderProfile(null)
+    renderCompare()
+    return
+  }
+  if (!allEntries.some((entry) => entry.modelKey === selectedEntryKey)) {
+    selectedEntryKey = allEntries[0].modelKey
+  }
+  const query = boardSearch.trim().toLowerCase()
+  let entries = query
+    ? allEntries.filter((entry) => `${entry.name} ${entry.provider} ${entry.model}`.toLowerCase().includes(query))
+    : allEntries
+  if (query && entries.length && !entries.some((entry) => entry.modelKey === selectedEntryKey)) {
     selectedEntryKey = entries[0].modelKey
   }
+  if (query && !entries.length) {
+    list.appendChild(emptyState(t('eval.noMatchTitle'), t('eval.noMatchBody'), t('eval.clearSearch'), () => {
+      boardSearch = ''
+      const input = el('evBoardSearch')
+      if (input) input.value = ''
+      renderBoard()
+      input?.focus()
+    }))
+    renderProfile(allEntries.find((entry) => entry.modelKey === selectedEntryKey) || allEntries[0])
+    renderCompare()
+    return
+  }
   for (const entry of entries) {
+    const row = document.createElement('div')
+    row.className = `evEntry${entry.modelKey === selectedEntryKey ? ' on' : ''}${compareKeys.has(entry.modelKey) ? ' compare-on' : ''}`
+    row.dataset.modelKey = entry.modelKey
     const button = document.createElement('button')
     button.type = 'button'
-    button.className = `evEntry${entry.modelKey === selectedEntryKey ? ' on' : ''}`
+    button.className = 'evEntrySelect'
     button.setAttribute('aria-pressed', String(entry.modelKey === selectedEntryKey))
     const rank = document.createElement('span')
     rank.className = 'evRank'
@@ -188,22 +583,28 @@ function renderBoard() {
     const scoreBox = document.createElement('span')
     scoreBox.className = 'evEntryScore'
     const scoreValue = document.createElement('b')
-    const numericScore = Number(entry.score || 0)
-    scoreValue.textContent = `${numericScore.toFixed(numericScore % 1 === 0 ? 0 : 1)}%`
+    scoreValue.textContent = fmtPct(entry.score)
     const scoreLabel = document.createElement('span')
-    scoreLabel.textContent = boardTrack === 'all'
-      ? t('eval.overallLabel')
-      : trackName(boardTrack)
+    scoreLabel.textContent = boardTrack === 'all' ? t('eval.overallLabel') : trackName(boardTrack)
     scoreBox.append(scoreValue, scoreLabel)
     button.append(rank, main, scoreBox)
-    button.addEventListener('click', () => {
-      selectedEntryKey = entry.modelKey
-      renderBoard()
+    button.addEventListener('click', () => selectEntry(entry.modelKey))
+    const compare = document.createElement('button')
+    compare.type = 'button'
+    compare.className = 'evCompareBtn'
+    compare.dataset.key = entry.modelKey
+    compare.setAttribute('aria-pressed', String(compareKeys.has(entry.modelKey)))
+    compare.textContent = t(compareKeys.has(entry.modelKey) ? 'eval.compareAdded' : 'eval.compareAdd')
+    compare.addEventListener('click', (event) => {
+      event.stopPropagation()
+      toggleCompare(entry.modelKey)
     })
-    list.appendChild(button)
+    row.append(button, compare)
+    list.appendChild(row)
   }
-  const selected = entries.find((entry) => entry.modelKey === selectedEntryKey) || entries[0]
+  const selected = allEntries.find((entry) => entry.modelKey === selectedEntryKey) || allEntries[0]
   renderProfile(selected)
+  renderCompare()
 }
 
 function renderProfile(entry) {
@@ -293,14 +694,27 @@ function renderProfile(entry) {
   if (!radarResizeBound) {
     radarResizeBound = true
     let timer = null
+    const redrawCompares = () => {
+      const node = el('evCompareRadar')
+      const current = selectedCompareEntries()
+      if (node && current.length >= 2) drawCompareRadar(node, current)
+    }
     window.addEventListener('resize', () => {
       clearTimeout(timer)
-      timer = setTimeout(redrawCurrentRadar, 120)
+      timer = setTimeout(() => {
+        redrawCurrentRadar()
+        redrawCompares()
+      }, 120)
     })
   }
   if (!radarThemeBound) {
     radarThemeBound = true
-    document.addEventListener('melee:theme', () => requestAnimationFrame(redrawCurrentRadar))
+    document.addEventListener('melee:theme', () => requestAnimationFrame(() => {
+      redrawCurrentRadar()
+      const node = el('evCompareRadar')
+      const current = selectedCompareEntries()
+      if (node && current.length >= 2) drawCompareRadar(node, current)
+    }))
   }
 }
 
@@ -998,6 +1412,132 @@ function renderRun(force = false) {
   }
 }
 
+// ---------- track guide & task catalogue ----------
+
+function renderTaskGuides() {
+  const box = el('evTrackGuides')
+  if (!box) return
+  const tracks = meta.tracks || []
+  if (!tasksTrack && tracks.length) tasksTrack = tracks[0].id
+  box.textContent = ''
+  box.setAttribute('aria-label', t('eval.trackGuideAria'))
+  for (const track of tracks) {
+    const active = track.id === tasksTrack
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = `evTrackGuide${active ? ' on' : ''}`
+    button.dataset.track = track.id
+    button.setAttribute('aria-pressed', String(active))
+    const top = document.createElement('span')
+    top.className = 'evTrackGuideTop'
+    const title = document.createElement('b')
+    title.textContent = trackName(track.id)
+    const count = document.createElement('em')
+    count.textContent = t('eval.taskCountChip', { n: track.taskCount || 0 })
+    top.append(title, count)
+    const desc = document.createElement('span')
+    desc.className = 'evTrackGuideDesc'
+    desc.textContent = (getLang() === 'zh' ? track.description : track.descriptionEn || track.description) || ''
+    const skills = document.createElement('span')
+    skills.className = 'evTrackGuideSkills'
+    const list = (getLang() === 'zh' ? track.skills : track.skillsEn) || track.skills || []
+    skills.textContent = list.slice(0, 3).join(' · ')
+    button.append(top, desc, skills)
+    button.addEventListener('click', () => {
+      tasksTrack = track.id
+      for (const node of box.querySelectorAll('.evTrackGuide')) {
+        const on = node.dataset.track === tasksTrack
+        node.classList.toggle('on', on)
+        node.setAttribute('aria-pressed', String(on))
+      }
+      renderTaskList()
+    })
+    box.appendChild(button)
+  }
+  const badge = el('evTasksCount')
+  if (badge) {
+    badge.textContent = taskCatalog.length
+      ? t('eval.tasksCount', { n: taskCatalog.length })
+      : (meta.fullTasks ? t('eval.taskCountChip', { n: meta.fullTasks }) : '')
+  }
+}
+
+async function ensureTaskCatalog() {
+  if (taskCatalog.length) {
+    renderTaskList()
+    return
+  }
+  if (tasksLoading) return
+  tasksLoading = true
+  const box = el('evTaskList')
+  if (box) box.textContent = t('eval.tasksLoading')
+  try {
+    const data = await request('/eval/tasks')
+    taskCatalog = data.tasks || []
+    renderTaskGuides()
+    renderTaskList()
+  } catch (error) {
+    if (box) box.textContent = t('eval.loadTasksErr', { error: errorText(error) })
+  } finally {
+    tasksLoading = false
+  }
+}
+
+function renderTaskList() {
+  const box = el('evTaskList')
+  if (!box) return
+  box.textContent = ''
+  if (!taskCatalog.length) {
+    box.textContent = tasksLoading ? t('eval.tasksLoading') : t('eval.taskCountChip', { n: meta.fullTasks || 0 })
+    return
+  }
+  if (!tasksTrack && meta.tracks.length) tasksTrack = meta.tracks[0].id
+  const tasks = taskCatalog.filter((task) => task.track === tasksTrack)
+  if (!tasks.length) {
+    box.textContent = t('eval.noEntriesBody')
+    return
+  }
+  for (const taskItem of tasks) {
+    const card = document.createElement('details')
+    card.className = 'evTaskCard'
+    const summary = document.createElement('summary')
+    const titleWrap = document.createElement('span')
+    titleWrap.className = 'evTaskTitleWrap'
+    const title = document.createElement('b')
+    title.textContent = taskItem.title
+    const metaLine = document.createElement('small')
+    metaLine.textContent = taskItem.category || taskItem.id
+    titleWrap.append(title, metaLine)
+    const tags = document.createElement('span')
+    tags.className = 'evTaskTags'
+    const modeTag = document.createElement('span')
+    modeTag.className = 'evTag'
+    modeTag.textContent = taskItem.mode === 'interactive'
+      ? t('eval.taskInteractive', { n: taskItem.maxTurns || 8 })
+      : t('eval.taskSingle')
+    const formatTag = document.createElement('span')
+    formatTag.className = 'evTag'
+    formatTag.textContent = taskItem.answerFormat || ''
+    const pointsTag = document.createElement('span')
+    pointsTag.className = 'evTag'
+    pointsTag.textContent = t('eval.taskPoints', { n: taskItem.points ?? 1 })
+    tags.append(modeTag, formatTag, pointsTag)
+    summary.append(titleWrap, tags)
+    card.appendChild(summary)
+    const body = document.createElement('div')
+    body.className = 'evTaskBody'
+    const prompt = document.createElement('pre')
+    prompt.className = 'evTaskPrompt'
+    prompt.textContent = taskItem.prompt || ''
+    const promptLabel = document.createElement('p')
+    promptLabel.className = 'evTaskPromptLabel'
+    promptLabel.textContent = t('eval.taskPrompt')
+    body.append(promptLabel, prompt)
+    card.appendChild(body)
+    box.appendChild(card)
+  }
+}
+
 // ---------- boot ----------
 
 function applyWriteAccess() {
@@ -1015,11 +1555,13 @@ function applyWriteAccess() {
 function onTabKey(event) {
   if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
   event.preventDefault()
-  let next = activeTab === 'board' ? 'studio' : 'board'
-  if (event.key === 'Home') next = 'board'
-  if (event.key === 'End') next = 'studio'
+  const order = ['board', 'studio', 'tasks']
+  const currentIndex = Math.max(0, order.indexOf(activeTab))
+  let next = order[(currentIndex + (event.key === 'ArrowLeft' ? -1 : 1) + order.length) % order.length]
+  if (event.key === 'Home') next = order[0]
+  if (event.key === 'End') next = order[order.length - 1]
   switchTab(next)
-  el(next === 'studio' ? 'evTabStudio' : 'evTabBoard').focus()
+  el(TABS[next][0])?.focus()
 }
 
 function showInitError(message) {
@@ -1048,13 +1590,28 @@ function showInitError(message) {
 async function boot() {
   bindModelForm()
   bindStudioControls()
-  el('evTabBoard').addEventListener('click', () => switchTab('board'))
-  el('evTabStudio').addEventListener('click', () => switchTab('studio'))
-  el('evTabBoard').addEventListener('keydown', onTabKey)
-  el('evTabStudio').addEventListener('keydown', onTabKey)
-  el('evBoardRefresh').addEventListener('click', () => selectBoardTrack(boardTrack))
-  const initialStudio = location.hash === '#studio'
-  switchTab(initialStudio ? 'studio' : 'board', { keepHash: true })
+  for (const [name, [tabId]] of Object.entries(TABS)) {
+    el(tabId)?.addEventListener('click', () => switchTab(name))
+    el(tabId)?.addEventListener('keydown', onTabKey)
+  }
+  el('evBoardRefresh')?.addEventListener('click', () => loadBoard())
+  el('evBoardShare')?.addEventListener('click', shareBoard)
+  el('evCompareClose')?.addEventListener('click', clearCompare)
+  el('evBoardSort')?.addEventListener('change', async (event) => {
+    boardSort = BOARD_SORTS.includes(event.target.value) ? event.target.value : 'overall'
+    await loadBoard()
+  })
+  el('evBoardSearch')?.addEventListener('input', (event) => {
+    boardSearch = String(event.target.value || '')
+    renderBoard()
+  })
+  const urlParams = new URLSearchParams(location.search)
+  boardTrack = urlParams.get('track') || 'all'
+  boardSort = BOARD_SORTS.includes(urlParams.get('sort') || '') ? urlParams.get('sort') : 'overall'
+  selectedEntryKey = urlParams.get('model') || ''
+  if (el('evBoardSort')) el('evBoardSort').value = boardSort
+  const initialTab = location.hash === '#studio' ? 'studio' : location.hash === '#tasks' ? 'tasks' : 'board'
+  switchTab(initialTab, { keepHash: true })
 
   const me = await loadMe()
   canWrite = can(me, 'write_eval')
@@ -1066,20 +1623,26 @@ async function boot() {
   applyWriteAccess()
 
   try {
-    const [tracksRes, modelsRes, runsRes, boardRes] = await Promise.all([
+    const [tracksRes, modelsRes, runsRes] = await Promise.all([
       request('/eval/tracks'),
       request('/eval/models'),
       request('/eval/runs?limit=40'),
-      request(`/eval/leaderboard${boardTrack === 'all' ? '' : `?track=${encodeURIComponent(boardTrack)}`}`),
     ])
     meta = {
       ...tracksRes,
       tracksById: new Map((tracksRes.tracks || []).map((item) => [item.id, item])),
     }
+    if (boardTrack !== 'all' && !meta.tracksById.has(boardTrack)) boardTrack = 'all'
+    renderTaskGuides()
+    if (activeTab === 'tasks') ensureTaskCatalog()
+    const boardRes = await request(`/eval/leaderboard${boardQuery()}`)
+    board = boardRes
+    if (!board.entries.some((entry) => entry.modelKey === selectedEntryKey)) {
+      selectedEntryKey = board.entries[0]?.modelKey || ''
+    }
     pickedTracks = new Set((meta.tracks || []).map((item) => item.id))
     models = modelsRes.models || []
     runs = runsRes.runs || []
-    board = boardRes
     if (!selectedModelId && models.length) selectedModelId = models[0].modelId
     if (runs.length && !activeRunId) {
       activeRunId = runs[0].runId
@@ -1087,6 +1650,7 @@ async function boot() {
     }
     renderTrackChips()
     renderBoard()
+    updateCompareTray()
     renderPicks()
     renderModels()
     renderMyRuns()
