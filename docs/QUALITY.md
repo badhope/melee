@@ -52,3 +52,5 @@ On Windows the project uses `.venv`; run `.venv/Scripts/python.exe` when the int
 ## Boundaries
 
 Historical audits and release records keep their original dates and are not current-state claims. Current state is decided by the code, the tests, the latest `verify_all.sh` output and the commit it ran on.
+
+Load baseline: `docs/benchmarks/load-1.25.json` (8 matches + 32 SSE viewers, 5 minutes, zero errors; thresholds in report).

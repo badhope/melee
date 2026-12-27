@@ -14,6 +14,7 @@ from ..clips import build_clips, export_manifest
 from ..eventlog import has_match
 from ..render import find_ffmpeg, normalize_template
 from ..settings import settings
+from ..storage import media_root
 from ..worker import enqueue_render
 from .common import (
     auth_config,
@@ -50,7 +51,7 @@ async def match_card(match_id: str, request: Request, theme: str = Query(default
     safe_match_id(match_id)
     if not has_match(db_path, match_id):
         raise HTTPException(status_code=404, detail="比赛不存在")
-    cache_dir = db_path.parent / "cards"
+    cache_dir = media_root(db_path) / "cards"
     try:
         path = ensure_card(db_path, match_id, cache_dir, dark=(theme == "dark"))
     except KeyError:
@@ -71,7 +72,7 @@ async def render_clips_endpoint(
     request: Request,
     limit: int = Query(default=1, ge=1, le=5),
     perEventMs: int = Query(default=900, ge=200, le=5000),
-    template: str = Query(default="broadcast", pattern="^(broadcast|spotlight|scorecard)$"),
+    template: str = Query(default="broadcast", pattern="^(broadcast|spotlight|scorecard|vertical)$"),
     asyncMode: bool = Query(default=False, alias="async"),
 ) -> dict[str, Any]:
     db_path = db_path_of(request)
@@ -88,7 +89,7 @@ async def render_clips_endpoint(
     # 确认真的有可剪内容后再扣渲染配额。
     quota(db_path, principal, "renders")
 
-    out_dir = db_path.parent / "clips" / match_id
+    out_dir = media_root(db_path) / "clips" / match_id
     loop = asyncio.get_running_loop()
 
     def _run() -> list[dict[str, Any]]:
@@ -141,7 +142,7 @@ async def download_clip(
     ticket_principal(request, config, ticket, lambda value: redeem_media_ticket(value, match_id))
     if "/" in filename or "\\" in filename or ".." in filename:
         raise HTTPException(status_code=400, detail="非法文件名")
-    path = db_path_of(request).parent / "clips" / match_id / filename
+    path = media_root(db_path_of(request)) / "clips" / match_id / filename
     if not path.exists():
         raise HTTPException(status_code=404, detail="剪辑不存在")
     return FileResponse(path, media_type="video/mp4", filename=filename)

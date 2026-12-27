@@ -153,6 +153,7 @@ export function renderArena(shown) {
   if (shown.gameKind === 'nine-mens-morris') return renderMorris(shown)
   if (shown.gameKind === 'tak') return renderTak(shown)
   if (shown.gameKind === 'coup') return renderCoup(shown)
+  if (shown.gameKind === 'web-coding') return renderWebCoding(shown)
   return renderBoard(shown)
 }
 
@@ -627,6 +628,52 @@ function renderCoup(shown) {
   )
 }
 
+function previewUrlFor(player) {
+  const params = new URLSearchParams(location.search)
+  const match = params.get('match') || el('matchId')?.textContent || ''
+  const tok = params.get('token') || ''
+  return `/matches/${encodeURIComponent(match)}/preview/${encodeURIComponent(player)}${tok ? `?token=${encodeURIComponent(tok)}` : ''}`
+}
+
+function renderWebCoding(shown) {
+  const prompt = shown.prompt
+  const submissions = Array.isArray(shown.submissions) ? shown.submissions : []
+  if (!prompt && !submissions.length) return tableWaiting()
+  const players = (shown.players && shown.players.length ? shown.players : (prompt?.order || []))
+  const byPlayer = new Map(submissions.map((item) => [item.player, item]))
+  const cards = players.map((player) => {
+    const item = byPlayer.get(player)
+    const scores = item?.scores || {}
+    const active = shown.activePlayer === player
+    const winner = shown.winner === player
+    return html`<article class="wcPanel ${item ? 'submitted' : 'coding'} ${active ? 'active' : ''} ${winner ? 'win' : ''}">
+      <header class="wcHead">
+        <div><b>${player}</b><span class="wcTitle">${item?.title || t('wc.coding')}</span></div>
+        ${item ? html`<span class="wcTotal">${item.total}<small>/40</small></span>` : html`<span class="wcSpinner" aria-hidden="true"></span>`}
+      </header>
+      ${item ? html`<div class="wcScores">
+          ${[['design', t('wc.design')], ['interaction', t('wc.interaction')], ['accessibility', t('wc.accessibility')], ['brief', t('wc.briefFit')]].map(([key, label]) => html`<span class="wcScore"><em>${label}</em><i style="width:${Math.max(0, Math.min(10, Number(scores[key]) || 0)) * 10}%"></i><b>${scores[key] ?? '—'}</b></span>`)}
+        </div>
+        <div class="wcPreview"><iframe sandbox="allow-scripts" loading="lazy" title="${item.title || player}" src="${previewUrlFor(player)}"></iframe></div>
+        <footer class="wcFoot"><span>${t('wc.grade', { grade: item.grade || '—' })}</span><span>${Math.round((item.bytes || 0) / 1024 * 10) / 10} KB</span></footer>`
+      : html`<div class="wcPlaceholder"><span>${t('wc.coding')}</span><i></i></div>`}
+    </article>`
+  })
+  litRender(
+    html`<div class="webCodingBoard">
+      <div class="wcPrompt">
+        <span class="wcKicker">${t('wc.brief')}</span>
+        <h2>${prompt?.title || 'Web Coding Arena'}</h2>
+        <p>${prompt?.brief || ''}</p>
+        <div class="wcReq">${(prompt?.requirements || []).map((req) => html`<span>${req}</span>`)}</div>
+      </div>
+      ${shown.winner ? html`<div class="wcWinner" role="status">${t('wc.winner', { player: shown.winner })}</div>` : null}
+      <div class="wcGrid cols-${Math.max(2, players.length)}">${cards}</div>
+    </div>`,
+    historyTarget(),
+  )
+}
+
 function renderBoard(shown) {
   const board = shown.gameState && shown.gameState.board
   if (!Array.isArray(board)) {
@@ -773,8 +820,12 @@ export function renderStatus(shown) {
   el('rejected').textContent = shown.rejected
   el('cues').textContent = shown.cues.length
   const last = shown.lastAction
+  const rawActionValue = last && typeof last.value === 'string' ? last.value : ''
+  const actionValue = rawActionValue.length > 64
+    ? (rawActionValue.trim().startsWith('<') ? `web page · ${rawActionValue.length} chars` : `${rawActionValue.slice(0, 61)}…`)
+    : rawActionValue
   el('lastAction').textContent = last
-    ? `${last.player} ${last.kind === 'ask' ? t('watch.action.ask') : last.kind === 'guess' ? t('watch.action.guess') : last.kind} ${last.value || ''}`
+    ? `${last.player} ${last.kind === 'ask' ? t('watch.action.ask') : last.kind === 'guess' ? t('watch.action.guess') : last.kind} ${actionValue}`
     : '—'
 }
 

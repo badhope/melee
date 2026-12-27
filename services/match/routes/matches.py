@@ -9,7 +9,7 @@ from typing import Any
 
 from fastapi import APIRouter, Header, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, PlainTextResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sse_starlette.sse import EventSourceResponse
 
 from ..archive import list_matches as archive_matches
@@ -89,11 +89,20 @@ class CreateMatch(BaseModel):
     game: str = "twenty-questions"
     seed: int | None = None
     maxQuestions: int = Field(default=21, ge=4, le=60)
-    players: list[PlayerSpec] = Field(min_length=2, max_length=16)
+    players: list[PlayerSpec] | None = Field(default=None, max_length=16)
+    lineupId: str | None = Field(default=None, max_length=64)
+    lineupVersion: int | None = Field(default=None, ge=1)
     seasonId: str | None = Field(default=None, max_length=64)
     inlineWorker: bool = Field(default=True, description="在本进程顺带启动 worker，单机演示用")
     # 高级自定义：多队 / 多队员编队。不给就按赛制默认。
     config: MatchConfig = Field(default_factory=MatchConfig)
+
+    @model_validator(mode="after")
+    def _players_or_lineup(self) -> "CreateMatch":
+        if self.lineupId is None:
+            if self.players is None or len(self.players) < 2:
+                raise ValueError("players 至少需要 2 名选手（或提供 lineupId）")
+        return self
 
 
 def _season_game(db_path: Path, season_id: str) -> str:
@@ -109,9 +118,25 @@ def _season_game(db_path: Path, season_id: str) -> str:
     return row[0] or "twenty-questions"
 
 
+def _resolve_lineup(body: CreateMatch, db_path: Path) -> dict[str, Any] | None:
+    """Load a versioned lineup into the request, keeping env refs intact."""
+    if not body.lineupId:
+        return None
+    from ..lineups import LineupError, get_lineup
+
+    try:
+        lineup = get_lineup(db_path, body.lineupId, body.lineupVersion)
+    except LineupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from None
+    if lineup["game"] != body.game:
+        raise HTTPException(status_code=400, detail=f"阵容 {body.lineupId} 属于赛制 {lineup['game']}，不能用于 {body.game}")
+    body.players = [PlayerSpec.model_validate(spec) for spec in lineup["specs"]]
+    return lineup
+
+
 def _validate_players(body: CreateMatch) -> list[str]:
     """校验赛制、人数与 id 唯一性，返回选手 id 列表。"""
-    players = validate_players(body.game, [p.id for p in body.players])
+    players = validate_players(body.game, [p.id for p in (body.players or [])])
     _validate_roster(body, len(players))
     return players
 
@@ -155,6 +180,7 @@ def _check_season_game(db_path: Path, season_id: str, game: str) -> None:
 async def create_match(body: CreateMatch, request: Request) -> Any:
     db_path = db_path_of(request)
     principal, remaining = guard(request, "write_match")
+    lineup = _resolve_lineup(body, db_path)
     players = _validate_players(body)
     if body.seasonId is not None:
         # 先校验赛季存在再写库：否则 404 请求会留下一条永远没人跑的 live 比赛。
@@ -189,6 +215,12 @@ async def create_match(body: CreateMatch, request: Request) -> Any:
 
     try:
         result = _create_match_impl(body, request, db_path, principal, remaining, players)
+        if lineup is not None:
+            from ..lineups import link_match_lineup
+
+            link_match_lineup(db_path, result["matchId"], lineup)
+            result["lineupId"] = lineup["lineupId"]
+            result["lineupVersion"] = lineup["version"]
     except Exception:
         if idem_key:
             abort_idempotent(db_path, "create_match", idem_key)
@@ -221,7 +253,7 @@ def _create_match_impl(
     # 种子决定隐藏信息：默认由服务端生成且不公开，否则建场方可以先算出
     # 20Q 的目标 / 代号的配色再参赛（实测可 100% 获胜）。
     seed, seed_mode = resolve_seed(body.seed)
-    specs = [spec.model_dump() for spec in body.players]
+    specs = [spec.model_dump() for spec in (body.players or [])]
     try:
         cipher = cipher_from_env()
         sealed_specs = seal_specs(specs, cipher)

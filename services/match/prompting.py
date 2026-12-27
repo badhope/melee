@@ -271,6 +271,14 @@ PROFILES: dict[str, PromptProfile] = {
         "阻挡用 [block ROLE]；失去影响力时 [reveal 索引]，交换时 [keep ROLE ...]；"
         "金币 ≥10 必须政变；不要声称知道自己或对手的隐藏牌，可以诈唬但要承担被质疑的代价。",
     ),
+    "web-coding": PromptProfile(
+        "web-coding",
+        "creative-coding",
+        "用同一道题把想法做成一个真正可运行的单文件网页，在设计、交互、可访问性与切题度上胜出",
+        "只提交一个自包含 HTML 文档：内联 CSS/JS，不引用外部网络资源，声明 viewport 与 lang，"
+        "使用语义地标、可访问按钮与响应式布局，做出与题目相关的真实内容与交互；"
+        "动作格式 {\"kind\":\"submit\",\"value\":\"<!DOCTYPE html>...\"}，建议 maxTokens 设置到 4096 以上。",
+    ),
 }
 
 _FALLBACK = PromptProfile(

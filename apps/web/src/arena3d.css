@@ -275,3 +275,12 @@ body.a3-zen .a3-bottom{bottom:28px}
   .a3-back{padding:6px 9px;font-size:10px}
   .a3-bottom{bottom:10px}
 }
+
+/* 1.21 mobile 3D touch: 44px camera hit targets and no page scroll/zoom over the stage. */
+#arenaStage, #arenaStage canvas { touch-action: none; overscroll-behavior: none; }
+.arena3d-body { overscroll-behavior: none; }
+@media (pointer: coarse), (max-width: 700px) {
+  .a3-cam, .a3-back { min-height: 44px; }
+  .a3-cam { padding: 10px 12px; font-size: 12px; }
+  .a3-cameras { gap: 8px; }
+}

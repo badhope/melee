@@ -22,6 +22,7 @@ from ..auth import (
     QuotaConfig,
     authenticate,
     check_and_consume,
+    has_permission,
 )
 from ..db import open_db
 from ..engine import registry as game_registry
@@ -110,6 +111,12 @@ def guard(request: Request, profile: str) -> tuple[Principal, int]:
         principal = authenticate(auth_config(), request.headers.get("authorization"))
     except AuthError as exc:
         raise HTTPException(status_code=exc.status, detail=str(exc), headers=headers) from None
+    if not has_permission(principal.role, profile):
+        raise HTTPException(
+            status_code=403,
+            detail=f"role {principal.role} lacks permission for {profile}",
+            headers=headers,
+        )
     # 把本次限流信息挂到 request 上，中间件统一写进响应头：
     # FastAPI 的路由签名里没有 response 参数，逐端点加会漏。
     request.state.rate_limit = headers

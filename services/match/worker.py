@@ -348,7 +348,9 @@ def render_job(db_path: str | Path, payload: dict[str, Any]) -> None:
         raise RuntimeError(f"没有这场比赛的日志：{match_id}")
 
     clips = build_clips(events, limit=payload.get("limit", 3), per_event_ms=payload.get("perEventMs", 900))
-    out_dir = Path(db_path).parent / "clips" / match_id
+    from .storage import media_root
+
+    out_dir = media_root(db_path) / "clips" / match_id
     for index, clip in enumerate(clips, start=1):
         render_clip(
             clip,

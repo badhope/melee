@@ -93,15 +93,16 @@ export function mountTopbar({ active = '', tools = null } = {}) {
   mountThemeSwitch(langBox)
   mountLangSwitch(langBox)
 
-  // 已经手写了 skip-link 的页面（观战页）不再重复插入。
-  if (!document.querySelector('.skip-link')) {
-    const skip = document.createElement('a')
+  if (!document.querySelector('.topbar')) document.body.prepend(bar)
+  // Skip link must be the very first focusable element even after the topbar is prepended.
+  let skip = document.querySelector('.skip-link')
+  if (!skip) {
+    skip = document.createElement('a')
     skip.className = 'skip-link'
     skip.href = '#main'
     skip.textContent = t('nav.skip')
-    document.body.prepend(skip)
   }
-  if (!document.querySelector('.topbar')) document.body.prepend(bar)
+  document.body.prepend(skip)
   return bar
 }
 

@@ -19,6 +19,16 @@ export function setModelTextureScale(scale) {
 export function spriteCacheStats() {
   return { size: SPRITE_CACHE.size, max: SPRITE_CACHE_MAX, scale: MODEL_TEXTURE_SCALE }
 }
+
+/** Release cached label textures when leaving the page or resetting the 3D view. */
+export function clearSpriteCache() {
+  for (const texture of SPRITE_CACHE.values()) texture.dispose?.()
+  SPRITE_CACHE.clear()
+  for (const texture of CARD_BACK_TEX.values()) texture.dispose?.()
+  CARD_BACK_TEX.clear()
+  for (const texture of ROLE_CARD_TEX.values()) texture.dispose?.()
+  ROLE_CARD_TEX.clear()
+}
 const HALF_PI = Math.PI / 2
 // 与 setCameraPreset('broadcast') 的机位方向一致：[1.55r, 1.35r, 1.9r]。
 // 代号卡桌整体绕 Y 转这个角度，广播机位下 5×5 词卡就是横平竖直可读的。
@@ -64,6 +74,7 @@ export const SPECIAL_FOCUS_Y = {
   morris: 0.25,
   tak: 0.42,
   coup: 0.7,
+  webcoding: 0.7,
 }
 
 function rr(ctx, x, y, w, h, r) {
@@ -2718,6 +2729,225 @@ export function createArenaPod({
 }
 
 
+
+function webcodingWrap(ctx, text, maxWidth, maxLines = 3) {
+  const chars = Array.from(String(text || ""))
+  const lines = []
+  let line = ""
+  for (const ch of chars) {
+    if (ctx.measureText(line + ch).width > maxWidth && line) {
+      lines.push(line)
+      line = ch
+      if (lines.length >= maxLines) break
+    } else {
+      line += ch
+    }
+  }
+  if (lines.length < maxLines && line) lines.push(line)
+  if (lines.length === maxLines) {
+    lines[maxLines - 1] = lines[maxLines - 1].replace(/.$/, "…")
+  }
+  return lines
+}
+
+function webcodingScreenTexture(seat, css, caption) {
+  const canvas = document.createElement("canvas")
+  canvas.width = 768
+  canvas.height = 480
+  const ctx = canvas.getContext("2d")
+  const space = css("--a3-space")
+  const cyan = css("--a3-cyan")
+  const gold = css("--a3-gold")
+  const white = css("--a3-white")
+  const dim = css("--a3-dim")
+  ctx.fillStyle = withAlpha(space, 0.96)
+  ctx.fillRect(0, 0, 768, 480)
+  ctx.strokeStyle = withAlpha(cyan, seat.submitted ? 0.55 : 0.25)
+  ctx.lineWidth = 4
+  ctx.strokeRect(6, 6, 756, 468)
+  // Browser chrome bar
+  ctx.fillStyle = withAlpha(cyan, 0.12)
+  ctx.fillRect(24, 24, 720, 42)
+  ctx.fillStyle = withAlpha(cyan, 0.85)
+  ;[46, 72, 98].forEach((x) => { ctx.beginPath(); ctx.arc(x, 45, 7, 0, Math.PI * 2); ctx.fill() })
+  ctx.fillStyle = withAlpha(white, 0.75)
+  ctx.font = `600 20px ${FONT}`
+  ctx.textBaseline = "middle"
+  ctx.fillText(caption.slice(0, 34), 124, 46)
+
+  ctx.textAlign = "left"
+  const title = seat.submitted ? (seat.title || seat.name) : "WRITING…"
+  ctx.fillStyle = seat.winner ? gold : cyan
+  ctx.font = `800 34px ${FONT}`
+  ctx.fillText(title.slice(0, 20), 34, 118)
+  ctx.fillStyle = withAlpha(white, 0.82)
+  ctx.font = `700 24px ${FONT}`
+  ctx.fillText(seat.name, 34, 162)
+
+  if (seat.submitted) {
+    ctx.fillStyle = gold
+    ctx.font = `800 48px ${FONT}`
+    ctx.fillText(`${seat.total}/40`, 524, 122)
+    const rows = [["design", seat.scores.design], ["interaction", seat.scores.interaction], ["a11y", seat.scores.accessibility], ["brief", seat.scores.brief]]
+    rows.forEach(([label, value], index) => {
+      const y = 226 + index * 52
+      ctx.fillStyle = withAlpha(white, 0.7)
+      ctx.font = `600 20px ${FONT}`
+      ctx.fillText(label, 34, y)
+      ctx.fillStyle = withAlpha(white, 0.16)
+      ctx.fillRect(160, y - 8, 520, 16)
+      ctx.fillStyle = seat.winner ? gold : cyan
+      ctx.fillRect(160, y - 8, Math.max(6, Math.min(10, Number(value) || 0)) / 10 * 520, 16)
+      ctx.fillStyle = white
+      ctx.fillText(String(value ?? "—"), 696, y)
+    })
+  } else {
+    ctx.fillStyle = withAlpha(white, 0.55)
+    ctx.font = `600 24px ${FONT}`
+    ctx.fillText("Same prompt · generating a single-file page…", 34, 250)
+    for (let i = 0; i < 9; i += 1) {
+      const y = 300 + i * 18
+      ctx.fillStyle = withAlpha(cyan, 0.22 + (i % 3) * 0.08)
+      ctx.fillRect(34, y, [520, 380, 610, 440][i % 4], 8)
+    }
+  }
+  if (seat.winner) {
+    ctx.fillStyle = gold
+    ctx.font = `800 28px ${FONT}`
+    ctx.textAlign = "right"
+    ctx.fillText("WINNER", 730, 438)
+  }
+  return pixelTexture(canvas)
+}
+
+function webcodingPromptTexture(model, css) {
+  const canvas = document.createElement("canvas")
+  canvas.width = 1400
+  canvas.height = 520
+  const ctx = canvas.getContext("2d")
+  ctx.fillStyle = withAlpha(css("--a3-space"), 0.94)
+  ctx.fillRect(0, 0, 1400, 520)
+  ctx.strokeStyle = withAlpha(css("--a3-gold"), 0.7)
+  ctx.lineWidth = 5
+  ctx.strokeRect(8, 8, 1384, 504)
+  ctx.fillStyle = css("--a3-gold")
+  ctx.font = `700 26px ${FONT}`
+  ctx.fillText("WEB CODING ARENA · SAME PROMPT · DIFFERENT MODELS", 42, 58)
+  ctx.fillStyle = css("--a3-white")
+  ctx.font = `800 58px ${FONT}`
+  const titleLines = webcodingWrap(ctx, model.promptTitle, 1280, 1)
+  ctx.fillText(titleLines[0] || "Web Coding Arena", 42, 134)
+  ctx.fillStyle = css("--a3-cyan-soft")
+  ctx.font = `500 30px ${FONT}`
+  webcodingWrap(ctx, model.promptBrief, 1300, 3).forEach((line, index) => {
+    ctx.fillText(line, 42, 204 + index * 44)
+  })
+  ctx.fillStyle = withAlpha(css("--a3-cyan"), 0.9)
+  ctx.font = `700 24px ${FONT}`
+  const req = (model.requirements || []).slice(0, 4).join("  ·  ")
+  ctx.fillText(req.slice(0, 62), 42, 460)
+  return pixelTexture(canvas)
+}
+
+function buildWebCoding(group, model, ctx) {
+  const { css, teamColors, teamForSeat, registerSeat } = ctx
+  const seats = Array.isArray(model.seats) ? model.seats : []
+  const count = Math.max(2, seats.length)
+  const spacing = count <= 2 ? 4.4 : count === 3 ? 3.4 : 2.7
+  addStageDisc(group, Math.max(5.8, count * 1.55), css)
+  // Prompt billboard above the stage.
+  const promptMat = new THREE.MeshBasicMaterial({ map: webcodingPromptTexture(model, css), transparent: true, opacity: 0.94, side: THREE.DoubleSide })
+  const promptBoard = new THREE.Mesh(new THREE.PlaneGeometry(5.8, 2.15), promptMat)
+  promptBoard.position.set(0, 3.55, -3.1)
+  group.add(promptBoard)
+  addSprite(group, model.headline, { x: 0, y: 5.08, z: -3.0, color: css("--a3-gold"), height: 0.42, maxWidth: 5.6, font: 800 })
+  addSprite(group, model.subline, { x: 0, y: 4.72, z: -3.0, color: css("--a3-cyan-soft"), height: 0.25, maxWidth: 4.8, font: 600 })
+
+  seats.forEach((seat, index) => {
+    const x = spreadX(index, count, spacing)
+    const z = count <= 2 ? 0.6 : 0.25 + Math.abs(x) * 0.16
+    const color = teamForSeat(index) || teamColors[index % teamColors.length]
+    const desk = new THREE.Group()
+    desk.position.set(x, 0, z)
+    desk.rotation.y = -x * 0.055
+    // Sculpted coding desk
+    const top = new THREE.Mesh(
+      new THREE.BoxGeometry(2.8, 0.16, 1.45),
+      new THREE.MeshStandardMaterial({ color: css("--a3-stage"), metalness: 0.55, roughness: 0.4 }),
+    )
+    top.position.y = 0.25
+    top.castShadow = true
+    top.receiveShadow = true
+    desk.add(top)
+    const glow = new THREE.Mesh(
+      new THREE.BoxGeometry(2.86, 0.035, 1.5),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: seat.active ? 0.85 : 0.35 }),
+    )
+    glow.position.y = 0.17
+    desk.add(glow)
+    const leg = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.55, 0.85, 0.22, 32),
+      new THREE.MeshStandardMaterial({ color: css("--a3-table-rail"), metalness: 0.6, roughness: 0.38 }),
+    )
+    leg.position.y = 0.04
+    desk.add(leg)
+    // Monitor
+    const bezel = new THREE.Mesh(
+      new THREE.BoxGeometry(2.22, 1.48, 0.1),
+      new THREE.MeshStandardMaterial({ color: css("--a3-obsidian"), metalness: 0.45, roughness: 0.45 }),
+    )
+    bezel.position.set(0, 1.16, -0.22)
+    bezel.rotation.x = -0.12
+    desk.add(bezel)
+    const screenMat = new THREE.MeshBasicMaterial({ map: webcodingScreenTexture(seat, css, seat.submitted ? "preview.html" : "generating…"), transparent: true, opacity: 0.98 })
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(2.04, 1.32), screenMat)
+    screen.position.set(0, 1.2, -0.158)
+    screen.rotation.x = -0.12
+    desk.add(screen)
+    const stand = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.045, 0.055, 0.48, 12),
+      new THREE.MeshStandardMaterial({ color: css("--a3-gold"), metalness: 0.6, roughness: 0.35 }),
+    )
+    stand.position.set(0, 0.57, -0.2)
+    desk.add(stand)
+    // Keyboard + glowing compute orb
+    const keyboard = new THREE.Mesh(
+      new THREE.BoxGeometry(1.1, 0.045, 0.34),
+      new THREE.MeshStandardMaterial({ color: css("--a3-faint"), roughness: 0.7 }),
+    )
+    keyboard.position.set(0, 0.35, 0.34)
+    desk.add(keyboard)
+    const orb = new THREE.Mesh(
+      new THREE.SphereGeometry(0.11, 16, 12),
+      new THREE.MeshBasicMaterial({ color: seat.winner ? css("--a3-gold") : color, transparent: true, opacity: seat.active || seat.winner ? 1 : 0.45 }),
+    )
+    orb.position.set(1.0, 0.46, 0.34)
+    desk.add(orb)
+    if (seat.active) {
+      const halo = new THREE.Mesh(
+        new THREE.TorusGeometry(0.66, 0.022, 8, 42),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85 }),
+      )
+      halo.rotation.x = HALF_PI
+      halo.position.y = 0.12
+      desk.add(halo)
+    }
+    if (seat.winner) {
+      const crown = new THREE.Mesh(
+        new THREE.TorusGeometry(0.72, 0.035, 8, 48),
+        new THREE.MeshBasicMaterial({ color: css("--a3-gold"), transparent: true, opacity: 0.95 }),
+      )
+      crown.rotation.x = HALF_PI
+      crown.position.y = 2.42
+      desk.add(crown)
+    }
+    addSprite(desk, seat.name, { x: 0, y: 2.14, z: -0.05, color: seat.winner ? css("--a3-gold") : css("--a3-white"), height: 0.36, maxWidth: 2.2, font: 800 })
+    addSprite(desk, seat.submitted ? `${seat.total}/40 · ${seat.grade}` : "…", { x: 0, y: 1.84, z: -0.02, color: seat.winner ? css("--a3-gold") : css("--a3-cyan-soft"), height: 0.24, maxWidth: 1.8, font: 700 })
+    group.add(desk)
+    if (registerSeat) registerSeat(index, new THREE.Vector3(x, 0.9, z))
+  })
+}
+
 export function buildSpecialScene(group, model, ctx) {
   switch (model.kind) {
     case 'codenames':
@@ -2773,6 +3003,9 @@ export function buildSpecialScene(group, model, ctx) {
       break
     case 'coup':
       buildCoup(group, model, ctx)
+      break
+    case 'webcoding':
+      buildWebCoding(group, model, ctx)
       break
     default:
       break

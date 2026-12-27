@@ -34,6 +34,9 @@ else
   exit 1
 fi
 
+echo "== 6c/14 前端体积预算 =="
+python scripts/check_web_budget.py
+
 echo "== 7/14 contract codegen =="
 python packages/contracts/scripts/codegen.py --check
 
@@ -121,12 +124,18 @@ else
 fi
 
 echo
+echo "== 10c/14 无障碍与键盘审计 =="
+python scripts/check_a11y.py
+
 echo "== 11/14 双语界面巡检 =="
 # 双语是产品能力，不是文档装饰：任何一页在任一语言下报错、漏翻或横向溢出都要拦住。
 # 具体步骤（起隔离实例 → 跑一场真实比赛 → 巡检）在 check_i18n.py 里。
 python scripts/check_i18n.py
 
 echo
+echo "== 11b/14 视觉回归 =="
+python scripts/visual_regression.py
+
 echo "== 12/14 外部可观测验收 =="
 # 只对运行中的服务发 HTTP：每一项都是用户或集成方能看到的承诺。
 # 单元测试全绿但功能不可达的情况，只有这一层能拦住（历史事故：宿敌

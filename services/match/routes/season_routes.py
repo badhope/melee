@@ -41,6 +41,10 @@ class SeasonCreate(BaseModel):
     # 被实测发现。API 层保持单循环默认（不改变既有调用方的行为），
     # 前端弹窗默认勾选它，让新建赛季的宿敌面板有数据。
     doubleRoundRobin: bool = False
+    format: str = Field(default="round_robin", pattern="^(round_robin|knockout|swiss)$")
+    swissRounds: int = Field(default=3, ge=1, le=7)
+    concurrentLimit: int = Field(default=1, ge=1, le=8)
+    priority: int = Field(default=0, ge=-100, le=100)
 
 
 @router.get("/seasons")
@@ -85,16 +89,36 @@ async def create_season(body: SeasonCreate, request: Request) -> dict[str, Any]:
         enforce_range=False,
     )
 
-    season = Season(season_id=body.seasonId, name=body.name, game=body.game)
+    season = Season(
+        season_id=body.seasonId,
+        name=body.name,
+        game=body.game,
+        format=body.format,
+        concurrent_limit=body.concurrentLimit,
+        priority=body.priority,
+        swiss_rounds=body.swissRounds,
+    )
     for spec in body.players:
         season.add_player(spec.id, spec.id, model=spec.model.model if spec.model else "")
 
     start_at = parse_start_at(body.startAt)
-    season.build_round_robin(
-        start_at=start_at,
-        interval_minutes=body.intervalMinutes if start_at is not None else None,
-        double=bool(body.doubleRoundRobin),
-    )
+    if body.format == "knockout":
+        season.build_knockout(
+            start_at=start_at,
+            interval_minutes=body.intervalMinutes if start_at is not None else None,
+        )
+    elif body.format == "swiss":
+        season.build_swiss(
+            rounds=body.swissRounds,
+            start_at=start_at,
+            interval_minutes=body.intervalMinutes if start_at is not None else None,
+        )
+    else:
+        season.build_round_robin(
+            start_at=start_at,
+            interval_minutes=body.intervalMinutes if start_at is not None else None,
+            double=bool(body.doubleRoundRobin),
+        )
 
     with open_db(db_path_of(request)) as conn:
         # 同一 seasonId 重建：先清旧 roster/fixtures/results，避免两批选手混榜。
@@ -104,6 +128,8 @@ async def create_season(body: SeasonCreate, request: Request) -> dict[str, Any]:
         "seasonId": season.season_id,
         "name": season.name,
         "game": season.game,
+        "format": season.format,
+        "concurrentLimit": season.concurrent_limit,
         "fixtures": [
             {"round": r, "a": a, "b": b, "scheduledAt": scheduled} for r, a, b, scheduled in season.fixtures
         ],
@@ -120,6 +146,8 @@ async def get_season(season_id: str, request: Request) -> dict[str, Any]:
         "seasonId": season.season_id,
         "name": season.name,
         "game": season.game,
+        "format": season.format,
+        "concurrentLimit": season.concurrent_limit,
         "standings": [s.as_dict() for s in season.standings()],
         "rivalries": season.rivalries(),
         "results": season.results,

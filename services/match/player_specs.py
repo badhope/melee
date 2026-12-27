@@ -12,7 +12,7 @@ from typing import Any
 from pydantic import BaseModel, Field, field_validator
 
 from .agents.llm import LLMAgent, LLMConfig
-from .agents.scripted import BoardAgent, CodenamesAgent, CoupAgent, GreedyAgent, ScriptedAgent
+from .agents.scripted import BoardAgent, CodenamesAgent, CoupAgent, GreedyAgent, ScriptedAgent, WebCodingAgent
 from .engine.base import Move
 from .engine.twenty_questions import catalog_for
 
@@ -236,6 +236,8 @@ def build_agents(
             agents[spec.id] = CodenamesAgent(spec.id, lang=lang)
         elif game_id == "coup":
             agents[spec.id] = CoupAgent(spec.id, lang=lang)
+        elif game_id == "web-coding":
+            agents[spec.id] = WebCodingAgent(spec.id)
         else:
             agents[spec.id] = BoardAgent(spec.id, game_id, lang=lang)
 

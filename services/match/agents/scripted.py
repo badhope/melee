@@ -168,6 +168,8 @@ class BoardAgent:
         legal: list[str],
         on_thought: ThoughtSink | None = None,
     ) -> AgentOutput:
+        if self.game_id == "web-coding":
+            return WebCodingAgent(self.name).act(observation, legal, on_thought)
         observations = observation.get("observations") or []
         # 狼人杀的白天讨论没有固定动作集：内置选手发一句固定发言，证明自由
         # 文本通道也受支持；LLM 选手在同一阶段会收到专门的自由发言提示词。
@@ -517,6 +519,8 @@ class MinimaxAgent:
         legal: list[str],
         on_thought: ThoughtSink | None = None,
     ) -> AgentOutput:
+        if self.game_id == "web-coding":
+            return WebCodingAgent(self.name).act(observation, legal, on_thought)
         if observation.get("freeText"):
             key = "speech.prisoners.talk" if observation.get("freeTextKind") == "prisoners" else "speech.mafia.pass"
             value = _thought(key, {}, lang=getattr(self, "lang", "zh"))
@@ -620,3 +624,131 @@ def _winner_of(board: list[list[str]], mine: str, theirs: str) -> str | None:
             if line[0] == theirs:
                 return "theirs"
     return None
+
+
+def _wc_escape(text: Any) -> str:
+    import html as _html
+
+    return _html.escape(str(text or ""), quote=True)
+
+
+def _web_coding_document(prompt: dict[str, Any], player: str, variant: int) -> str:
+    """Deterministic self-contained demo page for offline Web Coding Arena matches."""
+    title = _wc_escape(prompt.get("title") or "Web Coding Arena")
+    brief = _wc_escape(prompt.get("brief") or "")
+    requirements = list(prompt.get("requirements") or [])
+    keywords = [str(word) for word in (prompt.get("keywords") or [])][:8]
+    lang = "en" if prompt.get("lang") == "en" else "zh"
+    palette = [
+        ("#0b1220", "#67d5ff", "#f5a524", "Aurora Glass"),
+        ("#f6f1e7", "#0f766e", "#b45309", "Paper Editorial"),
+        ("#f4f4f0", "#111111", "#e11d48", "Neo Brutal"),
+    ][variant % 3]
+    bg, accent, accent2, style_name = palette
+    cards = "".join(
+        f'<article class="card" data-index="{index}"><span class="num">0{index + 1}</span>'
+        f"<h3>{_wc_escape(item)}</h3><p>{brief[:70]}</p></article>"
+        for index, item in enumerate(requirements[:4])
+    ) or '<article class="card"><h3>Deliverable</h3><p>Single-file experience.</p></article>'
+    tags = "".join(f'<span class="tag">{_wc_escape(word)}</span>' for word in keywords)
+    style_extra = {
+        0: "body{background:radial-gradient(circle at 20% 10%,#16345c,var(--bg) 55%);} .card{backdrop-filter:blur(12px);}",
+        1: "body{background:var(--bg);} .wrap{max-width:1080px;} .card{border-radius:2px;} h1{font-family:Georgia,serif;}",
+        2: ".card{border:3px solid var(--ink);box-shadow:8px 8px 0 var(--ink);} .btn{border:3px solid var(--ink);border-radius:0;}",
+    }[variant % 3]
+    return f"""<!DOCTYPE html>
+<html lang="{lang}">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{title} · {player}</title>
+<style>
+:root{{--bg:{bg};--ink:{palette[0] if False else ("#f4f7fb" if variant % 3 == 0 else "#141414")};--dim:{"#9fb3c8" if variant % 3 == 0 else "#555555"};--accent:{accent};--accent2:{accent2};--panel:{"rgba(255,255,255,.08)" if variant % 3 == 0 else "#ffffff"};--line:{"rgba(255,255,255,.16)" if variant % 3 == 0 else "#d8d2c4"};--radius:20px}}
+*{{box-sizing:border-box}} html{{scroll-behavior:smooth}}
+body{{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"PingFang SC",sans-serif;line-height:1.6}}
+{style_extra}
+header{{display:flex;justify-content:space-between;align-items:center;padding:18px 24px;border-bottom:1px solid var(--line);gap:12px}}
+.brand{{font-weight:900;letter-spacing:.04em}} nav{{display:flex;gap:12px;flex-wrap:wrap}} a{{color:var(--ink)}}
+.wrap{{max-width:1120px;margin:0 auto;padding:32px 24px}}
+.hero{{padding:56px 0 32px}} .eyebrow{{color:var(--accent);font-weight:800;text-transform:uppercase;letter-spacing:.16em;font-size:12px}}
+h1{{font-size:clamp(34px,6vw,72px);line-height:1.05;margin:12px 0 18px;max-width:15ch}} .lead{{font-size:18px;color:var(--dim);max-width:62ch}}
+.cta{{display:inline-flex;align-items:center;gap:8px;margin-top:20px;padding:12px 22px;border-radius:999px;background:var(--accent);color:{"#061018" if variant % 3 != 1 else "#ffffff"};font-weight:800;text-decoration:none;border:0;cursor:pointer}}
+.btn{{font:inherit;padding:10px 16px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}}
+.btn:focus-visible,.cta:focus-visible,a:focus-visible,input:focus-visible{{outline:3px solid var(--accent2);outline-offset:3px}}
+.grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-top:26px}}
+.card{{padding:20px;border-radius:var(--radius);border:1px solid var(--line);background:var(--panel);animation:rise .5s ease both}}
+.card:hover{{transform:translateY(-3px)}} .card:nth-child(2){{animation-delay:.08s}} .card:nth-child(3){{animation-delay:.16s}}
+.num{{font-size:12px;color:var(--accent);font-weight:800;letter-spacing:.12em}} h3{{margin:8px 0}}
+.tags{{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}} .tag{{padding:5px 10px;border-radius:999px;border:1px solid var(--line);font-size:12px;color:var(--dim)}}
+.panel{{margin-top:26px;padding:20px;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);display:flex;gap:12px;flex-wrap:wrap;align-items:center}}
+input{{padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);min-width:200px}}
+footer{{border-top:1px solid var(--line);padding:22px 24px;color:var(--dim);font-size:13px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}}
+.status{{color:var(--accent2);font-weight:700}}
+@keyframes rise{{from{{opacity:0;transform:translateY(14px)}}to{{opacity:1;transform:translateY(0)}}}}
+@media (max-width:640px){{header{{flex-direction:column;align-items:flex-start}} .hero{{padding-top:28px}}}}
+@media (prefers-reduced-motion:reduce){{*{{animation:none!important;transition:none!important}}}}
+</style>
+</head>
+<body>
+<header><span class="brand">{title}</span><nav aria-label="Primary"><a href="#showcase">Work</a><a href="#lab">Lab</a><a href="#footer">Contact</a></nav><button class="btn" id="themeBtn" type="button" aria-pressed="false">Theme</button></header>
+<main id="main">
+<section class="hero" aria-labelledby="heroTitle"><span class="eyebrow">Web Coding Arena · {style_name}</span><h1 id="heroTitle">{title}</h1><p class="lead">{brief}</p><button class="cta" id="ctaBtn" type="button">Explore →</button></section>
+<section id="showcase" aria-label="Requirements"><div class="grid">{cards}</div></section>
+<section class="panel" id="lab" aria-label="Quick input"><label for="noteInput">Note</label><input id="noteInput" placeholder="Type and press Enter" autocomplete="off"><button class="btn" id="addBtn" type="button">Add</button><button class="btn" id="filterBtn" type="button" aria-pressed="false">Filter</button><p class="status" id="statusText" aria-live="polite">Ready</p><ul id="noteList"></ul></section>
+<div class="tags" aria-label="Keywords">{tags}</div>
+</main>
+<footer id="footer"><span>{player} · Web Coding Arena</span><span>Single-file · responsive · accessible</span></footer>
+<script>
+(() => {{
+  const root = document.documentElement;
+  const status = document.getElementById('statusText');
+  const list = document.getElementById('noteList');
+  const input = document.getElementById('noteInput');
+  const notes = [];
+  function render() {{
+    list.innerHTML = '';
+    notes.forEach((text) => {{ const li = document.createElement('li'); li.textContent = text; list.appendChild(li); }});
+    status.textContent = notes.length ? `${{notes.length}} items` : 'Ready';
+  }}
+  function addNote() {{
+    const value = input.value.trim();
+    if (!value) return;
+    notes.push(value); input.value = ''; localStorage.setItem('webcoding-note', value); render();
+  }}
+  document.getElementById('addBtn').addEventListener('click', addNote);
+  input.addEventListener('keydown', (event) => {{ if (event.key === 'Enter') addNote(); }});
+  document.getElementById('filterBtn').addEventListener('click', (event) => {{
+    notes.reverse(); event.currentTarget.setAttribute('aria-pressed', String(notes.length > 0)); render();
+  }});
+  document.getElementById('themeBtn').addEventListener('click', (event) => {{
+    const pressed = event.currentTarget.getAttribute('aria-pressed') !== 'true';
+    event.currentTarget.setAttribute('aria-pressed', String(pressed));
+    root.style.setProperty('--bg', pressed ? '{"#11151f" if variant % 3 != 0 else "#f4f7fb"}' : '{"#0b1220" if variant % 3 == 0 else palette[0]}');
+  }});
+  document.getElementById('ctaBtn').addEventListener('click', () => {{ document.getElementById('showcase').scrollIntoView({{ behavior: 'smooth' }}); setTimeout(() => status.textContent = 'Welcome', 200); }});
+}})();
+</script>
+</body>
+</html>"""
+
+
+class WebCodingAgent:
+    """Offline scripted contestant: same prompt, three distinct visual directions."""
+
+    name = "web-coding"
+
+    def __init__(self, name: str) -> None:
+        self.name = name
+
+    def act(self, observation: dict[str, Any], legal: list[str], on_thought: ThoughtSink | None = None) -> AgentOutput:
+        prompt = observation.get("prompt") or {}
+        players = list(observation.get("players") or [])
+        try:
+            index = players.index(self.name) if self.name in players else 0
+        except ValueError:
+            index = 0
+        if on_thought:
+            title = prompt.get("title") or "Web Coding Arena"
+            on_thought(f"Reading the brief: {title}. Sketching layout, states and a11y landmarks…")
+        html = _web_coding_document(prompt, self.name, index)
+        return AgentOutput(move=Move(kind="submit", value=html), raw=f"submit:{len(html)}")

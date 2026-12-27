@@ -18,6 +18,15 @@ from .engine import registry as game_registry
 
 SOURCES: list[dict[str, Any]] = [
     {
+        "id": "web-coding-arena",
+        "name": "melee Web Coding Arena",
+        "url": "",
+        "summary": "同题异构创意编程赛：同一提示词交给不同模型，各自提交自包含网页，现场并排预览与四维评分。",
+        "games": [
+            {"name": "Web Coding (same prompt, different models)", "gameId": "web-coding"},
+        ],
+    },
+    {
         "id": "kaggle-game-arena",
         "name": "Kaggle Game Arena",
         "url": "https://www.kaggle.com/game-arena",

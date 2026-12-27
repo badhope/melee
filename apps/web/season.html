@@ -84,6 +84,7 @@
 </style>
 </head>
 <body>
+<a class="skip-link" href="#main" data-i18n="nav.skip">Skip to main content</a>
 <main id="main">
 <div class="wrap">
   <div style="display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap">
@@ -93,8 +94,8 @@
       <p class="muted" id="subtitle" style="margin-top:4px" data-i18n="season.loading">Loading…</p>
     </div>
     <span style="margin-left:auto"></span>
-    <button class="btn" id="btnNewSeason" type="button" data-i18n="season.new">New season</button>
-    <button class="btn primary" id="btnRun" type="button" disabled data-i18n="season.advance">Advance fixtures</button>
+    <button class="btn" id="btnNewSeason" data-perm="write_season" type="button" data-i18n="season.new">New season</button>
+    <button class="btn primary" id="btnRun" data-perm="write_season" type="button" disabled data-i18n="season.advance">Advance fixtures</button>
   </div>
 
   <div class="card" id="nextUp" style="display:none;margin-top:14px;padding:13px 16px">
@@ -170,7 +171,7 @@
     </div>
     <div class="sheet-foot">
       <button class="btn" id="seasonCancel" type="button" data-i18n="common.cancel">Cancel</button>
-      <button class="btn primary" id="seasonCreate" type="button" data-i18n="season.create.submit">Create season</button>
+      <button class="btn primary" id="seasonCreate" data-perm="write_season" type="button" data-i18n="season.create.submit">Create season</button>
     </div>
   </div>
 </div>

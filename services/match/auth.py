@@ -34,10 +34,58 @@ CREATE TABLE IF NOT EXISTS quotas (
 """
 
 
+ROLES = ("admin", "director", "coach", "viewer")
+ROLE_PERMISSIONS: dict[str, set[str]] = {
+    "admin": {"*"},
+    "director": {
+        "read", "render", "director", "write_season", "write_lineup",
+        "write_stage", "write_venue", "read_ops", "report",
+    },
+    "coach": {"read", "coach", "write_lineup"},
+    "viewer": {"read"},
+}
+PROFILE_PERMISSION: dict[str, str] = {
+    "read": "read",
+    "write_match": "write_match",
+    "write_season": "write_season",
+    "render": "render",
+    "coach": "coach",
+    "write_lineup": "write_lineup",
+    "write_stage": "write_stage",
+    "write_venue": "write_venue",
+    "director": "director",
+    "read_ops": "read_ops",
+}
+
+
+def has_permission(role: str, profile: str) -> bool:
+    permissions = ROLE_PERMISSIONS.get(role or "admin", set())
+    if "*" in permissions:
+        return True
+    needed = PROFILE_PERMISSION.get(profile, profile)
+    return needed in permissions
+
+
+def role_from_name(name: str, configured: dict[str, str] | None = None) -> str:
+    """Resolve a token's role: explicit map, `name@role`, `role` itself, else admin."""
+    if configured and name in configured:
+        role = str(configured[name]).strip().lower()
+        return role if role in ROLES else "admin"
+    if "@" in name:
+        suffix = name.rsplit("@", 1)[1].strip().lower()
+        if suffix in ROLES:
+            return suffix
+    lowered = name.strip().lower()
+    if lowered in ROLES:
+        return lowered
+    return "admin"
+
+
 @dataclass
 class Principal:
     name: str
     authenticated: bool
+    role: str = "admin"
 
     @property
     def is_anonymous(self) -> bool:
@@ -50,6 +98,7 @@ class QuotaConfig:
     tokens: dict[str, str] | None = None
     matches_per_day: int = 20
     renders_per_day: int = 10
+    roles: dict[str, str] | None = None
 
     @classmethod
     def from_env(cls) -> "QuotaConfig":
@@ -61,6 +110,7 @@ class QuotaConfig:
             tokens=cfg.tokens,
             matches_per_day=cfg.quota_matches,
             renders_per_day=cfg.quota_renders,
+            roles=cfg.token_roles,
         )
 
 
@@ -72,7 +122,7 @@ class AuthError(Exception):
 
 def authenticate(config: QuotaConfig, authorization: str | None) -> Principal:
     if config.mode == "off":
-        return Principal(name="local", authenticated=True)
+        return Principal(name="local", authenticated=True, role="admin")
 
     if not authorization or not authorization.lower().startswith("bearer "):
         raise AuthError("缺少 Bearer token")
@@ -81,7 +131,11 @@ def authenticate(config: QuotaConfig, authorization: str | None) -> Principal:
     for name, expected in (config.tokens or {}).items():
         # 定长比较，避免通过响应时间猜 token
         if _constant_time_equal(token, expected):
-            return Principal(name=name, authenticated=True)
+            return Principal(
+                name=name,
+                authenticated=True,
+                role=role_from_name(name, config.roles),
+            )
     raise AuthError("token 无效")
 
 
@@ -214,6 +268,9 @@ _EPHEMERAL_SECRET: str | None = None
 
 def _issue_ticket(principal: Principal, kind: str, ttl_s: float, **extra: Any) -> str:
     payload = {"n": principal.name, "k": kind, **extra, "exp": time.time() + ttl_s}
+    # Keep admin tickets byte-compatible with older clients; non-admin roles ride along.
+    if principal.role and principal.role != "admin":
+        payload["r"] = principal.role
     return _ticket_serializer().dumps(payload)
 
 
@@ -232,7 +289,8 @@ def _redeem_ticket(
     # 到期时刻本身即视为过期（< 会让 exp==now 仍然有效）
     if float(data.get("exp", 0)) <= time.time():
         return None
-    return Principal(name=str(data.get("n", "")), authenticated=True)
+    role = str(data.get("r") or "admin")
+    return Principal(name=str(data.get("n", "")), authenticated=True, role=role if role in ROLES else "admin")
 
 
 def issue_ticket(principal: Principal, *, ttl_s: float = 600.0) -> str:

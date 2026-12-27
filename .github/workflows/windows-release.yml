@@ -1,0 +1,91 @@
+name: windows-release
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    name: Windows build, probe and checksums
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+
+      - name: Install dependencies
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-dev.txt pyinstaller
+          choco install innosetup -y --no-progress
+
+      - name: Build portable zip and installer
+        shell: pwsh
+        env:
+          MELEE_SIGN_CERT: ${{ secrets.MELEE_SIGN_CERT }}
+          MELEE_SIGN_PASSWORD: ${{ secrets.MELEE_SIGN_PASSWORD }}
+        run: |
+          python scripts/build_exe.py
+          python scripts/build_installer.py
+
+      - name: Probe packaged executable
+        shell: pwsh
+        run: |
+          $env:MELEE_DB = "$env:RUNNER_TEMP\melee-probe.db"
+          $proc = Start-Process -FilePath "dist\melee\melee.exe" -ArgumentList @("serve", "--port", "8099", "--db", $env:MELEE_DB) -PassThru -WindowStyle Hidden
+          try {
+            $ready = $false
+            for ($i = 0; $i -lt 60; $i++) {
+              try {
+                $health = Invoke-RestMethod -Uri "http://127.0.0.1:8099/health" -TimeoutSec 2
+                if ($health.ok -ne $false) { $ready = $true; break }
+              } catch { Start-Sleep -Seconds 1 }
+            }
+            if (-not $ready) { throw "packaged melee.exe did not become healthy" }
+            $games = Invoke-RestMethod -Uri "http://127.0.0.1:8099/games" -TimeoutSec 10
+            if (-not $games.games -or $games.games.Count -lt 1) { throw "game catalogue is empty" }
+            Write-Output "probe ok: $($games.games.Count) games"
+          } finally {
+            if ($proc -and -not $proc.HasExited) { Stop-Process -Id $proc.Id -Force }
+          }
+
+      - name: Write and verify SHA256SUMS.txt
+        shell: pwsh
+        run: |
+          python scripts/release_checksums.py write dist
+          python scripts/release_checksums.py verify dist
+          Get-Content dist\SHA256SUMS.txt
+
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: melee-windows-release
+          path: |
+            dist/melee-portable-win64.zip
+            dist/melee-setup*.exe
+            dist/SHA256SUMS.txt
+
+      - name: Attach to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $assets = @("dist\melee-portable-win64.zip", "dist\SHA256SUMS.txt") + (Get-ChildItem dist -Filter "melee-setup*.exe" | ForEach-Object { $_.FullName })
+          gh release view $tag 2>$null
+          if ($LASTEXITCODE -ne 0) { gh release create $tag --title "melee $tag" --notes "Automated Windows release $tag. See SHA256SUMS.txt for checksums." }
+          gh release upload $tag @assets --clobber

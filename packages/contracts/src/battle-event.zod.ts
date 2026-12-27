@@ -35,7 +35,7 @@ const baseShape = {
 
 const actionSchema = z
   .object({
-    kind: z.enum(['ask', 'guess', 'forfeit']),
+    kind: z.enum(['ask', 'guess', 'forfeit', 'submit']),
     value: z.string(),
   })
   .strict()

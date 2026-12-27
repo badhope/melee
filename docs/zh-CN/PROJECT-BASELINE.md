@@ -2,7 +2,7 @@
 
 > 这是全团队唯一的信息锚点。基线版本以远程 `main` 已发布的提交为准；工作树里的未提交改动只能标为“进行中”，不能写成已交付。
 >
-> 远端基线：tag `v1.19.4`（Coup 对局桌补齐牌具：生成牌背、角色纹样牌面、5 层牌库与弃牌堆、3D 金币堆、牌库上方悬浮全息牌环；发布提交以 tag 为准，精确 hash 以 `git rev-parse v1.19.4` 为准）
+> 远端基线：tag `v2.0.0`（路线图 1.20–2.0 全部交付 + Web Coding Arena 同题异构大赛；发布提交以 tag 为准，精确 hash 以 `git rev-parse v2.0.0` 为准）
 > 基线日期：2026-12-27
 > 维护规则：每次发版同时更新本文件、`CHANGELOG.md` 与 `services/match/version.py`；三处版本必须一致。
 
@@ -11,8 +11,8 @@
 | 项 | 当前值 | 说明 |
 |---|---|---|
 | 产品定位 | AI 原生可视化对抗观赛平台 | 不做“谁更强”的排行榜，核心是“这一局发生了什么、为什么、教练能否改变” |
-| 已发布版本 | `1.19.4` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v1.19.4` 已同步；Coup 3D 对局桌补齐牌具：身份牌放大收近桌心（暗牌用生成牌背、翻开牌用角色纹样牌面）、5 层牌库与张数、3 张弃牌堆、更大的 3D 金币堆（两摞最多 5 枚）、牌库上方 9 张半透明全息牌环（单次 InstancedMesh 1 个 draw call，主循环内旋转浮动）；真实 4 人 Coup 直播（seed 33、33 步、211 事件、丙获胜）复验，俯视/直播/交锋/终局/近景零页面报错；未重打 Windows 二进制，安装包仍未签名 |
-| 工作树状态 | clean | 1.19.4 发布后工作树 clean |
+| 已发布版本 | `2.0.0` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v2.0.0` 已同步；路线图 1.20–2.0 全部交付：发布可信（Windows CI/校验和/手册）、移动端 3D 触控与生命周期、精确事件深链 + 1080×1920 竖屏短片 + Embed SDK v1、洞察/doctor/脱敏诊断、淘汰赛/瑞士轮/并发上限/版本化阵容、共享媒体存储/恢复演练/可观测包/压测基线、三内核 CI/视觉回归/无障碍/前端预算、分角色令牌/场地多桌/舞台包/SHA256 可审计报告；并新增旗舰 Web Coding Arena（同题异构、2–4 个模型、沙箱预览、3D 演播台、独立亮色赛场、四维确定性评分），共 35 个赛制（含 TextArena）。未重打 Windows 二进制，安装包仍未签名 |
+| 工作树状态 | clean | 2.0.0 发布后工作树 clean |
 | 运行时 | Python 3.12 / FastAPI / SQLite / SSE | 单进程可跑；Windows 安装包与 Linux 服务共用一套代码 |
 | 前端 | 零构建静态页 + REST/SSE | `apps/web/` 直接挂服务根路径，无 npm 运行时依赖 |
 | 事件真相 | append-only 事件日志 | 直播、回放、战报、导播、OBS、嵌入页共用同一份事件流 |
@@ -24,6 +24,7 @@
 | 1.19.1 门禁 | 1504 passed / 1 skipped | 行覆盖 92.64%、分支 85.39%；审计 49/49（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0（34 个赛制）、韧性 15/0、前端 54/54；ruff/bandit/许可证/契约/CVE/Docker 通过 |
 | 1.19.2 门禁 | 1509 passed / 1 skipped | 行覆盖 92.64%、分支 85.39%；审计 49/49（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0（34 个赛制）、韧性 15/0、前端 54/54；ruff/bandit/许可证/契约/CVE/Docker 通过 |
 | 1.19.3 门禁 | 1509 passed / 1 skipped | 行覆盖 92.64%、分支 85.39%；审计 49/49（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0（34 个赛制）、韧性 15/0、前端 54/54；ruff/bandit/许可证/契约/CVE/Docker 通过 |
+| 2.0.0 门禁 | 1555 passed / 1 skipped | 行覆盖率 92.91%、分支覆盖率 85.73%；UI 审计 49/49（Chromium；本机未装 Firefox/WebKit，记为 SKIP）、对比度 26/26、i18n 20/0、无障碍 8 页 0 问题、前端 gzip 体积 221.8/720 KiB、外部验收 38/0（35 个赛制）、复杂场景韧性 15/0、前端单测 54/54、视觉回归零差异；ruff/bandit/licenses/contract/CVE/Docker/installer 全过；ALL GREEN |
 | 1.19.4 门禁 | 1510 passed / 1 skipped | 行覆盖率 92.64%、分支覆盖率 85.39%；UI 审计 49/49（Chromium；本机未装 Firefox/WebKit，记为 SKIP）、对比度 26/26、i18n 20/0、外部验收 38/0（34 个游戏）、复杂场景韧性 15/0、前端单测 54/54；ruff/bandit/licenses/contract/CVE/Docker 全过 |
 | 1.18.0 门禁 | 1463 passed / 1 skipped | 行覆盖 92.48%、分支 85.19%；审计 49/49（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0（33 个赛制）、韧性 15/0、前端 53/53；ruff/bandit/许可证/契约/CVE/Docker 通过 |
 | 1.17.0 门禁 | 1423 passed / 1 skipped | 行覆盖 92.67%、分支 85.29%；审计 49/49（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0（30 个赛制）、韧性 15/0、前端 53/53；ruff/bandit/许可证/契约/CVE/Docker 通过 |
@@ -154,6 +155,19 @@
 | 维护 | 全量门禁与三平台同步 | 每次发版必跑 | `scripts/verify_all.sh` 全绿；版本、双语 CHANGELOG、ROADMAP、基线、验收包同一批同步 |
 
 ## 四、迭代规划路线图
+
+### 2.0.0 — 路线图 1.20–2.0 收口 + Web Coding Arena（2026-12-27）
+
+- **Web Coding Arena**：新增原生 `web-coding` 引擎（2–4 人，同题题库三选一，四维确定性评分 /40、S/A/B/C），`WebCodingAgent` 三种视觉方向演示页；`/matches/{id}/preview/{player}` 沙箱预览（独立 CSP 禁外网、`sandbox="allow-scripts"`、服务端不执行 HTML）；2D 并排预览、3D 演播台 `webcoding`、独立亮色编辑版 `webcoding.html`（评分条、单项奖、冠军彩带、放大弹窗、新开一轮、3D 入口）；事件流可完整重放（`action.value` 保留完整 HTML，`submit` 纳入契约枚举）；注册赛制 35 个（含 TextArena）、benchmark 目录标 live。
+- **1.20 发布可信**：`.github/workflows/windows-release.yml`、`scripts/release_checksums.py`、中英文 `docs/RELEASE.md`（构建 → 签名 → 校验和 → 上传 → 下载复核 → 回滚演练）；签名仍未完成并如实标注。
+- **1.21 赛场性能与移动端 3D**：`arena3d.js` 触控映射（单指环绕/双指 DOLLY_PAN）、`touch-action:none`、44px 命中区、`pagehide`/`beforeunload` 释放渲染循环/控制器/场景/缓存/渲染器、舞台包 `stage-pack.js` 应用颜色变量与机位过滤；`clearSpriteCache`。
+- **1.22 回放传播**：`watch.html?match=…&event=N` 深链与复制此刻链接；`render.py` 新增 `vertical` 1080×1920 模板；`embed-sdk.js` v1 + `embed-bridge.js` 版本化 postMessage（来源白名单、ready/event/ended、play/pause/seek/setLang）+ `embed-demo.html` + `docs/EMBED-SDK.md`。
+- **1.23 自检与洞察**：`insights.py`（回合/p50/p95/token/费用或 n/a/弃权）、`diagnostics.py`（脱敏 JSON/zip）、`doctor.py`（环境变量/SSRF/JSON/探活）、`reports.py`（SHA256 清单 + HTML/JSON + 校验）、CLI `doctor/diagnose/report/verify-report/media-gc`。
+- **1.24 赛事编排**：`season.py` 支持 `knockout`/`swiss`（8 人 7 场、轮空、瑞士轮 3 轮不重复）、`concurrent_limit` 1–8 并发池、优先级队列与 `/scheduler` 队列状态、`lineups.py` 版本化阵容与比赛不可变快照。
+- **1.25 可靠性与规模**：`storage.py` 共享媒体根/原子写/可选 S3/`gc_media`、`restore_drill.py`、`deploy/observability/` 告警规则与 Grafana 看板、`load_baseline.py`、`docs/OBSERVABILITY.md`。
+- **1.26 跨内核与无障碍**：CI 安装 Chromium/Firefox/WebKit + `MELEE_REQUIRE_ALL_BROWSERS=1`；`visual_regression.py`（固定种子中英亮暗基线、--update 双拍零差异）；`check_a11y.py`（skip-link、地标、可读按钮、aria-live、reduced-motion）；`check_web_budget.py`（gzip 预算）。
+- **2.0 赛事平台**：`auth.py` 四角色权限矩阵、`/me`、403 JSON、前端 `role.js` + `data-perm` 守卫；`stages.py` 校验/回退、`/stages`；`venues.py` 与 `/venues/overview` + `venues.html`；`/matches/{id}/report` JSON/HTML 与 `/reports/verify`。
+- 测试：`test_web_coding_arena.py` 与 `test_v2_platform.py` 覆盖上述退出标准；全量门禁见 2.0.0 行。
 
 ### 1.19.4 — Coup 对局桌补齐牌具（2026-12-27）
 

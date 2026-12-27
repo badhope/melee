@@ -30,10 +30,11 @@
     <select id="gamePick" title="Game type" aria-label="Select game type" data-i18n-attr="title:watch.game|aria-label:watch.gameLabel"></select>
     <select id="teamCount" title="Teams" aria-label="Teams" data-i18n-attr="title:watch.teams|aria-label:watch.teams" hidden></select>
     <select id="teamSize" title="Players per team" aria-label="Players per team" data-i18n-attr="title:watch.teamSize|aria-label:watch.teamSize" hidden></select>
-    <button id="btnNew" data-i18n="watch.new">New match</button>
+    <button id="btnNew" data-perm="write_match" data-i18n="watch.new">New match</button>
     <button id="btnShare" data-i18n="watch.share">Share</button>
+    <button id="btnCopyEvent" data-i18n="watch.copyEvent" data-i18n-attr="title:watch.copyEventTitle">Copy moment</button>
     <button id="btnEmbed" data-i18n="watch.embed" data-i18n-attr="title:watch.embedTitle">Embed</button>
-    <button id="btnRender" data-i18n="watch.render">Export highlights</button>
+    <button id="btnRender" data-perm="render" data-i18n="watch.render">Export highlights</button>
     <button id="btnArena3d" data-i18n="watch.arena3d" data-i18n-attr="title:watch.arena3dTitle">3D view</button>
     <button id="btnPgn" style="display:none" data-i18n="watch.pgn" data-i18n-attr="title:watch.pgnTitle">PGN</button>
     <button id="btnTheater" title="Theater mode (F)" data-i18n="watch.theater" data-i18n-attr="title:watch.theaterTitle">Theater</button>
@@ -98,7 +99,7 @@
           <div class="coach-row">
             <label class="sr-only" for="coachTarget" data-i18n="watch.coach.target">Instruction target</label>
             <select id="coachTarget"></select>
-            <button class="btn primary" id="btnCoach" type="button" data-i18n="watch.coach.send">Send instruction</button>
+            <button class="btn primary" id="btnCoach" data-perm="coach" type="button" data-i18n="watch.coach.send">Send instruction</button>
           </div>
           <label class="sr-only" for="coachText" data-i18n="watch.coach.placeholder">Instruction</label>
           <textarea id="coachText" maxlength="280" rows="2" data-i18n-attr="placeholder:watch.coach.placeholder"></textarea>
@@ -161,7 +162,7 @@
         <div class="r" id="endreason"></div>
         <div class="acts">
           <button class="btn primary" id="btnReplayEnd" data-i18n="watch.replayFromStart">Replay from start</button>
-          <button class="btn" id="btnRenderEnd" data-i18n="watch.render">Export highlights</button>
+          <button class="btn" id="btnRenderEnd" data-perm="render" data-i18n="watch.render">Export highlights</button>
           <a class="btn" id="btnRecapEnd" href="recap.html" data-i18n="watch.ended.recap">View recap</a>
           <button class="btn" id="btnNext" data-i18n="watch.ended.next">Next match</button>
         </div>

@@ -34,7 +34,7 @@ def test_batch4_games_are_registered_with_provenance(game_id):
 def test_live_catalogue_tracks_available_games():
     from services.match import benchmarks
 
-    expected = 34 if adapter.is_available() else 33
+    expected = 35 if adapter.is_available() else 34
     assert len(registry.available()) == expected
     data = benchmarks.catalog()
     assert data["liveGames"] == expected == len(registry.available())

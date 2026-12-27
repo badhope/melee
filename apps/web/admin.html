@@ -51,6 +51,7 @@
 </style>
 </head>
 <body>
+<a class="skip-link" href="#main" data-i18n="nav.skip">Skip to main content</a>
 <main id="main">
 <div class="wrap" style="padding-top:24px">
   <div style="display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap">
@@ -61,7 +62,7 @@
     </div>
     <span style="margin-left:auto"></span>
     <span class="status-pill" id="overall"><span class="dot-live"></span><span data-i18n="common.loading">Loading…</span></span>
-    <button class="btn" id="btnTick" type="button" data-i18n="admin.scheduler.tick">Run season tick now</button>
+    <button class="btn" id="btnTick" data-perm="write_season" type="button" data-i18n="admin.scheduler.tick">Run season tick now</button>
     <button class="btn primary" id="btnRefresh" type="button" data-i18n="admin.refresh">Refresh</button>
   </div>
 

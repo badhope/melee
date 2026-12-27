@@ -829,6 +829,42 @@ function buildCoup(view, t) {
   }
 }
 
+function buildWebCoding(view, t) {
+  const prompt = view.prompt
+  const submissions = Array.isArray(view.submissions) ? view.submissions : []
+  const players = (view.players && view.players.length ? view.players : (prompt?.order || []))
+  if (!prompt && !submissions.length && !players.length) return null
+  const byPlayer = new Map(submissions.map((item) => [item.player, item]))
+  const seats = players.map((name, index) => {
+    const item = byPlayer.get(name)
+    return {
+      name,
+      index,
+      active: view.activePlayer === name || (view.status !== 'ended' && !item && players.findIndex((p) => !byPlayer.has(p)) === index),
+      submitted: Boolean(item),
+      winner: view.winner === name,
+      title: item?.title || '',
+      total: item?.total ?? 0,
+      grade: item?.grade || '',
+      bytes: item?.bytes || 0,
+      scores: item?.scores || {},
+    }
+  })
+  const done = seats.filter((seat) => seat.submitted).length
+  return {
+    kind: 'webcoding',
+    promptTitle: prompt?.title || 'Web Coding Arena',
+    promptBrief: prompt?.brief || '',
+    requirements: prompt?.requirements || [],
+    headline: view.winner ? t('wc.winner', { player: view.winner }) : (prompt?.title || 'Web Coding Arena'),
+    subline: `${done}/${seats.length} · ${t('wc.brief')}`,
+    submitted: done,
+    total: seats.length,
+    items: seats.length,
+    seats,
+  }
+}
+
 /** @returns 专用 3D 场景模型；网格棋盘或未知状态返回 null，由调用方走原路径。 */
 export function buildArenaScene(view, t) {
   if (!view || typeof view !== 'object') return null
@@ -869,6 +905,8 @@ export function buildArenaScene(view, t) {
       return buildTak(view, t)
     case 'coup':
       return buildCoup(view, t)
+    case 'web-coding':
+      return buildWebCoding(view, t)
     default:
       return null
   }

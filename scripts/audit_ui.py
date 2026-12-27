@@ -618,6 +618,11 @@ def main() -> int:
     if not ran:
         print("\nFAIL 一个内核都没跑起来，审计未执行", file=sys.stderr)
         return 2
+    import os
+
+    if skipped and os.environ.get("MELEE_REQUIRE_ALL_BROWSERS", "").lower() not in {"", "0", "off", "false"}:
+        print("\nFAIL MELEE_REQUIRE_ALL_BROWSERS=1 but some engines were skipped", file=sys.stderr)
+        return 1
     return 1 if total_problems else 0
 
 

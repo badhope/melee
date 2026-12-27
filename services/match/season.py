@@ -18,7 +18,11 @@ CREATE TABLE IF NOT EXISTS seasons (
   name       TEXT NOT NULL,
   created_at TEXT NOT NULL,
   game       TEXT NOT NULL DEFAULT 'twenty-questions',
-  status     TEXT NOT NULL DEFAULT 'active'
+  status     TEXT NOT NULL DEFAULT 'active',
+  format     TEXT NOT NULL DEFAULT 'round_robin',
+  concurrent_limit INTEGER NOT NULL DEFAULT 1,
+  priority   INTEGER NOT NULL DEFAULT 0,
+  swiss_rounds INTEGER NOT NULL DEFAULT 3
 );
 
 CREATE TABLE IF NOT EXISTS rosters (
@@ -95,6 +99,11 @@ class Season:
     results: list[dict[str, Any]] = field(default_factory=list)
     # 赛季统一赛制：不同赛制的比分不能混进同一张榜。
     game: str = "twenty-questions"
+    format: str = "round_robin"
+    concurrent_limit: int = 1
+    priority: int = 0
+    swiss_rounds: int = 3
+    seed_order: list[str] = field(default_factory=list)
 
     def add_player(self, player_id: str, display: str, persona: str = "", model: str = "") -> None:
         self.roster[player_id] = {"display": display, "persona": persona, "model": model}
@@ -142,6 +151,174 @@ class Season:
                     rounds.append((round_numbers, a, b, scheduled))
                 leg_players = [leg_players[0]] + [leg_players[-1]] + leg_players[1:-1]
         self.fixtures = rounds
+        self.seed_order = [pid for pid in self.roster]
+
+    def build_knockout(
+        self,
+        *,
+        start_at: float | None = None,
+        interval_minutes: float | None = None,
+    ) -> None:
+        """Single-elimination bracket for two-player fixtures.
+
+        Round 1 pairs adjacent seeds; an odd roster gives the last seed a bye
+        represented as a fixture against ``__bye__`` so persistence and the
+        normal fixture runner keep working unchanged.
+        """
+        self.format = "knockout"
+        players = list(self.roster)
+        self.seed_order = list(players)
+        self.fixtures = []
+        if len(players) < 2:
+            return
+        rounds: list[tuple[int, str, str, float | None]] = []
+        for index in range(0, len(players), 2):
+            a = players[index]
+            b = players[index + 1] if index + 1 < len(players) else "__bye__"
+            scheduled = start_at if start_at is not None else None
+            rounds.append((1, a, b, scheduled))
+        self.fixtures = rounds
+
+    def advance_knockout(self, *, gap_seconds: float | None = None) -> bool:
+        """Create the next knockout round from the latest round's winners."""
+        if self.format != "knockout" or not self.fixtures:
+            return False
+        max_round = max(round_no for round_no, *_ in self.fixtures)
+        current = [fixture for fixture in self.fixtures if fixture[0] == max_round]
+        result_by_pair = {(r["playerA"], r["playerB"]): r for r in self.results}
+        winners: list[str] = []
+        completed = 0
+        for _round_no, a, b, _scheduled in current:
+            result = result_by_pair.get((a, b))
+            if b == "__bye__":
+                winners.append(a)
+                completed += 1
+                continue
+            if result is None or result.get("winner") is None:
+                return False
+            winners.append(result["winner"])
+            completed += 1
+        if completed < len(current) or len(winners) <= 1:
+            return False
+        next_round = max_round + 1
+        scheduled_values = [s for r, _a, _b, s in self.fixtures if r == max_round and s is not None]
+        scheduled = None
+        if scheduled_values:
+            last_scheduled = max(scheduled_values)
+            if gap_seconds is None:
+                earlier = [s for r, _a, _b, s in self.fixtures if r == max_round - 1 and s is not None]
+                gap_seconds = (last_scheduled - max(earlier)) if earlier else 1800.0
+            scheduled = last_scheduled + (gap_seconds or 0)
+        # Byes already advanced in `winners`; pair winners in bracket order.
+        new_fixtures: list[tuple[int, str, str, float | None]] = []
+        for index in range(0, len(winners), 2):
+            a = winners[index]
+            b = winners[index + 1] if index + 1 < len(winners) else "__bye__"
+            new_fixtures.append((next_round, a, b, scheduled))
+        exists = {(r, a, b) for r, a, b, _s in self.fixtures}
+        added = [f for f in new_fixtures if (f[0], f[1], f[2]) not in exists]
+        if not added:
+            return False
+        self.fixtures.extend(added)
+        return True
+
+    def build_swiss(
+        self,
+        *,
+        rounds: int = 3,
+        start_at: float | None = None,
+        interval_minutes: float | None = None,
+    ) -> None:
+        """Swiss-system schedule: score groups, no rematches, deterministic byes."""
+        self.format = "swiss"
+        self.swiss_rounds = max(1, int(rounds))
+        self.seed_order = list(self.roster)
+        self.fixtures = []
+        if len(self.roster) < 2:
+            return
+        pairings, bye = self._swiss_pairings(1)
+        scheduled = start_at
+        for a, b in pairings:
+            self.fixtures.append((1, a, b, scheduled))
+        if bye:
+            self.fixtures.append((1, bye, "__bye__", scheduled))
+
+    def _swiss_pairings(self, round_no: int) -> tuple[list[tuple[str, str]], str | None]:
+        players = list(self.roster)
+        scores = self._scores()
+        played = {(r["playerA"], r["playerB"]) for r in self.results} | {
+            (r["playerB"], r["playerA"]) for r in self.results
+        }
+        played |= {(a, b) for r, a, b, _s in self.fixtures if r < round_no}
+        played |= {(b, a) for r, a, b, _s in self.fixtures if r < round_no}
+        order = self.seed_order or players
+        order_index = {pid: index for index, pid in enumerate(order)}
+        byes_so_far = {a for r, a, b, _s in self.fixtures if b == "__bye__" and r < round_no}
+        bye = None
+        if len(players) % 2:
+            # The lowest-scoring player without a previous bye takes the bye.
+            candidates = [pid for pid in sorted(players, key=lambda p: (scores.get(p, 0.0), -order_index.get(p, 0))) if pid not in byes_so_far]
+            if candidates:
+                bye = candidates[0]
+        active = [pid for pid in players if pid != bye]
+        active.sort(key=lambda p: (-scores.get(p, 0.0), order_index.get(p, 0)))
+        pairings = _pair_without_rematch(active, played)
+        if pairings is None:
+            # Fallback: adjacent pairing even if it repeats (only possible with tiny rosters).
+            pairings = [(active[i], active[i + 1]) for i in range(0, len(active) - 1, 2)]
+        return pairings, bye
+
+    def _scores(self) -> dict[str, float]:
+        scores = {pid: 0.0 for pid in self.roster}
+        for result in self.results:
+            a, b, winner = result["playerA"], result["playerB"], result["winner"]
+            if a not in scores:
+                continue
+            if b == "__bye__":
+                scores[a] += 1.0
+                continue
+            if b not in scores:
+                continue
+            if winner is None:
+                scores[a] += 0.5
+                scores[b] += 0.5
+            elif winner == a:
+                scores[a] += 1.0
+            elif winner == b:
+                scores[b] += 1.0
+        return scores
+
+    def advance_swiss(self, *, gap_seconds: float | None = None) -> bool:
+        if self.format != "swiss" or not self.fixtures:
+            return False
+        max_round = max(round_no for round_no, *_ in self.fixtures)
+        if max_round >= self.swiss_rounds:
+            return False
+        current = [fixture for fixture in self.fixtures if fixture[0] == max_round]
+        result_by_pair = {(r["playerA"], r["playerB"]): r for r in self.results}
+        for _round, a, b, _scheduled in current:
+            if b == "__bye__":
+                continue
+            result = result_by_pair.get((a, b))
+            if result is None:
+                return False
+        pairings, bye = self._swiss_pairings(max_round + 1)
+        scheduled = None
+        scheduled_values = [s for r, _a, _b, s in self.fixtures if r == max_round and s is not None]
+        if scheduled_values:
+            last_scheduled = max(scheduled_values)
+            if gap_seconds is None:
+                earlier = [s for r, _a, _b, s in self.fixtures if r == max_round - 1 and s is not None]
+                gap_seconds = (last_scheduled - max(earlier)) if earlier else 1800.0
+            scheduled = last_scheduled + (gap_seconds or 0)
+        added = False
+        for a, b in pairings:
+            self.fixtures.append((max_round + 1, a, b, scheduled))
+            added = True
+        if bye:
+            self.fixtures.append((max_round + 1, bye, "__bye__", scheduled))
+            added = True
+        return added
 
     def record(self, match_id: str, player_a: str, player_b: str, winner: str | None, reason: str = "") -> None:
         self.results = [r for r in self.results if r["matchId"] != match_id]
@@ -162,7 +339,12 @@ class Season:
 
         for result in self.results:
             a, b, winner = result["playerA"], result["playerB"], result["winner"]
-            if a not in ratings or b not in ratings:
+            if a not in ratings:
+                continue
+            if b == "__bye__":
+                table[a].wins += 1
+                continue
+            if b not in ratings:
                 continue
 
             if winner is None:
@@ -218,6 +400,22 @@ class Season:
         return sorted(out, key=lambda x: (-x["games"], -abs(x["aWins"] - x["bWins"])))
 
 
+def _ensure_columns(conn: sqlite3.Connection) -> None:
+    """Add season format columns to existing databases without bumping user_version."""
+    if "seasons" not in {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}:
+        return
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(seasons)")}
+    additions = {
+        "format": "TEXT NOT NULL DEFAULT 'round_robin'",
+        "concurrent_limit": "INTEGER NOT NULL DEFAULT 1",
+        "priority": "INTEGER NOT NULL DEFAULT 0",
+        "swiss_rounds": "INTEGER NOT NULL DEFAULT 3",
+    }
+    for column, ddl in additions.items():
+        if column not in columns:
+            conn.execute(f"ALTER TABLE seasons ADD COLUMN {column} {ddl}")  # noqa: S608 - constant DDL
+
+
 def _migrate(conn: sqlite3.Connection) -> None:
     """旧库补列：走统一的迁移框架（版本号 + 有序步骤）。
 
@@ -271,13 +469,19 @@ def persist(conn: sqlite3.Connection, season: Season, *, replace: bool = False) 
     from .db import ensure_schema_for
 
     ensure_schema_for(conn, SCHEMA, "season")
+    _ensure_columns(conn)
     _migrate(conn)
     if replace:
         for table in ("rosters", "fixtures", "results"):
             conn.execute(f"DELETE FROM {table} WHERE season_id = ?", (season.season_id,))  # nosec B608
     conn.execute(
-        "INSERT OR REPLACE INTO seasons (season_id, name, created_at, game) VALUES (?,?,datetime('now'),?)",
-        (season.season_id, season.name, season.game),
+        "INSERT OR REPLACE INTO seasons "
+        "(season_id, name, created_at, game, format, concurrent_limit, priority, swiss_rounds) "
+        "VALUES (?,?,datetime('now'),?,?,?,?,?)",
+        (
+            season.season_id, season.name, season.game, season.format,
+            int(season.concurrent_limit), int(season.priority), int(season.swiss_rounds),
+        ),
     )
     for pid, info in season.roster.items():
         conn.execute(
@@ -315,11 +519,26 @@ def load(conn: sqlite3.Connection, season_id: str) -> Season:
     from .db import ensure_schema_for
 
     ensure_schema_for(conn, SCHEMA, "season")
+    _ensure_columns(conn)
     _migrate(conn)
-    row = conn.execute("SELECT name, game FROM seasons WHERE season_id = ?", (season_id,)).fetchone()
+    row = conn.execute(
+        "SELECT name, game, format, concurrent_limit, priority, swiss_rounds FROM seasons WHERE season_id = ?",
+        (season_id,),
+    ).fetchone()
     if row is None:
         raise KeyError(season_id)
-    season = Season(season_id=season_id, name=row[0], game=row[1] or "twenty-questions")
+    season = Season(
+        season_id=season_id,
+        name=row[0],
+        game=row[1] or "twenty-questions",
+        format=row[2] or "round_robin",
+        concurrent_limit=max(1, min(8, int(row[3] or 1))),
+        priority=int(row[4] or 0),
+        swiss_rounds=max(1, int(row[5] or 3)),
+    )
+    season.seed_order = [item[0] for item in conn.execute(
+        "SELECT player_id FROM rosters WHERE season_id = ? ORDER BY rowid", (season_id,)
+    )]
 
     for pid, display, persona, model in conn.execute(
         "SELECT player_id, display, persona, model FROM rosters WHERE season_id = ? ORDER BY player_id",
@@ -364,3 +583,27 @@ def load(conn: sqlite3.Connection, season_id: str) -> Season:
             {"matchId": match_id, "playerA": a, "playerB": b, "winner": winner, "reason": reason}
         )
     return season
+
+
+def _pair_without_rematch(players: list[str], played: set[tuple[str, str]]) -> list[tuple[str, str]] | None:
+    """Backtracking perfect matching that avoids rematches, trying score order first."""
+    if len(players) % 2:
+        return None
+    if not players:
+        return []
+
+    def solve(remaining: list[str]) -> list[tuple[str, str]] | None:
+        if not remaining:
+            return []
+        first = remaining[0]
+        for index in range(1, len(remaining)):
+            other = remaining[index]
+            if (first, other) in played:
+                continue
+            rest = remaining[1:index] + remaining[index + 1:]
+            tail = solve(rest)
+            if tail is not None:
+                return [(first, other)] + tail
+        return None
+
+    return solve(list(players))

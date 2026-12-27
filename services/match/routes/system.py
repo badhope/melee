@@ -14,6 +14,7 @@ from ..db import open_db
 from ..engine import registry as game_registry
 from ..messages import game_label
 from ..scheduler import ScheduleConfig
+from ..settings import settings
 from .common import db_path_of, guard, request_lang
 
 router = APIRouter()
@@ -160,6 +161,31 @@ async def scheduler_status(request: Request) -> dict[str, Any]:
     # enabled 反映配置意图（部署语义），而非"这个进程碰巧启动了线程"：
     # TestClient 不跑 lifespan、多副本部署里只有部分进程跑 tick，
     # 用进程状态回答"调度开没开"会在这些场景撒谎。
+    queue = {"queued": 0, "running": 0, "seasons": []}
+    try:
+        import time as _time
+
+        from ..db import open_db
+        from ..schedule import due_season_ids
+
+        queued_ids = due_season_ids(db_path_of(request)) if config.enabled else []
+        with open_db(db_path_of(request), rows=True) as conn:
+            running_rows = conn.execute(
+                "SELECT l.season_id, s.priority FROM season_locks l "
+                "LEFT JOIN seasons s ON s.season_id = l.season_id WHERE l.expires_at > ? "
+                "ORDER BY COALESCE(s.priority,0) DESC, l.season_id",
+                (_time.time(),),
+            ).fetchall()
+        queue = {
+            "queued": len(queued_ids),
+            "running": len(running_rows),
+            "seasons": [
+                {"seasonId": row["season_id"], "priority": row["priority"] or 0, "status": "running"}
+                for row in running_rows
+            ] + [{"seasonId": sid, "priority": 0, "status": "queued"} for sid in queued_ids if not any(r["season_id"] == sid for r in running_rows)],
+        }
+    except Exception:  # noqa: BLE001 - status endpoint stays available on fresh databases
+        pass
     return {
         "enabled": bool(config.enabled),
         "seasonIds": config.season_ids,
@@ -167,6 +193,8 @@ async def scheduler_status(request: Request) -> dict[str, Any]:
         "perTick": config.per_tick,
         "ticks": scheduler.ticks if scheduler else 0,
         "lastError": scheduler.last_error if scheduler else None,
+        "maxConcurrent": settings().season_max_concurrent,
+        "queue": queue,
     }
 
 

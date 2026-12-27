@@ -9,6 +9,7 @@ import os
 import sqlite3
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
@@ -42,6 +43,10 @@ def default_agent(player_id: str, game_id: str) -> Any:
         from .agents.scripted import CoupAgent
 
         return CoupAgent(player_id)
+    if game_id == "web-coding":
+        from .agents.scripted import WebCodingAgent
+
+        return WebCodingAgent(player_id)
     return BoardAgent(player_id, game_id)
 
 
@@ -141,16 +146,28 @@ def due_season_ids(db_path: str | Path, *, now: float | None = None) -> list[str
     moment = time.time() if now is None else now
     conn = connect(str(db_path), timeout=30.0)
     try:
-        rows = conn.execute(
-            """
-            SELECT season_id, MIN(scheduled_at) AS due_at
-            FROM fixtures
-            WHERE match_id IS NULL AND scheduled_at IS NOT NULL AND scheduled_at <= ?
-            GROUP BY season_id
-            ORDER BY due_at
-            """,
-            (moment,),
-        ).fetchall()
+        try:
+            rows = conn.execute(
+                """
+                SELECT f.season_id, MIN(f.scheduled_at) AS due_at, COALESCE(s.priority, 0) AS priority
+                FROM fixtures f LEFT JOIN seasons s ON s.season_id = f.season_id
+                WHERE f.match_id IS NULL AND f.scheduled_at IS NOT NULL AND f.scheduled_at <= ?
+                GROUP BY f.season_id
+                ORDER BY priority DESC, due_at ASC, f.season_id ASC
+                """,
+                (moment,),
+            ).fetchall()
+        except sqlite3.OperationalError:
+            rows = conn.execute(
+                """
+                SELECT season_id, MIN(scheduled_at) AS due_at
+                FROM fixtures
+                WHERE match_id IS NULL AND scheduled_at IS NOT NULL AND scheduled_at <= ?
+                GROUP BY season_id
+                ORDER BY due_at
+                """,
+                (moment,),
+            ).fetchall()
         return [row[0] for row in rows]
     except sqlite3.OperationalError:
         # 全新部署还没有 fixtures 表：没有赛季，自然没有到点的。
@@ -167,55 +184,88 @@ def run_season(
     max_fixtures: int | None = None,
     on_match: Callable[[MatchOutcome], None] | None = None,
 ) -> SeasonRun:
-    """按轮次跑完剩余赛程。
-
-    agent_factory 默认给每个选手一个贪心算法；接真实模型时传自己的工厂。
-    """
+    """按轮次跑完剩余赛程，支持单线程或按赛季并发上限并行推进。"""
     conn = connect(str(db_path), timeout=30.0)
     owner = f"{os.getpid()}-{threading.get_ident()}"
     if not _acquire_season_lock(conn, season_id, owner):
         raise SeasonBusyError(f"赛季 {season_id} 正在被另一个执行体推进")
     try:
         season = _load(conn, season_id)
-
         finished = _played_matches(season)
-        run = SeasonRun(season_id=season_id)
+        run = SeasonRun(season_id=season_id, skipped=len(finished))
+        concurrency = max(1, min(8, int(season.concurrent_limit or 1)))
 
-        for round_no, a, b, scheduled in season.fixtures:
+        while True:
             if max_fixtures is not None and run.played >= max_fixtures:
                 break
-            # 排了时间就等到点；没排就立刻可跑（手动触发场景）。
-            if scheduled is not None and scheduled > time.time():
+            due_now = [
+                (round_no, a, b, scheduled)
+                for round_no, a, b, scheduled in season.fixtures
+                if (round_no, a, b) not in finished
+                and (scheduled is None or scheduled <= time.time())
+            ]
+            if not due_now:
                 break
-            if (round_no, a, b) in finished:
-                run.skipped += 1
-                continue
+            # Respect fixture round order: finish the earliest open round before later rounds.
+            earliest_round = min(item[0] for item in due_now)
+            batch = [item for item in due_now if item[0] == earliest_round]
+            if max_fixtures is not None:
+                batch = batch[: max(0, max_fixtures - run.played)]
+            if not batch:
+                break
 
-            outcome = _play_fixture(
-                season,
-                round_no=round_no,
-                a=a,
-                b=b,
-                db_path=db_path,
-                agent_factory=agent_factory,
-            )
-            season.record(outcome.matchId, a, b, outcome.winner, outcome.reason)
+            def finish(outcome: MatchOutcome) -> None:
+                finished.add((outcome.round, outcome.a, outcome.b))
+                season.record(outcome.matchId, outcome.a, outcome.b, outcome.winner, outcome.reason)
+                persist(conn, season)
+                set_fixture_match(conn, season.season_id, outcome.round, outcome.a, outcome.b, outcome.matchId)
+                conn.commit()
+                run.outcomes.append(outcome)
+                if on_match is not None:
+                    on_match(outcome)
+
+            def runner(item: tuple[int, str, str, float | None]) -> MatchOutcome:
+                round_no, a, b, _scheduled = item
+                if b == "__bye__":
+                    return MatchOutcome(
+                        matchId=f"{season.season_id}_r{round_no}_{a}___bye__",
+                        round=round_no, a=a, b=b, winner=a, reason="bye",
+                    )
+                return _play_fixture(
+                    season, round_no=round_no, a=a, b=b,
+                    db_path=db_path, agent_factory=agent_factory,
+                )
+
+            if concurrency <= 1 or len(batch) <= 1:
+                for item in batch:
+                    finish(runner(item))
+            else:
+                with ThreadPoolExecutor(max_workers=min(concurrency, len(batch))) as pool:
+                    futures = [pool.submit(runner, item) for item in batch]
+                    for future in as_completed(futures):
+                        finish(future.result())
+            # Round complete: let knockout/Swiss brackets generate the next round.
+            if season.format == "knockout":
+                season.advance_knockout()
+            elif season.format == "swiss":
+                season.advance_swiss()
             persist(conn, season)
-            # 赛程行记下对应的比赛日志：due 查询据此跳过已打场次，
-            # load() 的轮次排序也靠这一列。persist 的 UPSERT 会保留它。
-            set_fixture_match(conn, season.season_id, round_no, a, b, outcome.matchId)
-            conn.commit()
-            run.outcomes.append(outcome)
-            if on_match is not None:
-                on_match(outcome)
-
+            # No new fixtures were added and nothing due remains -> stop, not spin forever.
+            if season.format not in {"knockout", "swiss"}:
+                continue
+            if not any((r, a, b) not in finished for r, a, b, _s in season.fixtures):
+                break
+            if not any(
+                (r, a, b) not in finished and (sched is None or sched <= time.time())
+                for r, a, b, sched in season.fixtures
+            ):
+                break
         return run
     finally:
         try:
             _release_season_lock(conn, season_id, owner)
         finally:
             conn.close()
-
 
 def _play_fixture(
     season: Season,

@@ -43,6 +43,10 @@ MESSAGES: dict[str, dict[str, str]] = {
         "en": "{player} could not produce a legal move — forfeits.",
         "zh": "{player} 无法给出合法动作，弃权。",
     },
+    "narr.web.submit": {
+        "en": "{player} ships a web page: {title}, scored {total}/40.",
+        "zh": "{player} 交稿：{title}，得分 {total}/40。",
+    },
     "narr.action.step": {
         "en": "{player} plays {action} on move {step}.",
         "zh": "{player} 在第 {step} 步落子 {action}。",
@@ -164,6 +168,14 @@ MESSAGES: dict[str, dict[str, str]] = {
     "hl.forfeit.detail": {
         "en": "Could not produce a legal move twice in a row.",
         "zh": "连续无法给出合法动作。",
+    },
+    "hl.web.submit.title": {
+        "en": "{player} ships {title}",
+        "zh": "{player} 交稿《{title}》",
+    },
+    "hl.web.submit.detail": {
+        "en": "Score {total}/40 · grade {grade}.",
+        "zh": "得分 {total}/40 · 评级 {grade}。",
     },
     "hl.end.win": {
         "en": "{winner} wins",

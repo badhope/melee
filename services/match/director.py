@@ -102,10 +102,19 @@ class Director:
             "hint": self._cue_hint,
             "reveal": self._cue_reveal,
             "answer": self._cue_answer,
+            "web.submit": self._cue_web_submit,
         }.get(effect.kind)
         if handler is None:
             return None
         return handler(effect.detail, player, public_state, finished)
+
+    @staticmethod
+    def _cue_web_submit(
+        detail: dict[str, Any], player: str, public_state: dict[str, Any], finished: bool
+    ) -> Cue | None:
+        if finished:
+            return _cue(SHOT_SLOWMO, player, 1600, "cue.last_move")
+        return _cue(SHOT_CLOSE, player, 1500, "cue.web_submit")
 
     @staticmethod
     def _cue_guess(

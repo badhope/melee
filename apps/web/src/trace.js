@@ -33,7 +33,9 @@ export function appendTrace(trace, event, limit = TRACE_LIMIT) {
 export function formatAction(value) {
   if (value == null || value === '') return ''
   if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
-    return String(value)
+    const text = String(value)
+    if (text.length > 80 && text.trim().startsWith('<')) return `web page · ${text.length} chars`
+    return text
   }
   if (Array.isArray(value)) {
     return value.map(formatAction).filter(Boolean).join(' · ')

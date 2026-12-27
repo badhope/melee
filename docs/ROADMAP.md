@@ -6,7 +6,9 @@ Every item here has a **checkable acceptance criterion**. If you cannot test it,
 
 Versioning is [semantic](https://semver.org/): the current release line is **1.x**. A minor bump adds capability without breaking the event contract; a major bump would change the event schema or the API in a way existing clients cannot follow.
 
-## Where it stands after 1.19.4
+## 1.20–2.0 scope (all delivered in 2.0.0; kept as acceptance reference)
+
+> Every exit criterion for 1.20–2.0 shipped in **2.0.0** — see the Released / 2.0.0 record below. The original staged items stay as an auditable reference.
 
 The live loop is complete: rules → agents and coach → append-only log → 2D/3D watch, director, recap, clips and share surfaces. What remains is product closure around that loop. This table is the working map; the release column is the plan below.
 
@@ -156,6 +158,24 @@ These are decisions, not backlog. Re-adding them needs a new rationale.
 - Season points for multi-team formats — the standings model assumes two sides.
 
 ## Released
+
+## Released
+
+### 2.0.0 — 2026-12-27
+
+**Roadmap 1.20–2.0 closed and Web Coding Arena shipped.**
+
+| Stage | Exit criteria | Result |
+|---|---|---|
+| 1.20 Release trust | Windows CI builds/probes both artifacts, checksums, release handbook; signing awaits certificate | `windows-release.yml` + `release_checksums.py` + `RELEASE.md` / zh; signing remains explicitly pending |
+| 1.21 Arena & mobile 3D | Touch orbit/pinch/pan, 44px targets, lifecycle release, safe stage packs | arena3d touch mapping, `touch-action:none`, disposal on pagehide, `stage-pack.js`; checks in `test_v2_platform.py` |
+| 1.22 Replay distribution | Event deep links, 1080×1920 vertical clip, Embed SDK v1 | `event=` deep link + copy-moment; `vertical` template 1080×1920; `embed-sdk.js` + bridge + demo + docs |
+| 1.23 Preflight & insights | doctor, insights (cost or n/a), redacted diagnostics | `melee doctor/diagnose`, `/insights`, `/diagnostic` JSON/zip, secret-redaction tests |
+| 1.24 Tournaments | Knockout/Swiss, concurrency cap, priority/FIFO queue, versioned lineups | 8-player knockout → 7 fixtures, 3-round Swiss no rematches, cap 2 stress test, lineups v1/v2 + immutable match snapshot |
+| 1.25 Reliability | Shared media storage + GC, restore drill, observability pack, load baseline | storage adapter + `media-gc`, `restore_drill.py`, alerts/dashboard/runbook, `load_baseline.py` |
+| 1.26 Cross-engine & a11y | Three-engine CI, visual regression, keyboard/a11y, web budget | CI browsers + required mode, `visual_regression.py` + baselines, `check_a11y.py`, `check_web_budget.py` |
+| 2.0 Platform | Role matrix, stage packs, venues overview, SHA256 report + verifier | role tokens + `/me` + UI guard, `/stages`, `/venues/overview` + `venues.html`, `/report` + `/reports/verify` + `verify-report` |
+| Web Coding Arena | Same prompt, different models; live previews, scoring, record/replay | `web-coding` engine (2–4 players), sandboxed preview CSP, 2D previews, 3D studio scene, `webcoding.html` editorial stage, 35 games total |
 
 ### 1.19.4 — 2026-12-27
 

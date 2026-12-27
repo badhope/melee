@@ -52,3 +52,4 @@ Windows 环境使用仓库 `.venv`；若 Python 解释器不在 PATH，使用 `.
 ## 质量文档边界
 
 历史审计和发布记录保留原始时间点，不作为当前状态依据。当前状态只由代码、测试、`verify_all.sh` 最新输出和对应 commit 决定。
+压测基线：`docs/benchmarks/load-1.25.json`（8 场并发 + 32 个 SSE 观众，5 分钟，零错误，阈值见报告）。

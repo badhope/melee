@@ -22,8 +22,11 @@ import { mountLangSwitch } from './nav.js'
 import { mountThemeSwitch } from './theme.js'
 import { installFatalHandlers } from './fatal.js'
 import { mountMiniStage } from './mini-stage.js'
+import { initEmbedBridge } from './embed-bridge.js'
+import { initRoleGuard } from './role.js'
 
 installFatalHandlers()
+initRoleGuard()
 setLang(resolveLang())
 document.title = t('watch.title')
 applyI18n()
@@ -72,7 +75,7 @@ function setPane3d(open) {
 }
 if (el('btnPane3d')) el('btnPane3d').addEventListener('click', () => setPane3d(!el('arenaPanel')?.classList.contains('show3d')))
 if (el('btnPane2d')) el('btnPane2d').addEventListener('click', () => setPane3d(false))
-window.addEventListener('pagehide', () => watchStage?.dispose())
+window.addEventListener('pagehide', () => { watchStage?.dispose(); embedBridge?.dispose() })
 
 const params = new URLSearchParams(location.search)
 // 嵌入模式只去掉产品外壳，不改变舞台与事件流。
@@ -97,11 +100,27 @@ let endTimer = null
 let closeStream = null
 let attachToken = 0
 let releaseEndFocus = null
+let pendingEventSeq = null
 
 const player = createPlayer({
   getEvents: () => events,
   render: () => render(),
 })
+
+const embedBridge = initEmbedBridge({
+  getMatchId: () => currentMatchId,
+  onControl: {
+    play: () => { player.play?.(); view = player.state.mode === 'live' ? view : replayView(events, player.state.cursor); render() },
+    pause: () => { player.pause(); render() },
+    seek: (data) => { seekToEventSeq(data.eventSeq) },
+    setLang: (data) => { setLang(data.lang || 'en'); applyI18n(); render() },
+  },
+})
+const emitEmbedEvent = (event) => {
+  if (!embedBridge) return
+  embedBridge.emitEvent(event)
+  if (event && event.type === 'match.ended') embedBridge.emitEnded({ matchId: currentMatchId, winner: (event.payload || {}).winner || null })
+}
 
 // 移动端回放手势：棋盘双指捏合缩放、页面左右横滑切场。
 // 触控逻辑在 watch/touch.js（纯计算在 gestures.js），这里只接业务回调。
@@ -300,6 +319,29 @@ async function backfill(matchId) {
   }
 }
 
+function seekToEventSeq(seq) {
+  if (!events.length) return false
+  const wanted = Number(seq)
+  if (!Number.isFinite(wanted)) return false
+  let index = events.findIndex((event) => event.seq === wanted)
+  if (index < 0) {
+    // Out-of-range links safely clamp to the nearest available event.
+    index = wanted <= events[0].seq ? 0 : events.length - 1
+  }
+  player.pause()
+  player.seek(index + 1)
+  timeline = buildTimeline(events)
+  render()
+  return true
+}
+
+function currentEventSeq() {
+  if (!events.length) return null
+  if (player.state.mode === 'live') return null
+  const index = Math.max(0, Math.min(events.length - 1, Number(player.state.cursor || 1) - 1))
+  return events[index] ? events[index].seq : null
+}
+
 async function attach(matchId) {
   // 切台可能并发：后发起的请求必须先完成才算数，否则慢的旧请求会覆盖新画面。
   const token = ++attachToken
@@ -353,6 +395,11 @@ async function attach(matchId) {
   // 切台必须回到直播态：上一场的"暂停/回放"状态带过来会让新场永远停在回放。
   el('btnPause').textContent = t('watch.pause')
   render()
+  if (pendingEventSeq !== null) {
+    const target = pendingEventSeq
+    pendingEventSeq = null
+    seekToEventSeq(target)
+  }
 
   if (view.status === 'ended') {
     // 已结束的比赛不需要长连接：接上 SSE 只会立刻被服务端关闭，然后无限重连。
@@ -368,6 +415,7 @@ async function attach(matchId) {
     after: events.length ? events[events.length - 1].seq : -1,
     onEvent: (event) => {
       appendEvent(event)
+      emitEmbedEvent(event)
       if (event.type === 'match.ended') {
         closeStream?.()
         closeStream = null
@@ -514,7 +562,22 @@ function toggleTheater(force) {
 }
 
 el('btnShare').addEventListener('click', () => {
-  if (currentMatchId) shareLink(currentMatchId)
+  if (currentMatchId) shareLink(currentMatchId, currentEventSeq())
+})
+if (el('btnCopyEvent')) el('btnCopyEvent').addEventListener('click', async () => {
+  if (!currentMatchId) return
+  const seq = currentEventSeq()
+  if (seq === null) {
+    toast(t('watch.copyEventLive'))
+    return
+  }
+  const url = `${location.origin}/watch.html?match=${encodeURIComponent(currentMatchId)}&event=${seq}`
+  try {
+    await navigator.clipboard.writeText(url)
+    toast(t('watch.copyEventDone', { seq }))
+  } catch {
+    toast(t('common.copyFailed', { url }), 'bad')
+  }
 })
 
 el('btnEmbed').addEventListener('click', async () => {
@@ -753,6 +816,7 @@ fitStage()
 player.start()
 render()
 if (initial) {
+  if (params.get('event') !== null) pendingEventSeq = Number(params.get('event'))
   attach(initial)
     .then(() => {
       if (params.get('export') === '1') exportHighlights()

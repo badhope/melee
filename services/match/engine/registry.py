@@ -22,6 +22,7 @@ from .nine_mens_morris import NineMensMorris
 from .tak import Tak
 from .twenty_questions import OPTIONS as TQ_OPTIONS
 from .twenty_questions import TwentyQuestions
+from .web_coding import WebCoding
 
 _REGISTRY: dict[str, Callable[[], Game]] = {
     "twenty-questions": TwentyQuestions,
@@ -35,6 +36,8 @@ _REGISTRY: dict[str, Callable[[], Game]] = {
     "five-in-a-row": FiveInARow,
     # 1.19.0 非棋类专场：政变 Coup（3–6 人隐藏身份 bluffing）
     "coup": Coup,
+    # 2.0 flagship creative benchmark: same prompt, different models, live web previews
+    "web-coding": WebCoding,
 }
 
 
@@ -158,6 +161,17 @@ def catalog() -> list[dict[str, Any]]:
                     "source": "builtin",
                     "benchmark": "Kaggle Game Arena",
                     "family": "strategy",
+                }
+            )
+        elif game_id == "web-coding":
+            out.append(
+                {
+                    "gameId": game_id,
+                    "label": "Web Coding Arena",
+                    "players": [2, 4],
+                    "source": "builtin",
+                    "benchmark": "Web Coding Arena",
+                    "family": "creative",
                 }
             )
         elif game_id == "coup":

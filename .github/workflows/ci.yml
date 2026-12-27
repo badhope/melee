@@ -46,11 +46,13 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt -r requirements-dev.txt
 
-      - name: Install Playwright Chromium
-        # 浏览器审计是门禁之一，CI 必须真的装上内核，否则 verify_all 会 SKIP。
-        run: python -m playwright install --with-deps chromium
+      - name: Install Playwright Chromium, Firefox and WebKit
+        # 1.26: CI runs all three engines; missing engines fail under MELEE_REQUIRE_ALL_BROWSERS=1.
+        run: python -m playwright install --with-deps chromium firefox webkit
 
       - name: Verify all gates
+        env:
+          MELEE_REQUIRE_ALL_BROWSERS: "1"
         run: bash scripts/verify_all.sh
 
       - name: End-to-end smoke test

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>melee embed SDK demo</title>
+<script src="./src/theme-boot.js"></script>
+<link rel="stylesheet" href="./src/theme.css">
+<style>
+body{margin:0;padding:24px;background:var(--bg);color:var(--txt);font-family:var(--sans, system-ui, sans-serif)}
+.skip-link{position:absolute;left:-999px;top:8px;padding:8px 12px;background:var(--panel);color:var(--txt)}
+.skip-link:focus{left:8px;outline:2px solid var(--a)}
+main{max-width:1100px;margin:0 auto}
+.controls{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+button{border:1px solid var(--line);border-radius:8px;padding:8px 12px;background:var(--panel);color:var(--txt);cursor:pointer}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;max-height:180px;overflow:auto}
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to main content</a>
+<main id="main">
+  <h1>melee embed SDK v1 demo</h1>
+  <p>This page is a third-party host using <code>embed-sdk.js</code> and the versioned postMessage contract.</p>
+  <div class="controls">
+    <button id="embedPlay" type="button">Play</button>
+    <button id="embedPause" type="button">Pause</button>
+    <button id="embedSeek" type="button">Seek event 5</button>
+    <button id="embedLang" type="button">Set language zh</button>
+    <a id="embedReport" href="#" target="_blank" rel="noopener">Open report</a>
+  </div>
+  <p id="embedStatus" role="status">Waiting for match id…</p>
+  <div id="embedHost"></div>
+  <pre id="embedLog" aria-live="polite"></pre>
+</main>
+<script src="./embed-sdk.js"></script>
+<script type="module" src="./src/embed-demo.js"></script>
+</body>
+</html>

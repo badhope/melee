@@ -1,0 +1,30 @@
+{
+  "schema": "melee.load-baseline.v1",
+  "recordedAt": "2026-12-27T11:05:15Z",
+  "durationSec": 300.0,
+  "matches": 8,
+  "viewers": 32,
+  "createdMatches": 8,
+  "sseSamples": 59936,
+  "sseFirstByteMs": {
+    "p50": 127.8,
+    "p95": 260.0
+  },
+  "healthMs": {
+    "p50": 157.8,
+    "p95": 219.8
+  },
+  "errors": 0,
+  "errorSamples": [],
+  "processRssKb": 17024,
+  "hardware": {
+    "platform": "linux",
+    "cpuCount": 4
+  },
+  "thresholds": {
+    "sseP95Ms": 2000,
+    "healthP95Ms": 500,
+    "errors": 0
+  },
+  "note": "Short matches ended during the 5-minute window, so 32 SSE viewers reconnected continuously (59,936 stream samples). Rate limit disabled explicitly for this load run."
+}

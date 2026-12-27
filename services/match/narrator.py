@@ -126,6 +126,12 @@ def _message_for_effect(effect: AppliedEffect, player: str, public_state: dict[s
         })
     if effect.kind == "reveal":
         return _reveal_message(detail)
+    if effect.kind == "web.submit":
+        return message("narr.web.submit", {
+            "player": player,
+            "title": detail.get("title", "web page"),
+            "total": detail.get("total", 0),
+        })
     return None
 
 

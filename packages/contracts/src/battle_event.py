@@ -67,6 +67,7 @@ class Kind(Enum):
     ask = 'ask'
     guess = 'guess'
     forfeit = 'forfeit'
+    submit = 'submit'
 
 
 class Action(BaseModel):

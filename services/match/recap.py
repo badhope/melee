@@ -305,7 +305,20 @@ def _board_move_highlight(
     ]
 
 
+def _web_submit_highlights(event: dict[str, Any], effect: dict[str, Any], player: str) -> list[Highlight]:
+    tp = {"player": player, "title": effect.get("title", "web page"), "total": effect.get("total", 0), "grade": effect.get("grade", "—")}
+    return [_hl(
+        event, "web.submit",
+        format_message("hl.web.submit.title", tp),
+        format_message("hl.web.submit.detail", tp),
+        85 + (15 if int(effect.get("total") or 0) >= 36 else 0),
+        title_key="hl.web.submit.title", title_params=tp,
+        detail_key="hl.web.submit.detail", detail_params=tp,
+    )]
+
+
 _EFFECT_HIGHLIGHTS = {
+    "web.submit": _web_submit_highlights,
     "answer": _answer_highlights,
     "guess": _guess_highlight,
     "forfeit": _forfeit_highlight,

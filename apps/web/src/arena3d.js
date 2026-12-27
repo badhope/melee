@@ -10,7 +10,8 @@ import { applyI18n, resolveLang, setLang, t } from './i18n.js'
 import { mountLangSwitch } from './nav.js'
 import { installFatalHandlers } from './fatal.js'
 import { buildArenaScene } from './arena3d-scenes.js'
-import { buildSpecialScene, createArenaPod, CAMERA_YAW, SPECIAL_FOCUS_Y, SPECIAL_SCENE_SIZES, setModelTextureScale, spriteCacheStats } from './arena3d-models.js'
+import { buildSpecialScene, clearSpriteCache, createArenaPod, CAMERA_YAW, SPECIAL_FOCUS_Y, SPECIAL_SCENE_SIZES, setModelTextureScale, spriteCacheStats } from './arena3d-models.js'
+import { applyStagePack, fetchStagePack, stageFromQuery } from './stage-pack.js'
 import { createHaloArena } from './arena3d-arena.js'
 import { loadArenaTexturePack, setArenaTexturePack, setArenaTextureLevel, arenaTextureStatus } from './arena3d-textures.js'
 import { QUALITY_MODES, normalizeQualityMode, qualityEnvFromBrowser, qualitySettings, resolveQuality } from './arena3d-quality.js'
@@ -75,6 +76,9 @@ let loading = true
 let sceneInfo = null
 const tweens = []
 let specialSpinners = []
+let arenaStagePack = null
+let disposed = false
+let touchPointers = new Set()
 
 /** 颜色只从 arena3d.css 的令牌读，主题/视觉调整不需要改 JS。 */
 function css(name) {
@@ -132,6 +136,7 @@ function initThree() {
   renderer.shadowMap.autoUpdate = false
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.12
+  renderer.domElement.style.touchAction = 'none'
   stageHost.appendChild(renderer.domElement)
 
   scene = new THREE.Scene()
@@ -179,6 +184,10 @@ function initThree() {
   controls.autoRotate = true
   controls.autoRotateSpeed = AUTO_ORBIT_SPEED
   controls.target.set(0, 0.1, 0)
+  // Mobile 3D: one finger orbits, two fingers pinch-zoom and pan. touch-action:none
+  // on the canvas prevents the page itself from scrolling or browser-zooming.
+  controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN }
+  controls.enableZoom = true
 
   updateCameraFit()
   attachCameraButtons()
@@ -187,12 +196,54 @@ function initThree() {
   applyRenderQuality(initialQualityMode(), { persist: false, rebuild: false })
   // 环穹外壳在 loadMatch 里等贴图包就绪后再挂载，避免无贴图闪一下再重编译。
   // 用户一上手拖动/滚轮就取消正在进行的镜头补间，避免和手势抢镜头。
-  renderer.domElement.addEventListener('pointerdown', () => { cameraTweenToken += 1; cameraTween = null })
-  renderer.domElement.addEventListener('wheel', () => { cameraTweenToken += 1; cameraTween = null }, { passive: true })
+  const cancelTween = () => { cameraTweenToken += 1; cameraTween = null }
+  renderer.domElement.addEventListener('pointerdown', cancelTween)
+  renderer.domElement.addEventListener('touchstart', cancelTween, { passive: true })
+  renderer.domElement.addEventListener('wheel', cancelTween, { passive: true })
+  renderer.domElement.addEventListener('touchstart', trackTouchPointers, { passive: true })
+  renderer.domElement.addEventListener('touchend', trackTouchPointers, { passive: true })
+  renderer.domElement.addEventListener('touchcancel', trackTouchPointers, { passive: true })
   window.addEventListener('resize', onResize)
   document.addEventListener('visibilitychange', syncVisibilityPause)
+  window.addEventListener('pagehide', disposeArena)
+  window.addEventListener('beforeunload', disposeArena)
   syncVisibilityPause()
   exposeDebugApi()
+}
+
+function trackTouchPointers(event) {
+  touchPointers = new Set(Array.from(event.touches || []).map((touch) => touch.identifier))
+  if (stageHost && event.touches && event.touches.length >= 2) stageHost.dataset.gesture = 'pinch'
+  else if (stageHost) stageHost.dataset.gesture = event.touches && event.touches.length === 1 ? 'orbit' : 'none'
+}
+
+function disposeArena() {
+  if (disposed) return
+  disposed = true
+  closeStream?.()
+  closeStream = null
+  window.removeEventListener('resize', onResize)
+  document.removeEventListener('visibilitychange', syncVisibilityPause)
+  window.removeEventListener('pagehide', disposeArena)
+  window.removeEventListener('beforeunload', disposeArena)
+  if (renderer) renderer.setAnimationLoop(null)
+  controls?.dispose?.()
+  if (scene) {
+    scene.traverse((node) => {
+      if (node.geometry) node.geometry.dispose?.()
+      const material = node.material
+      if (Array.isArray(material)) material.forEach((item) => item?.dispose?.())
+      else if (material?.dispose) material.dispose()
+    })
+  }
+  clearSpriteCache()
+  arenaShell?.dispose?.()
+  arenaShell = null
+  renderer?.dispose?.()
+  renderer?.domElement?.remove?.()
+  renderer = null
+  if (stageHost) stageHost.dataset.lifecycle = 'disposed'
+  touchPointers.clear()
 }
 
 function hasWebgl2() {
@@ -338,6 +389,10 @@ function exposeDebugApi() {
     get textures() {
       return { ...arenaTextureStatus(), loadMs: arenaTextureLoadMs }
     },
+    get lifecycle() {
+      return { disposed, paused: rafPaused, touchPointers: touchPointers.size, stage: arenaStagePack?.id || 'default' }
+    },
+    get stage() { return arenaStagePack },
     get stats() {
       if (!renderer) return null
       return {
@@ -388,6 +443,15 @@ function updateCameraFit() {
 
 async function loadMatch() {
   try {
+    const stageId = stageFromQuery()
+    if (stageId) {
+      try {
+        arenaStagePack = applyStagePack(await fetchStagePack(stageId))
+      } catch {
+        // Missing or invalid stage id falls back to the default look cleanly.
+        arenaStagePack = null
+      }
+    }
     // 事件快照只取尾部 320 条用于动画；选手名单、赛制与终态以 /scene 为准，
     // 否则长对局（事件多过 320）会丢 match.created，3D 场景既没有选手也没有教练目标。
     sceneInfo = await api.scene(matchId)
@@ -586,7 +650,8 @@ function setHud() {
   el('a3Turn').textContent = `${t('arena3d.turn')} ${view.turnIndex ?? 0}`
   el('a3Events').textContent = String(events.length)
   const last = view.gameState?.lastMove
-  el('a3Last').textContent = last?.from ? `${last.from} → ${last.to}` : (view.lastAction?.value || '—')
+  const lastValue = view.lastAction?.value && String(view.lastAction.value).trim().startsWith('<') ? `web page · ${String(view.lastAction.value).length} chars` : (view.lastAction?.value || '—')
+  el('a3Last').textContent = last?.from ? `${last.from} → ${last.to}` : lastValue
   // 子力差只对国际象棋有意义；跳棋/黑白棋的字母不是棋子分值，
   // 拿 VALUES 硬算会得到 -39、+60 这类观众看不懂的数字。
   const material = view.gameKind === 'chess' ? materialOf(currentBoard()) : null

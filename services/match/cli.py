@@ -619,6 +619,38 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("season_id")
     run.set_defaults(func=_cmd_season_run)
 
+    doctor = sub.add_parser("doctor", help="preflight-check an agent endpoint before kickoff")
+    doctor.add_argument("--base-url", default="")
+    doctor.add_argument("--model", default="")
+    doctor.add_argument("--api-key-env", default="")
+    doctor.add_argument("--probe", action="store_true", help="send a minimal live chat completion request")
+    doctor.add_argument("--timeout", type=float, default=8.0)
+    doctor.add_argument("--json", action="store_true")
+    doctor.set_defaults(func=_cmd_doctor)
+
+    diagnose = sub.add_parser("diagnose", help="download a redacted diagnostic bundle for a match")
+    _global_parser(diagnose)
+    diagnose.add_argument("match_id")
+    diagnose.add_argument("--out", default="", help="write .json or .zip instead of printing")
+    diagnose.set_defaults(func=_cmd_diagnose)
+
+    report = sub.add_parser("report", help="fetch an auditable match report with SHA256 manifest")
+    _global_parser(report)
+    report.add_argument("match_id")
+    report.add_argument("--format", default="json", choices=("json", "html"))
+    report.add_argument("--out", default="")
+    report.set_defaults(func=_cmd_report)
+
+    verify_report_cmd = sub.add_parser("verify-report", help="recompute a saved report's SHA256 manifest")
+    verify_report_cmd.add_argument("file")
+    verify_report_cmd.add_argument("--json", action="store_true")
+    verify_report_cmd.set_defaults(func=_cmd_verify_report)
+
+    media_gc = sub.add_parser("media-gc", help="dry-run or delete orphaned media files")
+    media_gc.add_argument("--db", default="")
+    media_gc.add_argument("--apply", action="store_true")
+    media_gc.set_defaults(func=_cmd_media_gc)
+
     return parser
 
 
@@ -627,8 +659,8 @@ def _resolve_globals(args: argparse.Namespace) -> None:
     for name in ("api", "token", "lang"):
         if getattr(args, name, None) is None:
             setattr(args, name, getattr(args, f"top_{name}"))
-    if not args.json:
-        args.json = args.top_json
+    if not getattr(args, 'json', False):
+        args.json = getattr(args, 'top_json', False)
 
 
 def _cmd_mcp(args) -> int:
@@ -639,6 +671,97 @@ def _cmd_mcp(args) -> int:
     from .mcp_server import main as mcp_main
 
     return mcp_main()
+
+
+def _cmd_doctor(args) -> int:
+    from .doctor import run_doctor
+
+    result = run_doctor(
+        base_url=args.base_url,
+        model=args.model,
+        api_key_env=args.api_key_env,
+        probe=bool(args.probe),
+        timeout=args.timeout,
+    )
+    if args.json:
+        _print_json(result)
+    else:
+        for check in result["checks"]:
+            print(f"{'PASS' if check['ok'] else 'FAIL'} {check['name']}: {check['detail']}")
+        print("doctor:", "ok" if result["ok"] else "needs attention")
+    return 0 if result["ok"] else 1
+
+
+def _cmd_diagnose(args) -> int:
+    want_zip = bool(args.out) and args.out.lower().endswith(".zip")
+    path = "/matches/" + args.match_id + "/diagnostic" + ("?format=zip" if want_zip else "")
+    status, body = _request(args.api, path, token=args.token, timeout=60)
+    if status != 200:
+        return _fail(status, body)
+    if args.out:
+        out = Path(args.out)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        if isinstance(body, bytes):
+            out.write_bytes(body)
+        else:
+            out.write_text(json.dumps(body, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(f"diagnostic written: {out}")
+        return 0
+    _print_json(body)
+    return 0
+
+
+def _cmd_report(args) -> int:
+    path = "/matches/" + args.match_id + "/report?format=" + args.format
+    status, body = _request(args.api, path, token=args.token, timeout=60)
+    if status != 200:
+        return _fail(status, body)
+    if args.out:
+        out = Path(args.out)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        if isinstance(body, bytes):
+            out.write_bytes(body)
+        elif isinstance(body, str):
+            out.write_text(body, encoding="utf-8")
+        else:
+            out.write_text(json.dumps(body, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(f"report written: {out}")
+        return 0
+    if isinstance(body, (dict, list)):
+        _print_json(body)
+    else:
+        print(body if isinstance(body, str) else body.decode("utf-8", "replace"))
+    return 0
+
+
+def _cmd_verify_report(args) -> int:
+    from .reports import verify_report
+
+    raw = Path(args.file).read_text(encoding="utf-8")
+    try:
+        report = json.loads(raw)
+    except ValueError as exc:
+        print(f"error: report is not valid JSON: {exc}", file=sys.stderr)
+        return 1
+    result = verify_report(report)
+    if args.json:
+        _print_json(result)
+    else:
+        for problem in result["problems"]:
+            print("FAIL", problem, file=sys.stderr)
+        if result["ok"]:
+            print(f"report ok · root {result.get('root', '')}")
+    return 0 if result["ok"] else 1
+
+
+def _cmd_media_gc(args) -> int:
+    from .settings import settings
+    from .storage import gc_media
+
+    db = args.db or os.environ.get("MELEE_DB") or str(settings().db)
+    result = gc_media(db, apply=bool(args.apply))
+    _print_json(result)
+    return 0
 
 
 def main(argv: list | None = None) -> int:

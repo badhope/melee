@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/svg+xml" href="./favicon.svg">
+<title>Venues · melee</title>
+<script src="./src/theme-boot.js"></script>
+<link rel="stylesheet" href="./src/theme.css">
+<style>
+body{margin:0;background:var(--bg);color:var(--txt);font-family:var(--sans, system-ui, sans-serif)}
+.skip-link{position:absolute;left:-999px;top:8px;padding:8px 12px;background:var(--panel);color:var(--txt);z-index:20}
+.skip-link:focus{left:8px;outline:2px solid var(--a)}
+header{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:14px 20px;border-bottom:1px solid var(--line)}
+main{padding:20px;max-width:1500px;margin:0 auto}
+.grid{display:grid;gap:18px}
+.venue{border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:14px}
+.tables{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:12px}
+.table{border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.table iframe{width:100%;height:320px;border:0;display:block}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px}
+a.btn,button.btn{border:1px solid var(--line);border-radius:8px;padding:8px 12px;background:var(--panel);color:var(--txt);text-decoration:none;cursor:pointer;font:inherit}
+.empty{color:var(--dim);padding:24px}
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to main content</a>
+<header>
+  <a href="index.html" data-keep-query><img src="brand-mark.svg" alt="" width="26" height="26"><strong>melee</strong></a>
+  <h1 style="font-size:20px;margin:0">Venues — live multi-table overview</h1>
+  <span id="roleBadge"></span>
+  <button id="venuesRefresh" class="btn" type="button">Refresh</button>
+</header>
+<main id="main" aria-live="polite">
+  <p id="venuesStatus" role="status">Loading venues…</p>
+  <div id="venuesList" class="grid"></div>
+</main>
+<script type="module" src="./src/venues.js"></script>
+</body>
+</html>

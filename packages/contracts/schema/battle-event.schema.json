@@ -426,7 +426,8 @@
                       "enum": [
                         "ask",
                         "guess",
-                        "forfeit"
+                        "forfeit",
+                        "submit"
                       ]
                     },
                     "value": {
@@ -567,7 +568,8 @@
                       "enum": [
                         "ask",
                         "guess",
-                        "forfeit"
+                        "forfeit",
+                        "submit"
                       ]
                     },
                     "value": {

@@ -4,6 +4,31 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 The full history, including the early 0.x builds, lives in the [Chinese archive](docs/zh-CN/CHANGELOG.md). This file keeps the releases a reader is most likely to care about.
 
+## [2.0.0] — 2026-12-27
+
+### Added — Roadmap 1.20–2.0 closure
+
+- **1.20 Release trust**: `.github/workflows/windows-release.yml` builds portable zip + installer on `windows-latest`, probes `/health` and `/games`, writes/verifies `SHA256SUMS.txt` and attaches artifacts; `scripts/release_checksums.py`; `docs/RELEASE.md` / zh release handbook with signing and rollback drill. Signing stays pending a trusted certificate — unsigned artifacts are labelled unsigned.
+- **1.21 Arena performance & mobile 3D**: explicit one-finger orbit / two-finger dolly-pan touch mapping, `touch-action: none`, 44px coarse-pointer hit targets, `pagehide`/`beforeunload` lifecycle disposal (loop stop, controls, scene geometry/materials, sprite cache, renderer), stage-pack loading and camera filtering.
+- **1.22 Replay distribution**: `watch.html?match=…&event=N` deep links (copy-moment button, clamping for out-of-range), `vertical` 1080×1920 H.264 clip template with caption safe area, `embed-sdk.js` v1 (`play`/`pause`/`seek`/`setLang`; `ready`/`event`/`ended`; whitelisted origins; parent/child versioned postMessage), `embed-demo.html`.
+- **1.23 Agent preflight & insights**: `GET /matches/{id}/insights` (turns, p50/p95 latency, input/output tokens, cost or `n/a`, forfeits), `GET /matches/{id}/diagnostic` JSON/zip redaction bundle, `melee doctor` env/SSRF/JSON/live probe, `melee diagnose`, `melee report`, `melee verify-report`.
+- **1.24 Tournament orchestration**: season `format` `round_robin|knockout|swiss` (8-player knockout → 7 fixtures, byes, 3-round Swiss without rematches), per-season `concurrentLimit` 1–8 with bounded worker pool, priority-ordered due queue and `/scheduler` queue status, versioned lineups (`/lineups` CRUD, immutable match snapshot at `/matches/{id}/lineup`).
+- **1.25 Reliability & scale**: shared media root (`MELEE_SHARED_MEDIA_DIR`) storage adapter with atomic writes and optional S3 hook, `melee media-gc` dry-run/apply, `scripts/restore_drill.py`, Prometheus alerts + Grafana dashboard + runbook, `scripts/load_baseline.py` reproducible 8-match/32-SSE baseline.
+- **1.26 Cross-engine & accessibility**: CI installs Chromium/Firefox/WebKit with `MELEE_REQUIRE_ALL_BROWSERS=1`, `scripts/visual_regression.py` with committed baselines and deterministic update, `scripts/check_a11y.py`, `scripts/check_web_budget.py`.
+- **2.0 Event platform**: role tokens (`admin`/`director`/`coach`/`viewer`) with explicit permission matrix, `/me`, 403 JSON and UI `data-perm` guard; validated stage packs (`/stages`, arena CSS variable hooks, safe fallback); venues/tables overview API + `venues.html`; SHA256 auditable report bundle (`/matches/{id}/report` JSON/HTML) and verifier.
+
+### Added — Web Coding Arena (flagship)
+
+- New native `web-coding` benchmark (2–4 players): one shared prompt from a three-prompt library, each model submits a single self-contained HTML page; deterministic judging on design, interaction, accessibility and brief fit (0–10 each, total /40, S/A/B/C).
+- Sandboxed preview endpoint `/matches/{id}/preview/{player}` with dedicated CSP (`default-src 'none'`, inline CSS/JS only, no external network) and `sandbox="allow-scripts"` frames; server never executes submitted markup; event log rehydrates full submissions.
+- Spectator surfaces: live 2D watch previews, `arena3d.html` Web Coding studio scene (prompt hologram, per-seat desks, glowing monitors, active/winner rings), and dedicated bright editorial `webcoding.html` with prompt card, side-by-side previews, score meters, category awards, winner confetti, focus modal, 3D studio link and new-round flow.
+- 35 registered games (with TextArena) and the benchmark catalogue marks Web Coding Arena live.
+
+### Tests
+
+- Added Web Coding Arena contract tests and a v2 platform suite covering every 1.20–2.0 exit criterion (release, mobile/lifecycle, deep link/embed/vertical, insights/doctor/diagnostics, tournaments/concurrency/lineups, storage/observability/budget, roles/stages/venues/reports).
+- No Windows binary was rebuilt locally in this environment; the installer remains unsigned until a certificate is issued.
+
 ## [1.19.4] — 2026-12-27
 
 ### Added

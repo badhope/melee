@@ -59,6 +59,23 @@ EXPECTED_ROUTES = {
     # 1.9.2：webhook 投递日志与手动重发。读记录需要鉴权（含部署基础设施信息）。
     ("GET", "/webhooks/deliveries"),
     ("POST", "/webhooks/redispatch"),
+    # 2.0.0: platform roles/lineups/stages/venues/insights/diagnostics/reports/preview
+    ("GET", "/lineups"),
+    ("GET", "/lineups/{lineup_id}"),
+    ("GET", "/matches/{match_id}/diagnostic"),
+    ("GET", "/matches/{match_id}/insights"),
+    ("GET", "/matches/{match_id}/lineup"),
+    ("GET", "/matches/{match_id}/preview/{player}"),
+    ("GET", "/matches/{match_id}/report"),
+    ("GET", "/me"),
+    ("GET", "/stages"),
+    ("GET", "/stages/{stage_id}"),
+    ("GET", "/venues/overview"),
+    ("POST", "/lineups"),
+    ("POST", "/reports/verify"),
+    ("POST", "/stages"),
+    ("POST", "/venues"),
+    ("POST", "/venues/{venue_id}/tables"),
 }
 
 

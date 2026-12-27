@@ -62,7 +62,7 @@ def test_schema_accepts_every_action_kind_the_runner_writes():
         props = branch["allOf"][1]["properties"]
         if props["type"]["const"] == "action.applied":
             kinds = set(props["payload"]["properties"]["action"]["properties"]["kind"]["enum"])
-    assert kinds == {"ask", "guess", "forfeit"}, kinds
+    assert kinds == {"ask", "guess", "forfeit", "submit"}, kinds
 
     event = {
         "seq": 0,
@@ -91,7 +91,7 @@ def test_codegen_check_detects_drift(monkeypatch, tmp_path):
     assert module.check_generated() == []
 
     original = module.OUT_TS.read_text(encoding="utf-8")
-    drifted = original.replace("kind: z.enum(['ask', 'guess', 'forfeit'])", "kind: z.enum(['ask', 'guess'])")
+    drifted = original.replace("kind: z.enum(['ask', 'guess', 'forfeit', 'submit'])", "kind: z.enum(['ask', 'guess'])")
     assert drifted != original, "生成物里应有可被替换的枚举"
     monkeypatch.setattr(module, "OUT_TS", tmp_path / "battle-event.zod.ts")
     module.OUT_TS.write_text(drifted, encoding="utf-8")

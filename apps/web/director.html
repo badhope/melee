@@ -63,6 +63,7 @@ body{overflow:hidden}
 </style>
 </head>
 <body>
+<a class="skip-link" href="#main" data-i18n="nav.skip">Skip to main content</a>
 <main id="main">
 <h1 class="visually-hidden" style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden" data-i18n="director.heading">Director</h1>
 <div class="layout">
@@ -104,7 +105,7 @@ body{overflow:hidden}
     </div>
     <div class="field-row">
       <input class="input" id="note" placeholder="Note for replay (optional)" aria-label="Note" data-i18n-attr="placeholder:director.note|aria-label:director.noteLabel" />
-      <button class="btn primary" id="push" data-i18n="director.cut">Cut</button>
+      <button class="btn primary" id="push" data-perm="director" data-i18n="director.cut">Cut</button>
     </div>
     <div class="muted" id="status" role="status"></div>
     </div>

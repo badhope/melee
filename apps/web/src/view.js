@@ -22,6 +22,10 @@ export function createView() {
     rejected: 0,
     coach: [],
     lastCoach: null,
+    prompt: null,
+    submissions: [],
+    submittedCount: 0,
+    playerCount: 0,
     seq: -1,
   }
 }
@@ -106,6 +110,10 @@ export function reduce(view, event) {
       if (pub.phase !== undefined) next.phase = pub.phase
       if (pub.hint !== undefined) next.hint = pub.hint
       if (pub.remaining !== undefined) next.teamRemaining = pub.remaining
+      if (pub.prompt) next.prompt = pub.prompt
+      if (Array.isArray(pub.submissions)) next.submissions = pub.submissions
+      if (pub.submittedCount !== undefined) next.submittedCount = pub.submittedCount
+      if (pub.playerCount !== undefined) next.playerCount = pub.playerCount
       if (pub.finished) next.status = 'ended'
       break
     }
@@ -154,6 +162,10 @@ export function reduce(view, event) {
       if (payload.finalState && payload.finalState.gameState) {
         next.gameState = payload.finalState.gameState
       }
+      if (payload.finalState?.prompt) next.prompt = payload.finalState.prompt
+      if (Array.isArray(payload.finalState?.submissions)) next.submissions = payload.finalState.submissions
+      if (payload.finalState?.submittedCount !== undefined) next.submittedCount = payload.finalState.submittedCount
+      if (payload.finalState?.playerCount !== undefined) next.playerCount = payload.finalState.playerCount
       if (Array.isArray(payload.finalState?.seats)) next.seats = payload.finalState.seats
       next.activePlayer = null
       break

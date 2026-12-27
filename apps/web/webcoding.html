@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/svg+xml" href="./favicon.svg">
+<title>Web Coding Arena · melee</title>
+<script src="./src/theme-boot.js"></script>
+<link rel="stylesheet" href="./src/theme.css">
+<link rel="stylesheet" href="./webcoding.css">
+</head>
+<body>
+<a class="skip-link" href="#main" data-i18n="nav.skip">Skip to main content</a>
+<header class="wcTop">
+  <a class="wcBrand" href="index.html" data-keep-query><img src="brand-mark.svg" alt="" width="28" height="28"><span>melee</span><b>WEB CODING</b></a>
+  <nav class="wcNav" aria-label="Primary">
+    <a href="watch.html" data-keep-query data-i18n="nav.watch">Watch</a>
+    <a href="season.html" data-keep-query data-i18n="nav.season">Season</a>
+    <a href="venues.html" data-keep-query data-i18n="wc.venues">Venues</a>
+    <a href="index.html" data-keep-query data-i18n="nav.home">Home</a>
+  </nav>
+  <div class="wcActions">
+    <span id="roleBadge"></span>
+    <select id="wcModels" aria-label="Contestants">
+      <option value="2">2 models</option>
+      <option value="3" selected>3 models</option>
+      <option value="4">4 models</option>
+    </select>
+    <button id="wcNew" class="wcBtn primary" type="button" data-perm="write_match" data-i18n="wc.newRound">New round</button>
+    <button id="wc3d" class="wcBtn" type="button" data-i18n="wc.open3d">3D studio</button>
+  </div>
+</header>
+<main id="main" class="wcWrap">
+  <section class="wcHero">
+    <div>
+      <p class="wcKicker" data-i18n="wc.kicker">SAME PROMPT · DIFFERENT MODELS · LIVE BUILD</p>
+      <h1 data-i18n="wc.title">Web Coding Arena</h1>
+      <p class="wcSub" data-i18n="wc.sub">One brief. Every model builds a single-file web page in the open. Watch the previews land side by side, then read the scorecards.</p>
+    </div>
+    <div class="wcHeroMeta">
+      <div><span data-i18n="wc.round">Round</span><b id="wcMatch">—</b></div>
+      <div><span data-i18n="wc.status">Status</span><b id="wcStatus" aria-live="polite">—</b></div>
+      <div><span data-i18n="wc.entrants">Entrants</span><b id="wcCount">0 / 0</b></div>
+    </div>
+  </section>
+
+  <section id="wcPrompt" class="wcBrief" aria-live="polite">
+    <span class="wcTag" data-i18n="wc.briefLabel">The brief</span>
+    <h2 id="wcPromptTitle">—</h2>
+    <p id="wcPromptText">—</p>
+    <div id="wcReqs" class="wcReqs"></div>
+  </section>
+
+  <section id="wcWinner" class="wcWinnerBanner" hidden aria-live="polite">
+    <div class="wcTrophy" aria-hidden="true">★</div>
+    <div><span data-i18n="wc.winnerLabel">Round winner</span><h2 id="wcWinnerName">—</h2><p id="wcWinnerLine"></p></div>
+    <div id="wcConfetti" class="wcConfetti" aria-hidden="true"></div>
+  </section>
+
+  <section id="wcAwards" class="wcAwards" aria-label="Round awards"></section>
+
+  <section class="wcToolbar" aria-label="View controls">
+    <div class="wcSeg" role="group" aria-label="Layout">
+      <button id="wcLayoutGrid" type="button" class="on" data-i18n="wc.layoutGrid">Side by side</button>
+      <button id="wcLayoutFocus" type="button" data-i18n="wc.layoutFocus">Focus one</button>
+    </div>
+    <p id="wcHint" class="wcHint" data-i18n="wc.hint">Click a contestant to inspect the generated page in the big preview.</p>
+  </section>
+
+  <section id="wcGrid" class="wcGrid" aria-live="polite"></section>
+</main>
+<div id="wcModal" class="wcModal" hidden role="dialog" aria-modal="true" aria-labelledby="wcModalTitle">
+  <div class="wcModalBox">
+    <header><h2 id="wcModalTitle">Preview</h2><button id="wcModalClose" type="button" aria-label="Close" data-i18n-attr="aria-label:common.close">×</button></header>
+    <div class="wcModalBody"><iframe id="wcModalFrame" sandbox="allow-scripts" title="Expanded preview"></iframe></div>
+    <footer><span id="wcModalMeta"></span><a id="wcModalLink" href="#" target="_blank" rel="noopener" data-i18n="wc.openTab">Open in new tab</a></footer>
+  </div>
+</div>
+<script type="module" src="./src/webcoding.js"></script>
+</body>
+</html>

@@ -24,6 +24,8 @@ class Settings(BaseSettings):
 
     auth: str = "off"
     api_tokens: str = ""
+    # Optional role map: `alice:director,bob:viewer`; names without a map default to admin.
+    token_role_map: str = ""
     # 分享页与分享卡是否公开：社交平台爬虫带不了 Authorization，
     # token 模式下若一并要求鉴权，OG 预览永远 401。公开的只有战报摘要
     # （赛制、胜者、一句话、事件数），不含选手 Key 与私有事件。
@@ -65,6 +67,7 @@ class Settings(BaseSettings):
     schedule: str = ""
     schedule_interval: float = 120.0
     schedule_per_tick: int = 1
+    season_max_concurrent: int = 4
 
     webhook_urls: str = ""
     webhook_secret: str = ""
@@ -115,6 +118,18 @@ class Settings(BaseSettings):
             # 裸 token：给一个稳定序号名。
             fallback_index += 1
             out[f"token-{fallback_index}"] = item
+        return out
+
+    @property
+    def token_roles(self) -> dict[str, str]:
+        out: dict[str, str] = {}
+        for item in self.token_role_map.split(","):
+            item = item.strip()
+            if ":" not in item:
+                continue
+            name, _, role = item.partition(":")
+            if name.strip() and role.strip():
+                out[name.strip()] = role.strip().lower()
         return out
 
     @property

@@ -57,7 +57,7 @@ def test_coup_registered_with_provenance_and_catalogue():
     assert entry["players"] == [3, 6]
     assert entry["source"] == "builtin"
     assert entry["family"] == "bluffing"
-    expected = 34 if adapter.is_available() else 33
+    expected = 35 if adapter.is_available() else 34
     assert len(registry.available()) == expected
     data = benchmarks.catalog()
     assert data["liveGames"] == expected

@@ -2,9 +2,14 @@
 import { configure, el, propagateQuery, shareUrl, toast } from './api.js'
 import { applyI18n, resolveLang, setLang, t } from './i18n.js'
 import { mountFooter, mountTopbar } from './nav.js'
+import { initRoleGuard } from './role.js'
 
-export async function shareLink(matchId) {
-  const url = shareUrl(matchId)
+export async function shareLink(matchId, eventSeq) {
+  let url = shareUrl(matchId)
+  if (Number.isFinite(Number(eventSeq)) && Number(eventSeq) >= 0) {
+    const seq = Number(eventSeq)
+    url = `${location.origin}/watch.html?match=${encodeURIComponent(matchId)}&event=${seq}`
+  }
   try {
     if (navigator.share) {
       await navigator.share({ title: t('common.shareTitle'), url })
@@ -36,4 +41,5 @@ export function bootstrapPage({ active, titleKey, footer = true, beforeFooter = 
   if (footer) mountFooter()
   document.title = t(titleKey)
   applyI18n()
+  initRoleGuard()
 }

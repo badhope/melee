@@ -222,7 +222,7 @@ def create_app(db_path: Path | None = None) -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings().origin_list or ["*"],
-        allow_methods=["GET", "POST"],
+        allow_methods=["GET", "POST", "DELETE"],
         allow_headers=["*"],
     )
     # 事件列表是最大的响应体：一场长对局可达数 MB。gzip 只压缩

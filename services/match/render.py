@@ -45,7 +45,10 @@ BAD = (248, 113, 113)
 #   broadcast —— 现在这套：左标题 + 左账本 + 右局面面板，信息最全
 #   spotlight —— 大字居中：一句话 + 一个巨大数字，适合竖屏与社交传播
 #   scorecard —— 双方记分卡并排：突出"谁领先"，适合连播多手
-TEMPLATES = ("broadcast", "spotlight", "scorecard")
+#   vertical  —— 1080×1920 竖屏：动作居中 + 底部字幕安全区，适合短视频
+TEMPLATES = ("broadcast", "spotlight", "scorecard", "vertical")
+VERTICAL_WIDTH = 1080
+VERTICAL_HEIGHT = 1920
 
 
 def find_ffmpeg() -> str | None:
@@ -186,6 +189,8 @@ def draw_frame(event: dict[str, Any], *, clip: Clip | None = None, context: dict
 
     context = context or {}
     template = normalize_template(context.get("template"))
+    if template == "vertical":
+        return _draw_vertical(event, context, clip)
     if template != "broadcast":
         return _draw_templated(event, context, template)
 
@@ -271,9 +276,15 @@ class _ContextState:
         if not player:
             return
         self.asks_by[player] = self.asks_by.get(player, 0) + 1
+        action = payload.get("action") or {}
+        if self.game_kind == "web-coding":
+            raw = str(action.get("value") or "")
+            self.plays = self.plays + [
+                {"by": player, "kind": "submit", "value": f"{len(raw)} chars"}
+            ]
+            return
         if self.game_kind and self.game_kind not in _BOARD_GAMES:
             return
-        action = payload.get("action") or {}
         self.plays = self.plays + [
             {"by": player, "kind": action.get("kind", "move"), "value": action.get("value", "")}
         ]
@@ -415,6 +426,47 @@ def _draw_recent_plays(draw, plays: list[dict[str, Any]], x: int, y0: int) -> No
         if len(text) > 12:
             text = text[:12] + "…"
         draw.text((x, y0 + offset * 28), text, font=_font(17), fill=DIM)
+
+
+def _draw_vertical(event: dict[str, Any], context: dict[str, Any], clip: Clip | None = None):
+    """1080×1920 vertical highlight with a bottom caption safe area."""
+    from PIL import Image, ImageDraw
+
+    width, height = VERTICAL_WIDTH, VERTICAL_HEIGHT
+    image = Image.new("RGB", (width, height), BG)
+    draw = ImageDraw.Draw(image)
+    payload = event.get("payload") or {}
+    kind = event["type"]
+    accent = ACCENT_A if (event.get("player") or "A") == "A" else ACCENT_B
+    draw.rectangle([(0, 0), (width, 14)], fill=accent)
+    draw.text((72, 150), "MELEE / 高光", font=_font(34), fill=DIM)
+    title = clip.title if clip is not None else "MELEE"
+    draw.text((72, 210), title, font=_font(58), fill=TEXT)
+    if clip is not None and clip.detail:
+        draw.multiline_text((72, 300), clip.detail, font=_font(32), fill=FAINT, spacing=10)
+    body = _headline(kind, payload, event.get("player"))
+    body_lines = []
+    for raw_line in str(body).splitlines() or [""]:
+        body_lines.extend(wrap_text(raw_line, 24, wide=True, flatten=True))
+    draw.multiline_text((72, 700), "\n".join(body_lines), font=_font(74), fill=TEXT, spacing=22)
+    if kind == "action.applied":
+        action = payload.get("action", {})
+        draw.rounded_rectangle([(72, 520), (330, 600)], radius=20, outline=accent, width=3)
+        draw.text((106, 540), str(action.get("kind", "")), font=_font(36), fill=accent)
+    if kind == "match.ended":
+        winner = payload.get("winner")
+        draw.text((72, 1230), f"胜者 {winner}" if winner else "无人获胜", font=_font(56), fill=OK if winner else BAD)
+    # Bottom subtitle safe area (kept clear of platform UI chrome).
+    draw.rectangle([(0, height - 360), (width, height)], fill=PANEL)
+    draw.line([(72, height - 360), (width - 72, height - 360)], fill=LINE, width=2)
+    draw.text((72, height - 310), "LIVE FROM THE EVENT LOG", font=_font(28), fill=FAINT)
+    draw.text((72, height - 250), "melee", font=_font(56), fill=ACCENT_A)
+    total = max(1, int(context.get("total") or 1))
+    index = int(context.get("index") or 0)
+    bar_w = width - 144
+    draw.rectangle([(72, height - 110), (width - 72, height - 98)], fill=LINE)
+    draw.rectangle([(72, height - 110), (72 + int(bar_w * min(1.0, (index + 1) / total)), height - 98)], fill=ACCENT_A)
+    return image
 
 
 def _draw_templated(event: dict[str, Any], context: dict[str, Any], template: str):

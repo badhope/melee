@@ -1,0 +1,38 @@
+groups:
+  - name: melee-core
+    rules:
+      - alert: MeleeQueueBacklog
+        expr: melee_queue_pending > 20
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "melee job backlog is above 20"
+          runbook: "docs/zh-CN/OBSERVABILITY.md#队列积压"
+      - alert: MeleeDeadLetter
+        expr: melee_queue_failed > 0
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "melee has failed jobs waiting for review"
+          runbook: "docs/zh-CN/OBSERVABILITY.md#死信"
+      - alert: MeleeHttp5xx
+        expr: sum(rate(http_requests_total{status=~"5.."}[5m])) > 0.05
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "melee HTTP 5xx rate above 0.05/s"
+          runbook: "docs/zh-CN/OBSERVABILITY.md#http-5xx"
+      - alert: MeleeOpsProblems
+        expr: melee_ops_problems > 0
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "melee /ops/health reports operational problems"
+          runbook: "docs/zh-CN/OBSERVABILITY.md#运维检查"
+      - alert: MeleeStuckMatches
+        expr: melee_matches_stuck > 0
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: "melee match has been live for more than an hour"
+          runbook: "docs/zh-CN/OBSERVABILITY.md#卡住的比赛"

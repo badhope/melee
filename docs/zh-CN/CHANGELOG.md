@@ -4,6 +4,31 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [2.0.0] — 2026-12-27
+
+### 新增 — 路线图 1.20–2.0 全部交付
+
+- **1.20 发布可信**：`.github/workflows/windows-release.yml` 在 `windows-latest` 构建便携包与安装器、探测 `/health` 与 `/games`、生成并验证 `SHA256SUMS.txt`、上传 Release 资产；`scripts/release_checksums.py`；中英文 `RELEASE.md`（签名与回滚演练）。受信任证书签发前仍明确标注未签名。
+- **1.21 赛场性能与移动端 3D**：单指环绕 / 双指捏合平移、`touch-action:none`、触控命中区域 ≥44px；`pagehide`/`beforeunload` 释放循环、控制器、几何体/材质/精灵缓存与渲染器；舞台包加载与机位过滤。
+- **1.22 回放传播**：`watch.html?match=…&event=N` 精确事件深链 + “复制此刻链接”；`vertical` 1080×1920 H.264 竖屏短片模板（底部字幕安全区）；`embed-sdk.js` v1（`play/pause/seek/setLang`、`ready/event/ended`、来源白名单与版本协商）与 `embed-demo.html`。
+- **1.23 选手自检与洞察**：`/matches/{id}/insights`（回合、p50/p95 延迟、输入/输出 token、费用或 n/a、弃权）、`/matches/{id}/diagnostic` JSON/zip 脱敏包、`melee doctor` 环境变量/SSRF/JSON/真实探活、`melee diagnose`、`melee report`、`melee verify-report`。
+- **1.24 赛事编排**：赛季 `format` 支持 `round_robin|knockout|swiss`（8 人淘汰赛 7 场并自动晋级、轮空、3 轮瑞士轮不重复交手）；每赛季 `concurrentLimit` 1–8 并发池；到期队列按优先级/FIFO 排序与 `/scheduler` 队列状态；版本化阵容 CRUD 与比赛不可变快照（`/matches/{id}/lineup`）。
+- **1.25 可靠性与规模**：共享媒体根目录（`MELEE_SHARED_MEDIA_DIR`）适配层原子写与可选 S3 钩子、`melee media-gc` 干跑/清理、`scripts/restore_drill.py`、Prometheus 告警规则 + Grafana 看板 + 告警手册、`scripts/load_baseline.py` 8 场/32 SSE 可复现压测基线。
+- **1.26 跨内核与无障碍**：CI 安装并强制运行 Chromium/Firefox/WebKit（`MELEE_REQUIRE_ALL_BROWSERS=1`）、`scripts/visual_regression.py` 视觉回归与基线、`scripts/check_a11y.py` 键盘/地标/减弱动效检查、`scripts/check_web_budget.py` 前端 gzip 预算。
+- **2.0 赛事平台**：`admin/director/coach/viewer` 四种角色令牌权限矩阵、`/me`、403 JSON 与前端 `data-perm` 禁用提示；JSON 舞台包校验、`/stages`、arena 颜色钩子与未知舞台安全回退；场地/桌位总览 API 与 `venues.html`；SHA256 可校验报告包（`/matches/{id}/report` JSON/HTML）与校验器。
+
+### 新增 — Web Coding Arena 同题异构大赛（旗舰）
+
+- 原生 `web-coding` 赛制（2–4 人）：同一道题（三题题库按 seed 选择）、各模型提交单文件自包含 HTML；按设计 / 交互 / 可访问性 / 切题度四维确定性评分（各 0–10，总分 40，评级 S/A/B/C）。
+- 沙箱预览端点 `/matches/{id}/preview/{player}`（独立 CSP：禁止外网与同源读取，仅允许内联 CSS/JS）+ `sandbox="allow-scripts"` iframe；服务端从不执行提交内容；事件日志可完整重放。
+- 观赛面：2D 并排实时预览、`arena3d.html` 的 `webcoding` 3D 演播台（题目全息板、选手工作台与屏幕、当前/胜者光环）、独立亮色编辑版 `webcoding.html`（题目卡、并排沙箱预览、评分条、单项奖、冠军彩带、放大弹窗、3D 演播厅入口、新开一轮）。
+- 注册赛制增至 35 个（含 TextArena），benchmark 目录把 Web Coding Arena 标为 live。
+
+### 验证
+
+- 新增 Web Coding Arena 与 v2 平台测试套件，覆盖 1.20–2.0 的每条退出标准；全量门禁结果见 PROJECT-BASELINE 的 2.0.0 行。
+- 本环境未重打 Windows 二进制；证书签发前安装包仍未签名。
+
 ## [1.19.4] — 2026-12-27
 
 ### 新增

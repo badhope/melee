@@ -272,6 +272,7 @@ const GAME_GLYPHS = {
   'five-in-a-row': '米',
   'chess-openings': '♟',
   coup: '♛',
+  'web-coding': '⌘',
 }
 
 export function gameMeta(gameId, fallbackLabel = '') {
