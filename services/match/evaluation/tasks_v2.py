@@ -435,6 +435,12 @@ def _web_task(
                 r"<script[^>]+src\s*=\s*[\"']https?://",
                 r"<link[^>]+href\s*=\s*[\"']https?://",
                 r"@import\s+url\(\s*[\"']?https?://",
+                r"<(?:img|iframe|audio|video|source)[^>]+src\s*=\s*[\"']https?://",
+                r"url\(\s*[\"']?https?://",
+                r"\bfetch\s*\(",
+                r"\bXMLHttpRequest\b",
+                r"\bWebSocket\b",
+                r"\b(?:alert|confirm|prompt)\s*\(",
             ],
         },
         tags=tags, max_output_tokens=6000,
@@ -971,7 +977,7 @@ def _agent_tasks(seed: int) -> list[EvaluationTask]:
         "- `total_exposure_cents`：上述超付发票的超付金额总和（有效付款总额 - 发票金额），单位分。\n"
         "- `top_region`：按区域汇总超付金额最高的区域 `customers.region`；若并列，取区域名字母序最小。\n"
         "- `highest_overpayment_invoice`：超付金额最高的发票 `id`；若并列，取较小发票号。\n\n"
-        "把结果写成 JSON 对象（恰好包含以上 5 个键）并通过 `fs.write` 保存到 `reports/audit.json`，"
+        "把结果写成 JSON 对象（包含以上 5 个键）并通过 `fs.write` 保存到 `reports/audit.json`，"
         "然后用 `fs.read` 确认文件内容，最后调用 final 提交完成说明。"
     )
     return [

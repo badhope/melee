@@ -574,6 +574,8 @@ def publish_run(db_path: str | Path, run_id: str, owner: str) -> dict[str, Any]:
             raise EvaluationStoreError("评测记录不存在")
         if row["status"] != "completed":
             raise EvaluationStoreError("只有已完成的评测才能发布到榜单")
+        if row["suite_version"] != SUITE_VERSION:
+            raise EvaluationStoreError(f"旧题集（{row['suite_version']}）评测不能发布到当前 {SUITE_VERSION} 榜单，请重新评测")
         conn.execute(
             "UPDATE eval_runs SET public = 1, published_at = COALESCE(published_at, ?) WHERE run_id = ?",
             (utcnow(), run_id),

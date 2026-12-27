@@ -2,7 +2,7 @@
 
 > 这是全团队唯一的信息锚点。基线版本以远程 `main` 已发布的提交为准；工作树里的未提交改动只能标为“进行中”，不能写成已交付。
 >
-> 远端基线：tag `v2.2.0`（高难题集 `eval-v2` + 多轮工具环境；发布提交以 tag 为准，精确 hash 以 `git rev-parse v2.2.0` 为准）
+> 远端基线：tag `v2.2.1`（`eval-v2` 榜单与工作台细节打磨；发布提交以 tag 为准，精确 hash 以 `git rev-parse v2.2.1` 为准）
 > 基线日期：2026-12-28
 > 维护规则：每次发版同时更新本文件、`CHANGELOG.md` 与 `services/match/version.py`；三处版本必须一致。
 
@@ -11,8 +11,8 @@
 | 项 | 当前值 | 说明 |
 |---|---|---|
 | 产品定位 | AI 原生可视化对抗观赛平台 | 不做“谁更强”的排行榜，核心是“这一局发生了什么、为什么、教练能否改变” |
-| 已发布版本 | `2.2.0` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v2.2.0` 已同步。在 2.1.0 多赛道评测榜之上上线高难题集 `eval-v2`：8 个确定性赛道、31 道难题（快速档 8 题 = 每赛道 1 题），新增代码推理赛道与 6 个多轮工具环境（RSA 共享素数、Web 鉴权链、OTP 复用、日历+邮件、配置事故、SQL 审计），按最终状态验证；新增 `text_exact`/`integer`/`fraction`/`json_close`/`web_html_spec` 验证器；榜单只统计 `eval-v2`（8 赛道全能分，未测按 0 计，旧 `eval-v1` 不混入）；保留加密 BYOK、`run-eval` 队列、亮色 `eval.html` 与 Canvas 能力雷达。未重打 Windows 二进制，安装包仍未签名 |
-| 工作树状态 | clean | 2.2.0 发布后工作树 clean |
+| 已发布版本 | `2.2.1` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v2.2.1` 已同步。`eval-v2` 高难题集、8 赛道 / 31 题、6 个多轮工具环境与加密 BYOK 工作台延续 2.2.0；2.2.1 打通第 8 赛道（代码推理）在榜单成绩条/能力条/雷达/中英标签的全链路显示，修复轮询闪烁与焦点丢失、启动详情加载、seed 上限、旧题集发布保护（400 + 隐藏按钮）、admin/viewer 归属与只读体验，并加固 `web_html_spec` 门禁零分、`json_close` 部分分、配置事故 staging 对比与 runner 异常兜底。未重打 Windows 二进制，安装包仍未签名 |
+| 工作树状态 | clean | 2.2.1 发布后工作树 clean |
 | 运行时 | Python 3.12 / FastAPI / SQLite / SSE | 单进程可跑；Windows 安装包与 Linux 服务共用一套代码 |
 | 前端 | 零构建静态页 + REST/SSE | `apps/web/` 直接挂服务根路径，无 npm 运行时依赖 |
 | 事件真相 | append-only 事件日志 | 直播、回放、战报、导播、OBS、嵌入页共用同一份事件流 |
@@ -24,6 +24,7 @@
 | 1.19.1 门禁 | 1504 passed / 1 skipped | 行覆盖 92.64%、分支 85.39%；审计 49/49（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0（34 个赛制）、韧性 15/0、前端 54/54；ruff/bandit/许可证/契约/CVE/Docker 通过 |
 | 1.19.2 门禁 | 1509 passed / 1 skipped | 行覆盖 92.64%、分支 85.39%；审计 49/49（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0（34 个赛制）、韧性 15/0、前端 54/54；ruff/bandit/许可证/契约/CVE/Docker 通过 |
 | 1.19.3 门禁 | 1509 passed / 1 skipped | 行覆盖 92.64%、分支 85.39%；审计 49/49（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0（34 个赛制）、韧性 15/0、前端 54/54；ruff/bandit/许可证/契约/CVE/Docker 通过 |
+| 2.2.1 门禁 | 1575 passed / 1 skipped | 行覆盖率 92.78%、分支覆盖率 85.95%；UI 审计 49/49（Chromium；本机未装 Firefox/WebKit，记为 SKIP）、对比度 26/26、i18n 20/0、无障碍 9 页 0 问题、前端 gzip 体积 242.5/720 KiB（html 24.6、css 34.1、js 183.8）、外部验收 38/0（35 个赛制）、复杂场景韧性 15/0、前端单测 54/54、视觉回归 4 图零差异、安装器模板 v2.2.1；ruff/bandit/licenses/contract/CVE/Docker/installer 全过；ALL GREEN（日志 `/tmp/melee-verify-221.log`） |
 | 2.2.0 门禁 | 1574 passed / 1 skipped | 行覆盖率 92.81%、分支覆盖率 86.00%；UI 审计 49/49（Chromium；本机未装 Firefox/WebKit，记为 SKIP）、对比度 26/26、i18n 20/0、无障碍 9 页 0 问题、前端 gzip 体积 241.0/720 KiB、外部验收 38/0（35 个赛制）、复杂场景韧性 15/0、前端单测 54/54、视觉回归零差异、安装器模板 v2.2.0；ruff/bandit/licenses/contract/CVE/Docker/installer 全过；ALL GREEN（日志 `/tmp/melee-verify-220.log`） |
 | 2.1.0 门禁 | 1571 passed / 1 skipped | 行覆盖率 93.35%、分支覆盖率 86.28%；UI 审计 49/49（Chromium；本机未装 Firefox/WebKit，记为 SKIP）、对比度 26/26、i18n 20/0、无障碍 9 页 0 问题、前端 gzip 体积 240.9/720 KiB、外部验收 38/0（35 个赛制）、复杂场景韧性 15/0、前端单测 54/54、视觉回归零差异；ruff/bandit/licenses/contract/CVE/Docker/installer 全过；ALL GREEN |
 | 2.0.0 门禁 | 1555 passed / 1 skipped | 行覆盖率 92.91%、分支覆盖率 85.73%；UI 审计 49/49（Chromium；本机未装 Firefox/WebKit，记为 SKIP）、对比度 26/26、i18n 20/0、无障碍 8 页 0 问题、前端 gzip 体积 221.8/720 KiB、外部验收 38/0（35 个赛制）、复杂场景韧性 15/0、前端单测 54/54、视觉回归零差异；ruff/bandit/licenses/contract/CVE/Docker/installer 全过；ALL GREEN |
@@ -55,7 +56,15 @@
 
 ## 二、已交付功能清单
 
-以远程 `v2.2.0` 为准。
+以远程 `v2.2.1` 为准。
+
+### 2.0.3 eval-v2 榜单与工作台细节打磨（2.2.1）
+
+- 界面：`eval.js` 的 `TRACK_ORDER` 补齐 `code`，成绩条改为 `grid-auto-flow: column`（不再固定 7 列），能力画像 8 条，雷达与中英文短标签齐全；`eval.radarAria` 改为八赛道。
+- 交互：启动时 `await selectRun(activeRunId)` 拉取详情；`runSignature` 相同不重建 DOM（保留展开面板与键盘焦点）；模型单选/运行记录切换不重建列表或失败恢复旧选中；`loadRuns` 失败用 toast；seed 上限 2147483647；失败任务的 pending 行显示 skipped；启动失败页加重试；切回榜单重绘雷达；tablist 结构整理并本地化 ARIA 标签。
+- 权限：API run 响应带 `owned`；前端仅 owner 显示发布按钮；`eval.roleWriterHint` 给 director/coach 可写提示；`applyWriteAccess` 禁用 viewer 的模型表单/赛道/seed/提交复选框，移动端显示只读提示。
+- 保护与评分：`store.publish_run` 拒绝旧 `suite_version`；`write` 额外字段报错；WebChain 根页面不再提示 X-Debug/X-User 链路；`web_html_spec` 门禁失败 score=0 并扩展 9 条禁止模式；`json_close` 以 `_leaf_count` 统计多余键/嵌套叶节点；runner 捕获单题与环境验证意外异常。
+- 测试与验证：评测测试扩展到 18 项；本地演示库 + Playwright 实测桌面/移动端、中英文、viewer/admin；另起本地假 OpenAI 服务实测 BYOK 注册 → 快速 8 题评测 → 自动发布到榜单全流程（零控制台错误、移动端无横向溢出）。
 
 ### 2.0.2 高难题集 eval-v2 + 多轮工具环境（2.2.0）
 

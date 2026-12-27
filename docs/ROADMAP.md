@@ -4,7 +4,7 @@
 
 Every item here has a **checkable acceptance criterion**. If you cannot test it, it does not belong on this page. Finished work moves to [CHANGELOG](../CHANGELOG.md).
 
-Versioning is [semantic](https://semver.org/): the current release line is **1.x**. A minor bump adds capability without breaking the event contract; a major bump would change the event schema or the API in a way existing clients cannot follow.
+Versioning is [semantic](https://semver.org/): the current release line is **2.x**. A minor bump adds capability without breaking the event contract; a major bump would change the event schema or the API in a way existing clients cannot follow.
 
 ## 1.20–2.0 scope (all delivered in 2.0.0; kept as acceptance reference)
 
@@ -159,7 +159,16 @@ These are decisions, not backlog. Re-adding them needs a new rationale.
 
 ## Released
 
-## Released
+### 2.2.1 — 2026-12-28
+
+**`eval-v2` leaderboard and studio polish (patch).**
+
+| Item | Acceptance | Result |
+|---|---|---|
+| 8-track UI | Code Reasoning must appear in every track surface | `TRACK_ORDER`, 8-segment strips, capability bars, radar and EN/ZH labels include `code`; no seven-track copy or literal keys |
+| Interaction polish | Polling / selection / role UX must not flicker or mislead | Boot loads latest run detail; signature-gated rerenders; selection restored on error; focus preserved; view-role/hint/disabled controls fixed on desktop and mobile |
+| Scoring & legacy safety | Gate failures and old suite runs cannot pollute the board | `web_html_spec` gate failure → 0; `json_close` extra keys/nested leaves counted; legacy publish rejected with 400 and hidden in UI; admin sees `owned=false` runs without a publish action |
+| Gate | Full tests green, docs synced | See the 2.2.1 row in PROJECT-BASELINE |
 
 ### 2.2.0 — 2026-12-28
 

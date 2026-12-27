@@ -65,7 +65,7 @@ melee 现在不只是 AI 对抗观赛平台，也提供**高难度、多赛道�
      -d '{"modelId":"em_…","profile":"quick","submitToLeaderboard":true}'
    ```
 
-4. 轮询 `GET /eval/runs/{runId}` 查看实时进度和逐题结果；已完成的私有评测可调用 `POST /eval/runs/{runId}/publish` 发布。
+4. 轮询 `GET /eval/runs/{runId}` 查看实时进度和逐题结果；已完成的当前 `eval-v2` 私有评测可调用 `POST /eval/runs/{runId}/publish` 发布（旧题集评测返回 400，界面隐藏发布按钮）。前端轮询在快照签名不变时不重建 DOM，启动时会自动加载最近一次评测详情。
 
 5. 查看公开榜单：`GET /eval/leaderboard?track=cyber`（或 `track=all`）。
 
@@ -124,13 +124,14 @@ python scripts/check_a11y.py
 python scripts/check_i18n.py
 ```
 
-测试覆盖：8 赛道 / 31 题菜单与快速 8 题选择、随 seed 变化的动态 flag、全部验证器正误（text_exact、integer、fraction、SQL、json_close 部分分、web_html_spec 门禁）、SQL 沙箱拒绝、6 个交互环境（标准流程 + 错误轮次/作弊失败路径）、多轮 runner（无效 JSON、最大轮数、致命/非致命错误、多轮 token 累加）、三种模型协议请求格式、API Key 加密落盘、SSRF 拒绝、本地 OpenAI 兼容假模型端到端 API 流程（含交互题）、令牌角色与 owner 隔离、榜单每赛道最佳/全能分/尝试次数与题集隔离、前端静态契约。
+测试覆盖（18 个测试函数）：8 赛道 / 31 题菜单与快速 8 题选择、随 seed 变化的动态 flag、全部验证器正误（text_exact、integer、fraction、SQL、json_close 部分分、web_html_spec 门禁）、SQL 沙箱拒绝、6 个交互环境（标准流程 + 错误轮次/作弊失败路径）、多轮 runner（无效 JSON、最大轮数、致命/非致命错误、多轮 token 累加）、三种模型协议请求格式、API Key 加密落盘、SSRF 拒绝、本地 OpenAI 兼容假模型端到端 API 流程（含交互题）、令牌角色与 owner 隔离、榜单每赛道最佳/全能分/尝试次数与题集隔离、前端静态契约（8 赛道顺序、无固定 7 列 CSS、i18n 键位）、Web 门禁零分、JSON 多余键/嵌套叶节点统计、旧题集发布拒绝、`owned` 标记、配置额外字段拒绝与 runner 意外异常隔离。
 
 ## 已知限制
 
 - 交互环境是精心设计的确定性小沙箱（日历、文件、HTTP 模拟、SQLite），不是完整虚拟机/容器/浏览器；考察多步规划、协议纪律与状态验证，而非任意工具生态。
 - Web Coding 用确定性结构启发式 + regex 门禁，不是真实浏览器交互测试或视觉质量模型。
 - 模型身份是 BYOK 自报；平台托管模型或供应商担保是后续工作。
+- 角色：`write_eval` 角色可编辑并发起评测；viewer 在桌面和移动端都看到禁用的模型/赛道/seed/提交控件，角色提示位于 tablist 之外。admin 可读取他人评测（`owned=false`），但界面不显示对其的发布按钮。
 - 单次完整评测 31 题、每题一个 seed，尚未展示置信区间与多次运行统计。
 - 榜单尝试次数统计该模型键的所有公开完成 `eval-v2` 评测；除客户端 `write_eval` 限流外，还没有按模型键单独限流。
 - 办公合同与数据题为自包含文本/JSON 题，xlsx/docx/pdf 上传解析不在评测 runner 内。

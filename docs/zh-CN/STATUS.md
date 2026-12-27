@@ -1,5 +1,6 @@
 # 项目状态
 
+- v2.2.1 打磨 `eval-v2` 榜单与工作台：代码推理赛道补齐到成绩条、能力条、雷达和中英标签全链路；轮询不闪烁、不丢焦点；启动自动加载最近评测详情；viewer 与非本人 admin 获得准确且安全的控件；旧 `eval-v1` 评测不能发布到 v2 榜单（返回 400 并隐藏按钮）；`web_html_spec` 门禁失败记 0 分、`json_close` 正确统计多余键与嵌套叶节点、runner/环境异常按单题兜底。未重打 Windows 二进制。
 - v2.2.0 上线高难题集 `eval-v2`：8 个确定性赛道、31 题（快速 8 题 = 每赛道 1 题），含 6 个多轮工具环境（RSA 共享素数、Web 鉴权链、OTP 复用、日历+邮件、配置事故、SQL 审计）按最终状态验证，新增代码推理赛道与 text_exact/integer/fraction/json_close/web 结构门禁验证器，公开榜单按题集隔离（8 赛道全能分，旧 eval-v1 不混入）。无 LLM 裁判；交互工具均为固定确定性处理器，不执行代码、不联网。
 - v2.0.0 收口路线图 1.20–2.0：Windows CI + 校验和 + 发布手册、移动端 3D 触控/生命周期 + 舞台包、事件深链 + 1080×1920 竖屏短片 + Embed SDK v1、洞察/doctor/脱敏诊断、淘汰赛/瑞士轮 + 并发上限 + 版本化阵容、共享媒体存储 + 恢复演练 + 可观测包 + 压测基线、三内核 CI + 视觉/无障碍/预算门禁、角色令牌 + 舞台包 + 场地总览 + SHA256 报告；旗舰 Web Coding Arena（共 35 个赛制）。
 [English](../STATUS.md) · **简体中文**
@@ -13,7 +14,7 @@
 - 自动导播、人工切镜、规则式/可选 LLM 解说、战报事实校验、高光清单、分享卡和 OG 分享页。
 - 赛事库、统计、在线人数、赛季循环赛和到点开赛。
 - BYOK OpenAI-compatible/Anthropic/Gemini、采样参数、流式思考、选手自记忆、token 预算、`{env:VAR}` 和真实回合墙钟。
-- 多赛道模型评测榜（v2.2.0）：8 赛道 / 31 道难题（`eval-v2`，快速 8），无 LLM 裁判的确定性验证器（多轮工具环境 + 最终状态验证、seed 动态 flag、text_exact/integer/fraction、只读 SQLite 沙箱、json_close 部分分、Web 结构门禁），API Key 加密登记并只回指纹，SSRF 校验、owner 隔离、`write_eval` 权限，公开榜单按 `eval-v2` 隔离（每赛道最佳，8 赛道全能分未测按 0 计）及亮色编辑版 `eval.html` 工作台（实时进度、逐题检查、Canvas 能力雷达）；详见 [EVALUATION](EVALUATION.md)。
+- 多赛道模型评测榜（v2.2.1）：8 赛道 / 31 道难题（`eval-v2`，快速 8），无 LLM 裁判的确定性验证器（多轮工具环境 + 最终状态验证、seed 动态 flag、text_exact/integer/fraction、只读 SQLite 沙箱、json_close 部分分、Web 结构门禁），API Key 加密登记并只回指纹，SSRF 校验、owner 隔离、`write_eval` 权限，公开榜单按 `eval-v2` 隔离（每赛道最佳，8 赛道全能分未测按 0 计）及亮色编辑版 `eval.html` 工作台（实时进度、逐题检查、Canvas 能力雷达）；详见 [EVALUATION](EVALUATION.md)。
 - HTTPAgent 外部接入；平台发送裁剪观察与合法动作，不发送隐藏信息。
 - 外部对局导入：Kaggle/TextArena 赛后回放、实时快照推送、`(source, episodeId)` 幂等、出处/许可证展示，以及导入与站内统计隔离。
 - 标准国际象棋 PGN 导出与观战页下载按钮；`kagglehub` 数据集解析；首页在只有导入对局时仍能画出真实统计，直播预览取真实数据。

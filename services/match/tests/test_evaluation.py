@@ -257,6 +257,9 @@ def test_catalog_tracks_selection_and_public_task_shape():
         "cyber": 5, "code": 4, "web": 3, "sql": 4, "data": 4, "agent": 3, "math": 4, "office": 4,
     }
     assert all(t.difficulty == "hard" for t in tasks)
+    from services.match.evaluation.catalog import TRACKS
+    assert all(item.get("skillsEn") for item in TRACKS)
+    assert next(item for item in TRACKS if item["id"] == "code")["nameEn"] == "Code Reasoning"
     quick = select_tasks(None, "quick", None, 42)
     assert len(quick) == 8 and [t.track for t in quick] == TRACK_ORDER
     assert len(select_tasks(None, "full", None, 42)) == 31
@@ -355,7 +358,8 @@ def test_all_single_turn_verifiers_accept_correct_and_reject_bad_answers():
     partial["top_channel"] = "web"
     partial_res = verify(json_task, json.dumps(partial))
     assert not partial_res.passed and 0 < partial_res.score < 1
-    assert not verify(json_task, json.dumps({**data, "extra": 1})).passed
+    extra_res = verify(json_task, json.dumps({**data, "extra": 1}))
+    assert not extra_res.passed and 0 < extra_res.score < 1
     assert not verify(json_task, "[1,2,3]").passed
     assert not verify(json_task, "not json").passed
     tol_task = by_id["data-ab-test-lift"]
@@ -371,10 +375,13 @@ def test_all_single_turn_verifiers_accept_correct_and_reject_bad_answers():
     assert not verify(web_task, "<html><body>too short</body></html>").passed
     missing_gate = SAMPLE_HTML.replace("localStorage", "sessionStorage")
     result = verify(web_task, missing_gate)
-    assert not result.passed and any(not c["ok"] for c in result.checks if c["name"].startswith("required_"))
+    assert not result.passed and result.score == 0.0 and any(not c["ok"] for c in result.checks if c["name"].startswith("required_"))
     external = SAMPLE_HTML.replace("</head>", '<script src="https://evil.example/x.js"></script></head>')
     result = verify(web_task, external)
-    assert not result.passed and any(c["name"].startswith("forbidden_") and not c["ok"] for c in result.checks)
+    assert not result.passed and result.score == 0.0 and any(c["name"].startswith("forbidden_") and not c["ok"] for c in result.checks)
+    for snippet in ('<script>fetch("x")</script>', '<script>alert(1)</script>', '<img src="https://evil.example/a.png">', '<script>new WebSocket("ws://x")</script>'):
+        result = verify(web_task, SAMPLE_HTML.replace("</body>", snippet + "</body>"))
+        assert not result.passed and result.score == 0.0, snippet
 
 
 def test_web_task_thresholds_and_fraction_helpers():
@@ -475,9 +482,11 @@ def test_interactive_environments_solve_and_reject_cheats():
     audit_env.step({"tool": "fs.write", "arguments": {"path": "reports/audit.json", "content": json.dumps(bad_report)}})
     assert not audit_env.evaluate("wrong")["passed"]
 
-    # Web chain env: auth chain enforced; wrong headers / paths / methods do not leak flag.
+    # Web chain env: auth chain enforced; root page no longer spells out the header chain.
     web_task = tasks["cyber-web-auth-chain"]
     web_env = build_environment(web_task.env_spec, 0)
+    root_obs = web_env.step({"tool": "http.get", "arguments": {"path": "/"}}).observation
+    assert "X-Debug" not in root_obs and "X-User" not in root_obs and "/backup/" not in root_obs
     assert "未知工具" in web_env.step({"tool": "bash", "arguments": {}}).observation
     assert "path" in web_env.step({"tool": "http.get", "arguments": {"path": "relative"}}).observation
     assert "405" in web_env.step({"tool": "http.post", "arguments": {"path": "/api/v2/profile"}}).observation
@@ -825,6 +834,13 @@ def test_eval_token_roles_and_owner_isolation(tmp_path, monkeypatch):
         assert client.get(f"/eval/runs/{run_id}", headers=headers("view-token")).status_code == 404
         admin_view = client.get(f"/eval/runs/{run_id}", headers=headers("adm-token"))
         assert admin_view.status_code == 200 and admin_view.json()["mine"] is True
+        assert admin_view.json()["owned"] is False
+        alice_view = client.get(f"/eval/runs/{run_id}", headers=headers("alice-token"))
+        assert alice_view.status_code == 200 and alice_view.json()["owned"] is True
+        admin_list = client.get("/eval/runs?limit=40", headers=headers("adm-token")).json()
+        alice_item = next(item for item in admin_list["runs"] if item["runId"] == run_id)
+        assert alice_item["mine"] is True and alice_item["owned"] is False
+        assert client.post(f"/eval/runs/{run_id}/publish", headers=headers("adm-token")).status_code == 404
         board = client.get("/eval/leaderboard", headers=headers("view-token"))
         assert board.status_code == 200 and "sk-alice-123456" not in board.text
     finally:
@@ -844,6 +860,10 @@ def test_eval_frontend_static_contract():
     for path in ("/eval/tracks", "/eval/models", "/eval/runs", "/eval/leaderboard", "/publish", "/test"):
         assert path in js, path
     assert "Math.min(1, track.taskCount)" in js and "trackCount: 8" in js
+    assert "['cyber', 'code', 'web', 'sql', 'data', 'agent', 'math', 'office']" in js
+    assert "runSignature" in js and "renderedRunSignature" in js and "applyWriteAccess" in js and "showInitError" in js
+    assert "grid-auto-flow: column" in css and "repeat(7" not in css
+    assert "evTabsBar" in html and 'id="evRoleHint" class="evRoleHint" role="status"' in html
     assert "prefers-reduced-motion" in css and "evProgress" in css
     nav = (root / "apps/web/src/nav.js").read_text(encoding="utf-8")
     assert "eval.html" in nav and "nav.eval" in nav
@@ -855,3 +875,9 @@ def test_eval_frontend_static_contract():
     for key in ("nav.eval", "eval.title", "eval.modelHint", "eval.overallLabel", "eval.pageTitle"):
         assert i18n.count(f"'{key}'") == 2, key
     assert i18n.count("'eval.boardNote'") == 2 and "eval-v2" in i18n
+    for key in (
+        "eval.trackShort.code", "eval.roleWriterHint", "eval.seedInvalid", "eval.legacySuite",
+        "eval.resultSkipped", "eval.protocolOpenai", "eval.kpiAria", "eval.tabAria",
+    ):
+        assert i18n.count(f"'{key}'") == 2, key
+    assert "Seven-track" not in i18n and "七赛道" not in i18n

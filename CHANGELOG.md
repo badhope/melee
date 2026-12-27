@@ -4,6 +4,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 The full history, including the early 0.x builds, lives in the [Chinese archive](docs/zh-CN/CHANGELOG.md). This file keeps the releases a reader is most likely to care about.
 
+## [2.2.1] — 2026-12-28
+
+### Fixed — `eval-v2` leaderboard & studio polish
+
+- **The 8th track is visible everywhere:** `TRACK_ORDER`, score strips (now `grid-auto-flow: column`), capability bars, Canvas radar and EN/ZH short labels all include `code` / Code Reasoning; removed the stale seven-track copy and literal `eval.trackShort.code` keys.
+- **Run and state UX:** boot now loads the full detail of the latest completed run instead of showing a summary shell; polling skips DOM rebuilds when the snapshot signature is unchanged so open result panels and keyboard focus survive; failed `selectRun` calls restore the previous selection; seed validation caps at 2147483647; failed task rows show an explicit skipped state rather than "waiting"; the radar redraws after returning from a hidden tab; the role hint moved outside `tablist` and localized ARIA labels were added.
+- **Role and ownership clarity:** run detail/list/create/publish responses carry `owned`; admins viewing someone else's private run no longer see a publish action that would fail; director/coach writers get a writer hint instead of a read-only warning; viewer controls (model form, tracks, seed, submit checkbox) are disabled on desktop and mobile, and the mobile viewer hint is visible.
+- **Legacy suite safety:** `POST /eval/runs/{id}/publish` rejects runs from a non-current suite (`eval-v1`) with a clear 400 error; the studio labels old-suite runs and hides their publish button.
+- **Scoring hardening:** `web_html_spec` returns 0 whenever mandatory structural gates or forbidden patterns fail (a gate-failing page can no longer keep a high partial score) and checks the complete declared forbidden set (`alert/confirm/prompt`, `fetch`, XHR, WebSocket, external images/iframes/audio/video, CSS `url(http…)`); `json_close` counts extra keys and nested list leaves correctly so partial credit stays within 0–1 and extra keys cannot still earn full marks.
+- **Environment and runner hardening:** `ConfigIncidentEnv` compares staging and prod as parsed JSON, rejects undefined extra prod fields and reports fixed vs unchanged checks explicitly; the WebChain root page no longer prints the header chain hint; the runner catches unexpected per-task and environment-evaluate exceptions so an eval run still finishes with explicit task errors.
+- **Tests:** `test_evaluation.py` / `test_evaluation_edges.py` expanded to 18 tests covering all fixes above; manually verified desktop/mobile, EN/ZH, viewer/admin roles and a full BYOK → quick-8 run → publish UI flow against a local OpenAI-compatible fake provider.
+- No Windows binary was rebuilt; the installer remains unsigned.
+
 ## [2.2.0] — 2026-12-28
 
 ### Added — Hard suite `eval-v2` + multi-turn tool runtime

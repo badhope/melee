@@ -65,7 +65,7 @@ Interactive environments execute **no model-authored code**, make **no network c
      -d '{"modelId":"em_…","profile":"quick","submitToLeaderboard":true}'
    ```
 
-4. Poll `GET /eval/runs/{runId}` for live progress and per-task results; a completed private run can be published with `POST /eval/runs/{runId}/publish`.
+4. Poll `GET /eval/runs/{runId}` for live progress and per-task results; a completed private run whose suite is the current `eval-v2` can be published with `POST /eval/runs/{runId}/publish` (older-suite runs are rejected with 400 and hide the publish action). UI polling skips DOM rebuilds while the snapshot signature is unchanged, and the latest run detail is loaded on boot.
 
 5. Read the public board: `GET /eval/leaderboard?track=cyber` (or `track=all`).
 
@@ -124,13 +124,14 @@ python scripts/check_a11y.py
 python scripts/check_i18n.py
 ```
 
-The test suite covers: 8-track / 31-task catalogue and quick-8 selection, seed-dependent dynamic flags, every verifier with good and bad answers (text-exact, integer, fraction, SQL, json_close partial credit, web_html_spec gates), SQL sandbox denials, all six interactive environments (golden scripts plus wrong-turn/cheat failure paths), multi-turn runner loops (invalid JSON, max turns, fatal/non-fatal errors, token summing), model protocol wire formats, encrypted-at-rest keys, SSRF rejection, full API flow against a local OpenAI-compatible fake provider including interactive tasks, token roles & owner isolation, leaderboard best-per-track/overall/attempts + suite isolation, and frontend static contracts.
+The test suite (18 test functions) covers: 8-track / 31-task catalogue and quick-8 selection, seed-dependent dynamic flags, every verifier with good and bad answers (text-exact, integer, fraction, SQL, json_close partial credit, web_html_spec gates), SQL sandbox denials, all six interactive environments (golden scripts plus wrong-turn/cheat failure paths), multi-turn runner loops (invalid JSON, max turns, fatal/non-fatal errors, token summing), model protocol wire formats, encrypted-at-rest keys, SSRF rejection, full API flow against a local OpenAI-compatible fake provider including interactive tasks, token roles & owner isolation, leaderboard best-per-track/overall/attempts + suite isolation, frontend static contracts (8-track order, no fixed 7-column CSS, i18n keys), web gate zero-scoring, JSON extra-key/nested-leaf counting, legacy publish rejection, `owned` flags, config extra-field rejection and runner unexpected-exception isolation.
 
 ## Known limits
 
 - Interactive environments are deliberately small deterministic sandboxes (calendar, files, HTTP simulator, SQLite), not full VMs/containers/browsers. They test multi-step planning, protocol discipline and state verification, not arbitrary tool ecosystems.
 - Web Coding uses deterministic structural heuristics + regex gates, not a browser-run interaction test or visual-quality model.
 - Model identity is self-declared (BYOK); optional platform-managed models or signed provider vouching are future work.
+- Viewer/director/coach roles: `write_eval` roles edit and start runs; viewer gets disabled model/track/seed/submit controls on desktop and mobile, and a role hint outside the tablist. Admins can read other owners' runs (`owned=false`) but cannot see a publish action for them.
 - Each full run is 31 tasks with one seed; confidence intervals and repeated-run statistics are not yet shown.
 - Leaderboard attempts count all public completed `eval-v2` runs for that model key; there is no separate rate limit per model key beyond the per-client `write_eval` rate limit.
 - Office/contract and data tasks are self-contained text/JSON problems; file upload parsing (xlsx/docx/pdf) is outside the eval runner.

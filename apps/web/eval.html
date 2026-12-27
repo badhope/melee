@@ -23,18 +23,19 @@
         <span data-i18n="eval.tagByok">Encrypted BYOK</span>
       </div>
     </div>
-    <div class="evKpis" aria-label="Evaluation overview">
+    <div class="evKpis" aria-label="Evaluation overview" data-i18n-attr="aria-label:eval.kpiAria">
       <div class="evKpi"><span data-i18n="eval.kpiModels">Public models</span><b id="evKpiModels">—</b></div>
-      <div class="evKpi"><span data-i18n="eval.kpiRuns">My runs</span><b id="evKpiRuns">—</b></div>
+      <div class="evKpi"><span data-i18n="eval.kpiRuns">Recent runs</span><b id="evKpiRuns">—</b></div>
       <div class="evKpi"><span data-i18n="eval.kpiTracks">Tracks</span><b id="evKpiTracks">—</b></div>
       <div class="evKpi"><span data-i18n="eval.kpiTasks">Tasks</span><b id="evKpiTasks">—</b></div>
     </div>
   </section>
 
-  <div class="evTabs" role="tablist" aria-label="Evaluation views">
-    <button id="evTabBoard" class="evTab on" type="button" role="tab" aria-selected="true" aria-controls="evPanelBoard" data-i18n="eval.tabBoard">Leaderboard</button>
-    <button id="evTabStudio" class="evTab" type="button" role="tab" aria-selected="false" aria-controls="evPanelStudio" data-i18n="eval.tabStudio">Eval studio</button>
-    <span class="evTabSpacer"></span>
+  <div class="evTabsBar">
+    <div class="evTabs" role="tablist" aria-label="Evaluation views" data-i18n-attr="aria-label:eval.tabAria">
+      <button id="evTabBoard" class="evTab on" type="button" role="tab" aria-selected="true" aria-controls="evPanelBoard" data-i18n="eval.tabBoard">Leaderboard</button>
+      <button id="evTabStudio" class="evTab" type="button" role="tab" aria-selected="false" aria-controls="evPanelStudio" tabindex="-1" data-i18n="eval.tabStudio">Eval studio</button>
+    </div>
     <span id="evRoleHint" class="evRoleHint" role="status"></span>
   </div>
 
@@ -45,7 +46,7 @@
         <h2 data-i18n="eval.boardTitle">Which model is strongest where?</h2>
       </div>
       <div class="evBoardActions">
-        <div id="evTrackChips" class="evChips" role="group" aria-label="Track filter"></div>
+        <div id="evTrackChips" class="evChips" role="group" aria-label="Track filter" data-i18n-attr="aria-label:eval.trackFilterAria"></div>
         <button id="evBoardRefresh" class="evBtn ghost" type="button" data-i18n="eval.refresh">Refresh</button>
       </div>
     </div>
@@ -76,7 +77,7 @@
               <div class="evField"><label for="evModelId" data-i18n="eval.fieldModel">Model ID</label><input id="evModelId" name="model" required maxlength="200" placeholder="model-name"></div>
               <div class="evField two">
                 <div><label for="evProtocol" data-i18n="eval.fieldProtocol">Protocol</label>
-                  <select id="evProtocol" name="protocol"><option value="openai">OpenAI compatible</option><option value="anthropic">Anthropic</option><option value="gemini">Gemini</option></select>
+                  <select id="evProtocol" name="protocol"><option value="openai" data-i18n="eval.protocolOpenai">OpenAI compatible</option><option value="anthropic" data-i18n="eval.protocolAnthropic">Anthropic</option><option value="gemini" data-i18n="eval.protocolGemini">Gemini</option></select>
                 </div>
                 <div><label for="evApiKey" data-i18n="eval.fieldApiKey">API key</label><input id="evApiKey" name="apiKey" type="password" required maxlength="500" autocomplete="new-password" placeholder="sk-..."></div>
               </div>
@@ -99,13 +100,13 @@
             <div><p class="evStep">02</p><h2 id="evRunHeading" data-i18n="eval.pickTitle">Choose tracks &amp; start</h2></div>
             <span class="evBadge" data-i18n="eval.noJudgeBadge">0 judges</span>
           </div>
-          <div id="evTrackPick" class="evPickGrid" role="group" aria-label="Tracks to evaluate"></div>
+          <div id="evTrackPick" class="evPickGrid" role="group" aria-label="Tracks to evaluate" data-i18n-attr="aria-label:eval.tracksPickAria"></div>
           <div class="evForm two">
             <div class="evField">
               <label for="evSuiteProfile" data-i18n="eval.profileLabel">Suite depth</label>
               <select id="evSuiteProfile">
                 <option value="quick" data-i18n="eval.profileQuick">Quick — 1 task per track (8 tasks)</option>
-                <option value="full" data-i18n="eval.profileFull">Full — all tasks</option>
+                <option value="full" data-i18n="eval.profileFull">Full — all 31 tasks</option>
               </select>
             </div>
             <div class="evField"><label for="evSeed" data-i18n="eval.seedLabel">Seed (optional)</label><input id="evSeed" type="number" min="0" max="2147483647" placeholder="random"></div>

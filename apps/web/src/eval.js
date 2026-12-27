@@ -6,7 +6,7 @@ import { can, loadMe } from './role.js'
 
 bootstrapPage({ active: 'eval', titleKey: 'eval.pageTitle' })
 
-const TRACK_ORDER = ['cyber', 'web', 'sql', 'data', 'agent', 'math', 'office']
+const TRACK_ORDER = ['cyber', 'code', 'web', 'sql', 'data', 'agent', 'math', 'office']
 let meta = { tracks: [], quickTasks: 0, fullTasks: 0, trackCount: 8, tracksById: new Map() }
 let models = []
 let runs = []
@@ -18,6 +18,7 @@ let pickedTracks = new Set()
 let canWrite = true
 let activeRun = null
 let activeRunId = ''
+let renderedRunSignature = ''
 let pollTimer = null
 let polling = false
 let radarResizeBound = false
@@ -54,6 +55,8 @@ function switchTab(tab, { keepHash = false } = {}) {
   studioTab.classList.toggle('on', !onBoard)
   boardTab.setAttribute('aria-selected', String(onBoard))
   studioTab.setAttribute('aria-selected', String(!onBoard))
+  boardTab.tabIndex = onBoard ? 0 : -1
+  studioTab.tabIndex = onBoard ? -1 : 0
   boardPanel.hidden = !onBoard
   studioPanel.hidden = onBoard
   if (!keepHash) {
@@ -61,12 +64,19 @@ function switchTab(tab, { keepHash = false } = {}) {
     try { history.replaceState(null, '', `${location.pathname}${location.search}${hash}`) } catch { /* file:// */ }
   }
   if (!onBoard) renderModels()
+  if (onBoard) {
+    requestAnimationFrame(() => {
+      const current = (board?.entries || []).find((item) => item.modelKey === selectedEntryKey) || (board?.entries || [])[0]
+      const node = el('evRadarCanvas')
+      if (current && node) drawRadar(node, current)
+    })
+  }
 }
 
 function updateKpis() {
   el('evKpiModels').textContent = board ? String(board.totalModels ?? 0) : '—'
   el('evKpiRuns').textContent = String(runs.length)
-  el('evKpiTracks').textContent = String(meta.trackCount || meta.tracks.length || 7)
+  el('evKpiTracks').textContent = String(meta.trackCount || meta.tracks.length || 8)
   el('evKpiTasks').textContent = String(meta.fullTasks || 0)
 }
 
@@ -223,7 +233,7 @@ function renderProfile(entry) {
   const canvas = document.createElement('canvas')
   canvas.id = 'evRadarCanvas'
   canvas.setAttribute('role', 'img')
-  canvas.setAttribute('aria-label', t('eval.radarAria'))
+  canvas.setAttribute('aria-label', `${entry.name} · ${t('eval.radarAria')}`)
   radarWrap.appendChild(canvas)
   box.appendChild(radarWrap)
 
@@ -414,7 +424,10 @@ function renderModels() {
     radio.disabled = !canWrite
     radio.addEventListener('change', () => {
       selectedModelId = model.modelId
-      renderModels()
+      for (const node of list.querySelectorAll('.evModelItem')) {
+        const radioNode = node.querySelector('input[type="radio"]')
+        node.classList.toggle('on', Boolean(radioNode && radioNode.value === selectedModelId))
+      }
       updateStartState()
     })
     const text = document.createElement('span')
@@ -431,7 +444,7 @@ function renderModels() {
     test.className = 'evBtn sm ghost'
     test.textContent = t('eval.test')
     test.disabled = !canWrite
-    test.addEventListener('click', () => testModel(model))
+    test.addEventListener('click', () => testModel(model, test))
     const remove = document.createElement('button')
     remove.type = 'button'
     remove.className = 'evBtn sm ghost'
@@ -444,10 +457,11 @@ function renderModels() {
   }
 }
 
-async function testModel(model) {
+async function testModel(model, button = null) {
   const status = el('evModelStatus')
   status.className = 'evStatusLine'
   status.textContent = '…'
+  if (button) button.disabled = true
   try {
     const data = await request(`/eval/models/${encodeURIComponent(model.modelId)}/test`, { method: 'POST', timeoutMs: 45000 })
     if (data.ok) {
@@ -466,6 +480,8 @@ async function testModel(model) {
     status.className = 'evStatusLine bad'
     status.textContent = line
     toast(line, 'bad')
+  } finally {
+    if (button) button.disabled = !canWrite
   }
 }
 
@@ -550,7 +566,9 @@ function renderPicks() {
     const title = document.createElement('b')
     title.textContent = trackName(track.id)
     const small = document.createElement('small')
-    small.textContent = `${t('eval.taskCount', { n: track.taskCount })} · ${(track.skills || []).slice(0, 2).join(' · ')}`
+    const skills = (getLang() === 'zh' ? track.skills : track.skillsEn) || track.skills || []
+    const skillText = skills.slice(0, 2).join(' · ')
+    small.textContent = skillText ? `${t('eval.taskCount', { n: track.taskCount })} · ${skillText}` : t('eval.taskCount', { n: track.taskCount })
     text.append(title, small)
     label.append(input, text)
     wrap.appendChild(label)
@@ -612,9 +630,9 @@ async function startRun() {
   }
   if (seedRaw !== '') {
     const parsed = Number(seedRaw)
-    if (!Number.isInteger(parsed) || parsed < 0) {
+    if (!Number.isInteger(parsed) || parsed < 0 || parsed > 2147483647) {
       status.className = 'evStatusLine bad'
-      status.textContent = t('eval.startErr', { error: 'seed must be a non-negative integer' })
+      status.textContent = t('eval.seedInvalid')
       return
     }
     body.seed = parsed
@@ -651,10 +669,21 @@ async function loadRuns() {
     const data = await request('/eval/runs?limit=40')
     runs = data.runs || []
   } catch (error) {
-    el('evMyRuns').textContent = t('eval.runsErr', { error: errorText(error) })
+    const line = t('eval.runsErr', { error: errorText(error) })
+    el('evMyRuns').textContent = line
+    toast(line, 'bad')
+    return
   }
   renderMyRuns()
   updateKpis()
+}
+
+function highlightRunItems() {
+  const box = el('evMyRuns')
+  if (!box) return
+  for (const node of box.querySelectorAll('.evRunItem')) {
+    node.classList.toggle('on', node.dataset.runId === activeRunId)
+  }
 }
 
 function renderMyRuns() {
@@ -672,12 +701,14 @@ function renderMyRuns() {
     const button = document.createElement('button')
     button.type = 'button'
     button.className = `evRunItem${run.runId === activeRunId ? ' on' : ''}`
+    button.dataset.runId = run.runId
     const left = document.createElement('span')
     const name = document.createElement('b')
     name.textContent = run.modelName
     const metaLine = document.createElement('small')
     const tracks = (run.tracks || []).map((id) => t(`eval.trackShort.${id}`)).join(' · ')
-    metaLine.textContent = `${statusLabel(run.status)} · ${tracks || t('eval.taskCount', { n: run.totalTasks })} · ${formatTime(run.createdAt)}`
+    const legacy = run.suiteVersion && meta.suiteVersion && run.suiteVersion !== meta.suiteVersion ? ` · ${run.suiteVersion}` : ''
+    metaLine.textContent = `${tracks || t('eval.taskCount', { n: run.totalTasks })} · ${formatTime(run.createdAt)}${legacy}`
     const pill = document.createElement('span')
     pill.className = `evStatusPill ${run.status}`
     pill.textContent = statusLabel(run.status)
@@ -699,14 +730,17 @@ function stopPolling() {
 }
 
 async function selectRun(runId) {
+  const previousRunId = activeRunId
   activeRunId = runId
+  highlightRunItems()
   try {
     const detail = await request(`/eval/runs/${encodeURIComponent(runId)}`)
     activeRun = detail
-    renderRun()
-    renderMyRuns()
+    renderRun(true)
     ensurePolling()
   } catch (error) {
+    activeRunId = previousRunId
+    highlightRunItems()
     toast(t('eval.runErr', { error: errorText(error) }), 'bad')
   }
 }
@@ -743,10 +777,23 @@ async function refreshBoard() {
   } catch { /* board refresh is best-effort */ }
 }
 
-function renderRun() {
+function runSignature(run) {
+  if (!run) return 'empty'
+  const results = Array.isArray(run.results) ? run.results : []
+  return JSON.stringify([
+    run.runId, run.status, run.completedTasks, run.passedTasks, run.score, run.percent, run.error,
+    run.public, run.elapsedMs, run.inputTokens, run.outputTokens, run.costUsd, run.suiteVersion,
+    results.map((item) => [item.taskId, item.status, item.score, item.passed, item.error, item.elapsedMs, item.detail, item.updatedAt]),
+  ])
+}
+
+function renderRun(force = false) {
   const summary = el('evRunSummary')
   const resultsBox = el('evRunResults')
   if (!summary || !resultsBox) return
+  const signature = runSignature(activeRun)
+  if (!force && signature === renderedRunSignature) return
+  renderedRunSignature = signature
   const openSet = new Set([...resultsBox.querySelectorAll('details.evResult[open]')].map((node) => node.dataset.taskId))
   summary.textContent = ''
   resultsBox.textContent = ''
@@ -798,6 +845,9 @@ function renderRun() {
   if (run.elapsedMs) pills.push(t('eval.elapsedRun', { s: Math.round(run.elapsedMs / 100) / 10 }))
   if (run.inputTokens || run.outputTokens) pills.push(t('eval.tokens', { input: run.inputTokens || 0, output: run.outputTokens || 0 }))
   if (run.costUsd !== null && run.costUsd !== undefined) pills.push(t('eval.costRun', { cost: Number(run.costUsd).toFixed(4) }))
+  if (run.suiteVersion && meta.suiteVersion && run.suiteVersion !== meta.suiteVersion) {
+    pills.push(t('eval.legacySuite', { suite: run.suiteVersion }))
+  }
   for (const label of pills) {
     const pill = document.createElement('span')
     pill.className = 'evTag'
@@ -832,7 +882,8 @@ function renderRun() {
 
   const actions = document.createElement('div')
   actions.className = 'evRunActions'
-  if (run.status === 'completed' && !run.public && run.mine && canWrite) {
+  const suiteMatches = !meta.suiteVersion || !run.suiteVersion || run.suiteVersion === meta.suiteVersion
+  if (run.status === 'completed' && !run.public && run.mine && run.owned !== false && canWrite && suiteMatches) {
     const publish = document.createElement('button')
     publish.type = 'button'
     publish.className = 'evBtn primary'
@@ -870,7 +921,9 @@ function renderRun() {
   let markedRunning = false
   for (const result of results) {
     let displayStatus = result.status
-    if (run.status === 'running' && result.status === 'pending' && !markedRunning) {
+    if (run.status === 'failed' && result.status === 'pending') {
+      displayStatus = 'skipped'
+    } else if (run.status === 'running' && result.status === 'pending' && !markedRunning) {
       displayStatus = 'running'
       markedRunning = true
     }
@@ -932,7 +985,7 @@ function renderRun() {
     promptPre.className = 'evPre'
     promptPre.textContent = result.prompt || ''
     body.append(promptHead, promptPre)
-    if (displayStatus !== 'pending') {
+    if (!['pending', 'skipped'].includes(displayStatus)) {
       const outputHead = document.createElement('h4')
       outputHead.textContent = t('eval.output')
       const outputPre = document.createElement('pre')
@@ -947,12 +1000,58 @@ function renderRun() {
 
 // ---------- boot ----------
 
+function applyWriteAccess() {
+  for (const id of ['evSuiteProfile', 'evSeed', 'evPublish']) {
+    const node = el(id)
+    if (node) node.disabled = !canWrite
+  }
+  const form = el('evModelForm')
+  if (form) {
+    for (const node of form.querySelectorAll('input, select, textarea')) node.disabled = !canWrite
+  }
+  updateStartState()
+}
+
+function onTabKey(event) {
+  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+  event.preventDefault()
+  let next = activeTab === 'board' ? 'studio' : 'board'
+  if (event.key === 'Home') next = 'board'
+  if (event.key === 'End') next = 'studio'
+  switchTab(next)
+  el(next === 'studio' ? 'evTabStudio' : 'evTabBoard').focus()
+}
+
+function showInitError(message) {
+  const boardList = el('evBoardList')
+  if (boardList) {
+    boardList.textContent = ''
+    const box = document.createElement('div')
+    box.className = 'evEmpty'
+    const text = document.createElement('p')
+    text.textContent = message
+    const retry = document.createElement('button')
+    retry.type = 'button'
+    retry.className = 'evBtn primary'
+    retry.textContent = t('common.retry')
+    retry.addEventListener('click', () => location.reload())
+    box.append(text, retry)
+    boardList.appendChild(box)
+  }
+  for (const id of ['evMyRuns', 'evRunSummary']) {
+    const node = el(id)
+    if (node) node.textContent = message
+  }
+  toast(message, 'bad')
+}
+
 async function boot() {
-  renderPicks()
   bindModelForm()
   bindStudioControls()
   el('evTabBoard').addEventListener('click', () => switchTab('board'))
   el('evTabStudio').addEventListener('click', () => switchTab('studio'))
+  el('evTabBoard').addEventListener('keydown', onTabKey)
+  el('evTabStudio').addEventListener('keydown', onTabKey)
   el('evBoardRefresh').addEventListener('click', () => selectBoardTrack(boardTrack))
   const initialStudio = location.hash === '#studio'
   switchTab(initialStudio ? 'studio' : 'board', { keepHash: true })
@@ -962,9 +1061,9 @@ async function boot() {
   if (!canWrite) {
     el('evRoleHint').textContent = t('eval.roleHint', { role: me?.role || 'viewer' })
   } else if (me && me.role && me.role !== 'admin') {
-    el('evRoleHint').textContent = `${t('eval.roleHint', { role: me.role })}`.replace('：', ': ')
+    el('evRoleHint').textContent = t('eval.roleWriterHint', { role: me.role })
   }
-  updateStartState()
+  applyWriteAccess()
 
   try {
     const [tracksRes, modelsRes, runsRes, boardRes] = await Promise.all([
@@ -991,15 +1090,13 @@ async function boot() {
     renderPicks()
     renderModels()
     renderMyRuns()
-    renderRun()
+    renderRun(true)
     updateKpis()
     updateStartState()
-    if (activeRunId && ['queued', 'running'].includes(activeRun.status)) selectRun(activeRunId)
+    // 即使最新评测已经完成，也拉取详情以展示逐题结果；运行中则同时启动轮询。
+    if (activeRunId) await selectRun(activeRunId)
   } catch (error) {
-    const message = t('eval.initErr', { error: errorText(error) })
-    el('evBoardList').textContent = message
-    el('evMyRuns').textContent = message
-    toast(message, 'bad')
+    showInitError(t('eval.initErr', { error: errorText(error) }))
   }
 }
 

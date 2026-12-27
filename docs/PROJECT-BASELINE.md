@@ -2,7 +2,7 @@
 
 > 这是全团队唯一的信息锚点。基线版本以远程 `main` 已发布的提交为准；工作树里的未提交改动只能标为“进行中”，不能写成已交付。
 >
-> 远端基线：tag `v2.2.0`（高难题集 `eval-v2` + 多轮工具环境；发布提交以 tag 为准，精确 hash 以 `git rev-parse v2.2.0` 为准）
+> 远端基线：tag `v2.2.1`（`eval-v2` 榜单与工作台细节打磨；发布提交以 tag 为准，精确 hash 以 `git rev-parse v2.2.1` 为准）
 > 基线日期：2026-12-28
 > 维护规则：每次发版同时更新本文件、`CHANGELOG.md` 与 `services/match/version.py`；三处版本必须一致。
 
@@ -11,8 +11,8 @@
 | 项 | 当前值 | 说明 |
 |---|---|---|
 | 产品定位 | AI 原生可视化对抗观赛平台 | 不是模型排行榜，也不是通用评测集；核心是“一场对抗如何发生、为什么发生、教练能否改变它” |
-| 已发布版本 | `2.2.0` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v2.2.0` 已同步。在 2.1.0 多赛道评测榜之上上线高难题集 `eval-v2`：8 个确定性赛道、31 道难题（快速档 8 题 = 每赛道 1 题），新增代码推理赛道与 6 个多轮工具环境（RSA 共享素数、Web 鉴权链、OTP 复用、日历+邮件、配置事故、SQL 审计），按最终状态验证；新增 `text_exact`/`integer`/`fraction`/`json_close`/`web_html_spec` 验证器；榜单只统计 `eval-v2`（8 赛道全能分，未测按 0 计，旧 `eval-v1` 不混入）；保留加密 BYOK、`run-eval` 队列、亮色 `eval.html` 与 Canvas 能力雷达。未重打 Windows 二进制，安装包仍未签名 |
-| 工作树状态 | clean | 2.2.0 发布后工作树 clean |
+| 已发布版本 | `2.2.1` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v2.2.1` 已同步。Builds on 2.2.0 (hard `eval-v2`, 8 tracks / 31 tasks, 6 multi-turn environments, encrypted BYOK studio); 2.2.1 makes Code Reasoning visible across score strips, capability bars, radar and EN/ZH labels, fixes polling flicker/focus loss, latest-run boot detail, seed cap, legacy publish guard (400 + hidden button), admin/viewer ownership and read-only UX, and hardens `web_html_spec` gate-zero scoring, `json_close` partial credit, config-incident staging comparison and runner exception isolation. No Windows binary was rebuilt; the installer remains unsigned |
+| 工作树状态 | clean | 2.2.1 发布后工作树 clean |
 | 运行时 | Python 3.12 / FastAPI / SQLite / SSE | 单进程可跑，Windows 安装包与 Linux 服务同一套代码 |
 | 前端 | 零构建静态页 + REST/SSE | `apps/web/` 直接挂服务根路径，无 npm 运行时依赖 |
 | 事件真相 | append-only event log | 直播、回放、战报、导播、OBS、嵌入页共用同一份事件流；引擎不决定画面 |
@@ -24,6 +24,7 @@
 | 1.19.1 gate | 1504 passed / 1 skipped | Lines 92.64%, branches 85.39%; UI audit 49/49 (Chromium; Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 20/0, acceptance 38/0 (34 games), resilience 15/0, frontend 54/54; ruff/bandit/licenses/contract/CVE/Docker passed |
 | 1.19.2 gate | 1509 passed / 1 skipped | Lines 92.64%, branches 85.39%; UI audit 49/49 (Chromium; Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 20/0, acceptance 38/0 (34 games), resilience 15/0, frontend 54/54; ruff/bandit/licenses/contract/CVE/Docker passed |
 | 1.19.3 gate | 1509 passed / 1 skipped | Lines 92.64%, branches 85.39%; UI audit 49/49 (Chromium; Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 20/0, acceptance 38/0 (34 games), resilience 15/0, frontend 54/54; ruff/bandit/licenses/contract/CVE/Docker passed |
+| 2.2.1 gate | 1575 passed / 1 skipped | Lines 92.78%, branches 85.95%; UI audit 49/49 (Chromium; Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 20/0, accessibility 0 problems across 9 pages, web gzip budget 242.5/720 KiB (html 24.6, css 34.1, js 183.8), acceptance 38/0 (35 games), resilience 15/0, frontend 54/54, visual regression 4 shots zero diff, installer template v2.2.1; ruff/bandit/licenses/contract/CVE/Docker/installer passed; ALL GREEN (`/tmp/melee-verify-221.log`) |
 | 2.2.0 gate | 1574 passed / 1 skipped | Lines 92.81%, branches 86.00%; UI audit 49/49 (Chromium; Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 20/0, accessibility 0 problems across 9 pages, web gzip budget 241.0/720 KiB, acceptance 38/0 (35 games), resilience 15/0, frontend 54/54, visual regression zero diff, installer template v2.2.0; ruff/bandit/licenses/contract/CVE/Docker/installer passed; ALL GREEN (`/tmp/melee-verify-220.log`) |
 | 2.1.0 gate | 1571 passed / 1 skipped | Lines 93.35%, branches 86.28%; UI audit 49/49 (Chromium; Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 20/0, accessibility 0 problems across 9 pages, web gzip budget 240.9/720 KiB, acceptance 38/0 (35 games), resilience 15/0, frontend 54/54, visual regression zero diff; ruff/bandit/licenses/contract/CVE/Docker/installer passed; ALL GREEN |
 | 2.0.0 gate | 1555 passed / 1 skipped | Lines 92.91%, branches 85.73%; UI audit 49/49 (Chromium; Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 20/0, accessibility 0 problems across 8 pages, web gzip budget 221.8/720 KiB, acceptance 38/0 (35 games), resilience 15/0, frontend 54/54, visual regression zero diff; ruff/bandit/licenses/contract/CVE/Docker/installer passed; ALL GREEN |
@@ -55,7 +56,15 @@
 
 ## 2. 已交付功能清单
 
-以远程 `v2.2.0` 为准。
+以远程 `v2.2.1` 为准。
+
+### 2.0.3 eval-v2 leaderboard & studio polish (2.2.1)
+
+- UI: `eval.js` `TRACK_ORDER` includes `code`; score strips use `grid-auto-flow: column` (no fixed 7 columns); 8 capability bars; radar and EN/ZH labels complete; `eval.radarAria` updated to eight tracks.
+- Interaction: boot awaits `selectRun(activeRunId)` for detail; unchanged `runSignature` skips DOM rebuild (keeps open panels and focus); model radio/run selection avoid list rebuilds and restore selection on failure; `loadRuns` failure via toast; seed cap 2147483647; failed pending rows show skipped; startup error retry; radar redraw on tab return; tablist structure cleaned and ARIA labels localized.
+- Permissions: API run responses include `owned`; publish button only for owners; `eval.roleWriterHint` for director/coach writers; `applyWriteAccess` disables viewer model form/tracks/seed/submit checkbox on desktop and mobile; mobile viewer hint visible.
+- Safety & scoring: `store.publish_run` rejects non-current `suite_version`; config incident rejects extra fields; WebChain root no longer hints X-Debug/X-User chain; `web_html_spec` gate failure score=0 and 9 forbidden patterns; `json_close` counts extra keys/nested leaves via `_leaf_count`; runner catches unexpected per-task and env-evaluate exceptions.
+- Tests & verification: evaluation tests expanded to 18; local seeded DB + Playwright checks desktop/mobile, EN/ZH, viewer/admin; a local fake OpenAI provider verified BYOK registration → quick-8 run → auto-publish on the board with zero console errors and no mobile horizontal overflow.
 
 ### 2.0.2 高难题集 eval-v2 + 多轮工具环境（2.2.0）
 

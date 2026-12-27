@@ -4,6 +4,19 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [2.2.1] — 2026-12-28
+
+### 修复 — `eval-v2` 榜单与工作台细节打磨
+
+- **第 8 赛道全链路可见**：`TRACK_ORDER`、成绩条（改为 `grid-auto-flow: column`）、能力条、Canvas 雷达与中英短标签全部包含 `code` / 代码推理；清理过时的七赛道文案和字面量 `eval.trackShort.code` 键名。
+- **评测记录与状态体验**：启动时自动拉取最近一次已完成评测的完整详情，不再只渲染摘要壳；轮询在快照签名不变时跳过 DOM 重建，保留展开的结果面板和键盘焦点；`selectRun` 失败会恢复上一选中项；seed 校验补充 2147483647 上限；失败任务的 pending 行显示明确的「未执行」状态而非「等待中」；从隐藏标签切回榜单时重绘雷达；角色提示移出 `tablist` 并补齐本地化 ARIA 标签。
+- **角色与归属权限**：run 详情/列表/创建/发布响应增加 `owned`；admin 查看他人私有 run 时不再显示点击必失败的发布按钮；director/coach 等有写权限角色显示可写提示而非只读警告；viewer 的模型表单、赛道选择、seed、提交榜单复选框在桌面与移动端均禁用，移动端只读提示可见。
+- **旧题集保护**：`POST /eval/runs/{id}/publish` 拒绝非当前题集（`eval-v1`）的评测并返回明确 400 文案；工作台给旧题集 run 加标签并隐藏发布按钮。
+- **评分加固**：`web_html_spec` 在必备结构门禁或禁用模式失败时直接返回 0 分（门禁失败的页面不能再保留高分部分分），并补齐声明的全部禁用项校验（`alert/confirm/prompt`、`fetch`、XHR、WebSocket、外链图片/iframe/音视频、CSS `url(http…)`）；`json_close` 正确统计多余键与嵌套列表叶节点，部分分保持 0–1 且多余键不能拿满分。
+- **环境与 runner 加固**：`ConfigIncidentEnv` 按解析后的 JSON 对比 staging 与 prod、拒绝未定义的额外 prod 字段并区分「已修复/保持不变」检查；WebChain 根页面不再直接提示请求头链路；runner 捕获单题与环境验证的意外异常，评测仍能收尾并记录明确错误。
+- **测试**：`test_evaluation.py` / `test_evaluation_edges.py` 扩展到 18 项覆盖以上修复；实测桌面/移动端、中英文、viewer/admin 角色，以及本地 OpenAI 兼容假模型上的 BYOK → 快速 8 题 → 发布完整 UI 流程。
+- 未重打 Windows 二进制；证书签发前安装包仍未签名。
+
 ## [2.2.0] — 2026-12-28
 
 ### 新增 — 高难题集 `eval-v2` + 多轮工具运行时

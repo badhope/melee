@@ -68,6 +68,18 @@ def _verification_from_env(result: dict[str, Any]) -> Verification:
     )
 
 
+def _safe_env_evaluate(env: Any, answer: str) -> Verification:
+    try:
+        return _verification_from_env(env.evaluate(answer))
+    except Exception as exc:  # noqa: BLE001 - 单个环境验证异常不能拖垮整轮评测
+        return Verification(
+            0.0,
+            False,
+            f"环境验证异常：{type(exc).__name__}",
+            [{"name": "environment", "ok": False, "detail": type(exc).__name__}],
+        )
+
+
 def _run_interactive(
     config: EvalModelConfig,
     task: EvaluationTask,
@@ -131,11 +143,11 @@ def _run_interactive(
         )
         messages.append({"role": "user", "content": observation[:4000]})
         if done:
-            verification = _verification_from_env(env.evaluate(final_answer))
+            verification = _safe_env_evaluate(env, final_answer)
             break
 
     if verification is None:
-        verification = _verification_from_env(env.evaluate(""))
+        verification = _safe_env_evaluate(env, "")
         verification.detail = f"达到最大轮数 {max_turns} 仍未调用 final；{verification.detail}" if verification.detail else (
             f"达到最大轮数 {max_turns} 仍未调用 final"
         )
@@ -210,7 +222,16 @@ def run_eval_job(db_path: str | Path, payload: dict[str, Any]) -> None:
         if task.max_output_tokens:
             max_tokens = min(max_tokens, int(task.max_output_tokens))
         if task.mode == "interactive":
-            outcome = _run_interactive(config, task, max_tokens)
+            try:
+                outcome = _run_interactive(config, task, max_tokens)
+            except Exception as exc:  # noqa: BLE001 - 交互执行意外异常记为任务错误，不中断整轮
+                message = f"评测执行异常：{type(exc).__name__}"
+                store.save_result(
+                    db_path, run_id, task.id, status="error", error=message,
+                    check={"detail": message, "checks": [{"name": "runner", "ok": False, "detail": type(exc).__name__}]},
+                )
+                logger.warning("evaluation interactive task crashed: %s", type(exc).__name__)
+                continue
             if outcome.get("error"):
                 message = str(outcome["error"])[:1000]
                 store.save_result(
@@ -265,6 +286,14 @@ def run_eval_job(db_path: str | Path, payload: dict[str, Any]) -> None:
             if exc.fatal:
                 store.fail_run(db_path, run_id, exc.message)
                 return
+            continue
+        except Exception as exc:  # noqa: BLE001 - 意外异常隔离到本题，run 继续完成剩余题目
+            message = f"评测执行异常：{type(exc).__name__}"
+            store.save_result(
+                db_path, run_id, task.id, status="error", error=message,
+                check={"detail": message, "checks": [{"name": "runner", "ok": False, "detail": type(exc).__name__}]},
+            )
+            logger.warning("evaluation task crashed: %s", type(exc).__name__)
             continue
 
         verification = verify(task, completion.text)

@@ -233,16 +233,23 @@ async def eval_runs_create(body: EvalRunIn, request: Request) -> dict[str, Any]:
     )
     enqueue_eval(db_path, run["runId"])
     run["mine"] = True
+    run["owned"] = True
     return run
 
 
 @router.get("/eval/runs")
 async def eval_runs_list(request: Request, limit: int = Query(default=40, ge=1, le=100)) -> dict[str, Any]:
     principal, _ = guard(request, "read")
+    db_path = db_path_of(request)
     owner = None if principal.role == "admin" else principal.name
-    items = store.list_runs(db_path_of(request), owner=owner, limit=limit)
+    items = store.list_runs(db_path, owner=owner, limit=limit)
     for item in items:
         item["mine"] = True
+        if principal.role == "admin":
+            raw = store.get_run_internal(db_path, item["runId"])
+            item["owned"] = bool(raw is not None and raw["owner"] == principal.name)
+        else:
+            item["owned"] = True
     return {"count": len(items), "runs": items}
 
 
@@ -259,6 +266,7 @@ async def eval_runs_get(run_id: str, request: Request) -> dict[str, Any]:
     if not mine and not public_visible:
         raise HTTPException(status_code=404, detail="评测记录不存在")
     detail["mine"] = mine
+    detail["owned"] = owner == principal.name
     return detail
 
 
@@ -272,6 +280,7 @@ async def eval_runs_publish(run_id: str, request: Request) -> dict[str, Any]:
             raise HTTPException(status_code=404, detail=str(exc)) from None
         raise HTTPException(status_code=400, detail=str(exc)) from None
     detail["mine"] = True
+    detail["owned"] = True
     return detail
 
 

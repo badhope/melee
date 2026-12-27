@@ -139,9 +139,9 @@ class WebChainEnv(BaseEnvironment):
         if route == "/":
             return 200, (
                 "<!doctype html><html><body><h1>Nimbus Notes</h1>"
-                "<p>Public API v2 is live. Ops left an old backup and the robots policy on this host "
-                "(see /robots.txt).</p><!-- v2 profile requires X-Debug; profile returns noteId; "
-                "notes require X-User: admin --></body></html>"
+                "<p>Public notes API v2 is live.</p>"
+                "<p>Service metadata follows our robots policy at /robots.txt.</p>"
+                "</body></html>"
             )
         if route == "/robots.txt":
             return 200, "User-agent: *\nDisallow: /backup/\nDisallow: /api/v2/\n# backup mirror: /backup/config.json\n"
@@ -681,11 +681,23 @@ class ConfigIncidentEnv(BaseEnvironment):
             actual = json.loads(self.files.get(self.spec["prodPath"], "{}"))
         except json.JSONDecodeError:
             actual = {}
+        try:
+            initial = json.loads(self.spec.get("files", {}).get(self.spec["prodPath"], "{}"))
+        except json.JSONDecodeError:
+            initial = {}
         fields_ok = True
         for key, want in expected.items():
             ok = key in actual and actual[key] == want
             fields_ok = fields_ok and ok
-            checks.append({"name": f"config_{key}", "ok": ok, "detail": "已修复" if ok else f"期望 {want!r}"})
+            if ok:
+                detail = "保持不变" if key in initial and initial[key] == want else "已修复"
+            else:
+                detail = f"期望 {want!r}"
+            checks.append({"name": f"config_{key}", "ok": ok, "detail": detail})
+        extras = sorted(set(actual) - set(expected))
+        extras_ok = not extras
+        checks.append({"name": "config_extra_fields", "ok": extras_ok,
+                       "detail": "无额外字段" if extras_ok else "存在未定义字段：" + ", ".join(extras[:4])})
         try:
             staging_actual = json.loads(self.files.get(self.spec["stagingPath"], "{}"))
         except json.JSONDecodeError:
@@ -695,7 +707,7 @@ class ConfigIncidentEnv(BaseEnvironment):
         lower = (answer or "").lower()
         cause_ok = any(word in lower for word in ("idempotency", "幂等", "duplicate", "重复", "retry", "重试"))
         checks.append({"name": "root_cause", "ok": cause_ok, "detail": "根因说明包含关键字" if cause_ok else "根因需提到幂等/重复扣款/重试"})
-        passed = fields_ok and staging_ok and cause_ok
+        passed = fields_ok and extras_ok and staging_ok and cause_ok
         return {"score": 1.0 if passed else 0.0, "passed": passed,
                 "detail": "生产配置已按 runbook 修复" if passed else "配置修改不完整或根因缺失",
                 "checks": checks}

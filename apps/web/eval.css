@@ -109,11 +109,17 @@
 .evKpi:nth-child(3) { border-top: 3px solid var(--game-1); }
 .evKpi:nth-child(4) { border-top: 3px solid var(--game-3); }
 
+.evTabsBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 26px 0 20px;
+}
 .evTabs {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 26px 0 20px;
   padding: 5px;
   border: 1px solid var(--line);
   border-radius: 999px;
@@ -136,8 +142,7 @@
 .evTab:hover { color: var(--txt); background: var(--panel-2); }
 .evTab.on { background: var(--a); color: var(--a-ink); box-shadow: var(--shadow-sm); }
 .evTab:focus-visible { outline: 3px solid var(--b); outline-offset: 2px; }
-.evTabSpacer { flex: 1; }
-.evRoleHint { padding: 0 12px; font-size: 12px; color: var(--warn-ink); }
+.evRoleHint { padding: 0 4px; font-size: 12px; color: var(--warn-ink); }
 
 .evPanel { animation: evRise .28s ease both; }
 .evSectionHead {
@@ -217,7 +222,7 @@
 .evEntryMain { min-width: 0; }
 .evEntryName { display: block; font-family: var(--serif); font-size: 21px; font-weight: 700; line-height: 1.2; color: var(--txt); overflow-wrap: anywhere; }
 .evEntryMeta { display: block; margin-top: 4px; font-family: var(--mono); font-size: 11px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.evMiniTracks { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-top: 11px; }
+.evMiniTracks { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; margin-top: 11px; }
 .evMiniTracks i {
   display: block;
   height: 7px;
@@ -245,7 +250,7 @@
 .evRadarWrap canvas { width: 100%; height: 100%; display: block; }
 .evProfileEmpty { padding: 28px 8px; color: var(--faint); font-size: 14px; line-height: 1.7; text-align: center; }
 .evProfileBars { display: flex; flex-direction: column; gap: 9px; margin-top: 10px; }
-.evProfileBar { display: grid; grid-template-columns: 92px minmax(0, 1fr) 54px; gap: 10px; align-items: center; font-size: 12.5px; color: var(--dim); }
+.evProfileBar { display: grid; grid-template-columns: 106px minmax(0, 1fr) 54px; gap: 10px; align-items: center; font-size: 12.5px; color: var(--dim); }
 .evProfileBar em { font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .evProfileBar span { height: 8px; border-radius: 99px; background: var(--track); overflow: hidden; }
 .evProfileBar span i { display: block; height: 100%; border-radius: inherit; background: var(--a); }
@@ -327,6 +332,9 @@
   font-size: 13.5px;
 }
 .evField input::placeholder { color: var(--faint); opacity: .85; }
+.evField input:disabled, .evField select:disabled { opacity: .58; cursor: not-allowed; }
+.evPick:has(input:disabled), .evModelRadio:has(input:disabled) { cursor: not-allowed; }
+.evPick:has(input:disabled) { opacity: .68; }
 .evField input:focus-visible, .evField select:focus-visible, .evCheck input:focus-visible, .evModelRadio input:focus-visible { outline: 3px solid var(--b); outline-offset: 2px; }
 .evFormActions, .evStartRow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 4px; }
 .evStatusLine { flex: 1; min-width: 140px; font-size: 12.5px; line-height: 1.5; color: var(--faint); overflow-wrap: anywhere; }
@@ -401,7 +409,8 @@
 }
 .evResult[data-status="done"][data-passed="true"] { border-left: 4px solid var(--ok); }
 .evResult[data-status="done"][data-passed="false"], .evResult[data-status="error"] { border-left: 4px solid var(--bad); }
-.evResult[data-status="pending"], .evResult[data-status="running"] { border-left: 4px solid var(--line-strong); }
+.evResult[data-status="pending"], .evResult[data-status="running"], .evResult[data-status="skipped"] { border-left: 4px solid var(--line-strong); }
+.evResult[data-status="skipped"] { opacity: .82; }
 .evResult summary {
   display: flex;
   flex-wrap: wrap;
@@ -463,7 +472,7 @@
 .evRunItem b { display: block; font-size: 13px; color: var(--txt); overflow-wrap: anywhere; }
 .evRunItem small { display: block; margin-top: 2px; font-family: var(--mono); font-size: 10.5px; color: var(--faint); }
 .evRunItemScore { font-family: var(--serif); font-size: 21px; font-weight: 700; color: var(--txt); text-align: right; }
-.evStatusPill { display: inline-block; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--line); font-family: var(--mono); font-size: 10px; color: var(--dim); }
+.evStatusPill { display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--line); font-family: var(--mono); font-size: 10px; color: var(--dim); }
 .evStatusPill.completed { color: var(--ok); border-color: var(--ok-line); background: var(--ok-bg); }
 .evStatusPill.failed { color: var(--bad); border-color: var(--bad-line); background: var(--bad-bg); }
 .evStatusPill.running, .evStatusPill.queued { color: var(--warn-ink); border-color: var(--warn-line); background: var(--warn-bg); }
@@ -483,9 +492,10 @@
   .evHero h1 { font-size: clamp(38px, 12vw, 58px); }
   .evKpis { grid-template-columns: 1fr 1fr; }
   .evKpi { min-height: 92px; padding: 12px 14px; }
+  .evTabsBar { margin: 18px 0 14px; gap: 8px; }
   .evTabs { width: 100%; }
   .evTab { flex: 1; padding: 0 12px; }
-  .evTabSpacer, .evRoleHint { display: none; }
+  .evRoleHint { display: block; width: 100%; padding: 0 6px; font-size: 11.5px; }
   .evEntry { grid-template-columns: 42px minmax(0, 1fr); padding: 13px 13px; }
   .evRank { width: 36px; height: 36px; font-size: 17px; }
   .evEntryScore { grid-column: 2; display: flex; align-items: baseline; gap: 8px; text-align: left; }
@@ -494,7 +504,7 @@
   .evEntryMeta { white-space: normal; }
   .evForm.two, .evField.two, .evField.three, .evPickGrid { grid-template-columns: 1fr; }
   .evStartRow .evBtn { width: 100%; }
-  .evProfileBar { grid-template-columns: 76px minmax(0, 1fr) 48px; }
+  .evProfileBar { grid-template-columns: 86px minmax(0, 1fr) 48px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .evPanel, .evEntry, .evProgress i, .evResultDot { animation: none !important; transition: none !important; }

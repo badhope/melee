@@ -435,35 +435,54 @@ def _normalize_leaf(value: Any, *, ignore_case: bool = True) -> Any:
     return value
 
 
+def _leaf_count(value: Any) -> int:
+    """Count comparable scalar leaves so partial scores never exceed 1.0."""
+    if isinstance(value, dict):
+        if not value:
+            return 1
+        return sum(_leaf_count(item) for item in value.values())
+    if isinstance(value, list):
+        if not value:
+            return 1
+        return sum(_leaf_count(item) for item in value)
+    return 1
+
+
 def _close_compare(actual: Any, expected: Any, tol: float) -> tuple[bool, int, int]:
     """Return (all_ok, matched_leaves, total_leaves) for a JSON-like value."""
     if isinstance(expected, dict):
         if not isinstance(actual, dict):
-            return False, 0, max(1, len(expected))
+            return False, 0, _leaf_count(expected)
         total = 0
         matched = 0
         all_ok = True
         keys = set(expected.keys()) | set(str(key) for key in actual.keys())
         for key in keys:
-            if key not in expected or key not in actual:
-                total += 1
+            if key not in expected:
+                total += _leaf_count(actual[key])
+                all_ok = False
+                continue
+            if key not in actual:
+                total += _leaf_count(expected[key])
                 all_ok = False
                 continue
             ok, sub_matched, sub_total = _close_compare(actual[key], expected[key], tol)
             total += sub_total
             matched += sub_matched
             all_ok = all_ok and ok
-        return all_ok, matched, total
+        return all_ok, matched, max(1, total)
     if isinstance(expected, list):
         if not isinstance(actual, list) or len(actual) != len(expected):
-            return False, 0, max(1, len(expected))
+            return False, 0, _leaf_count(expected)
         matched = 0
+        total = 0
         all_ok = True
         for item_actual, item_expected in zip(actual, expected, strict=True):
-            ok, sub_matched, _sub_total = _close_compare(item_actual, item_expected, tol)
+            ok, sub_matched, sub_total = _close_compare(item_actual, item_expected, tol)
             matched += sub_matched
+            total += sub_total
             all_ok = all_ok and ok
-        return all_ok, matched, max(1, len(expected))
+        return all_ok, matched, max(1, total)
     if isinstance(expected, bool):
         ok = isinstance(actual, bool) and actual == expected
         return ok, 1 if ok else 0, 1
@@ -503,6 +522,7 @@ def _verify_json_close(task: EvaluationTask, output: str) -> Verification:
         extras = [key for key in parsed if key not in expected]
         if extras:
             all_ok = False
+            total += sum(_leaf_count(parsed[key]) for key in extras)
             checks.append(_check("extra_keys", False, "多余键：" + ", ".join(map(str, extras[:5]))))
     else:
         ok, matched, total = _close_compare(parsed, expected, tol)
@@ -540,8 +560,10 @@ def _verify_web_html_spec(task: EvaluationTask, output: str) -> Verification:
         gates_ok = gates_ok and ok
         checks.append(_check(f"forbidden_{index}", ok, "未出现" if ok else "命中禁用模式"))
     passed = total >= min_total and dims_ok and gates_ok
-    detail = f"{total}/40（合格线 ≥{min_total}；四维门槛 ≥{min_dim}；结构门禁{'通过' if gates_ok else '未通过'}）"
-    return Verification(round(total / 40.0, 4), passed, detail, checks)
+    # 硬性结构门禁不通过时不得保留分数，否则会绕过门禁污染榜单均分。
+    score = round(total / 40.0, 4) if gates_ok else 0.0
+    detail = f"{total}/40（合格线 ≥{min_total}；四维门槛 ≥{min_dim}；结构门禁{'通过' if gates_ok else '未通过，得分记 0'}）"
+    return Verification(score, passed, detail, checks)
 
 
 def verify(task: EvaluationTask, output: str) -> Verification:

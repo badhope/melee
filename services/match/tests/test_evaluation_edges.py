@@ -260,7 +260,10 @@ def test_sandbox_verifier_and_catalog_helpers():
     assert verify(list_expected, "[1, {\"a\": \" X \"}]").passed
     assert not verify(list_expected, "[1]").passed
     other_list = replace(json_task, verifier={"kind": "json_close", "expected": [1, {"a": "x"}]})
-    assert not verify(other_list, "[1, {\"a\": \"y\"}]").passed
+    partial_list = verify(other_list, "[1, {\"a\": \"y\"}]")
+    assert not partial_list.passed and 0 < partial_list.score < 1
+    nested_ok, nested_matched, nested_total = _close_compare([{"a": 1, "b": 2}], [{"a": 1, "b": 3}], 0.001)
+    assert not nested_ok and nested_matched == 1 and nested_total == 2
 
     # Web spec verifier threshold + forbidden/required branches.
     web_task = tasks["web-kanban-state"]
@@ -374,6 +377,10 @@ def test_environment_helpers_and_error_branches():
     cfg2 = build_environment(cfg_spec, 0)
     cfg2.step({"tool": "fs.write", "arguments": {"path": "config/prod.json", "content": "{bad"}})
     assert not cfg2.evaluate("idempotency")["passed"]
+    cfg3 = build_environment(cfg_spec, 0)
+    cfg3.step({"tool": "fs.write", "arguments": {"path": "config/prod.json", "content": json.dumps({"a": 2, "extra": 1})}})
+    extra_eval = cfg3.evaluate("idempotency")
+    assert not extra_eval["passed"] and any(c["name"] == "config_extra_fields" and not c["ok"] for c in extra_eval["checks"])
 
     audit_spec = {
         "kind": "sql-audit",
@@ -688,6 +695,14 @@ def test_store_edges_and_corrupt_rows(tmp_path):
     assert math_board["entries"][0]["tracks"]["math"]["total"] == 1
     old_board = store.leaderboard(db, suite_version="eval-v1")
     assert old_board["suiteVersion"] == "eval-v1" and old_board["entries"][0]["tracks"]["cyber"]["runId"] == old
+    old_private = store.create_run(
+        db, owner="alice", model=model, tasks=[next(t for t in tasks if t.id == "cyber-reverse-vm").snapshot()],
+        tracks=["cyber"], profile="quick", seed=3, suite_version="eval-v1", public=False,
+    )
+    store.finish_run(db, old_private["runId"])
+    with pytest.raises(store.EvaluationStoreError) as old_err:
+        store.publish_run(db, old_private["runId"], "alice")
+    assert "旧题集" in str(old_err.value)
 
 
 def test_eval_route_edges(tmp_path, monkeypatch):
@@ -733,3 +748,64 @@ def test_eval_route_edges(tmp_path, monkeypatch):
     finally:
         stop_inline_worker()
         reset_settings()
+
+
+def test_runner_unexpected_exception_isolation(tmp_path, monkeypatch):
+    monkeypatch.setenv("MELEE_SECRET_KEY", generate_key())
+    reset_settings()
+    db = tmp_path / "runner-crash.db"
+    cipher = cipher_from_env()
+    model = store.create_model(
+        db, owner="local", name="Crash", base_url="http://127.0.0.1:9/v1", model="m", protocol="openai",
+        api_key_enc=cipher.seal("sk-crash-secret"), key_fingerprint=fingerprint("sk-crash-secret"),
+    )
+    model_row = store.get_model_internal(db, model["modelId"])
+    tasks = {t.id: t for t in build_all_tasks(5)}
+    math_task = tasks["math-constrained-strings"]
+    cal_task = tasks["agent-calendar-90min"]
+
+    # Single-turn unexpected exception -> task error with only exception type, run completes.
+    crash_run = store.create_run(db, owner="local", model=model_row, tasks=[math_task.snapshot()], tracks=["math"], profile="quick", seed=5, suite_version="eval-v2")
+    monkeypatch.setattr(runner, "complete", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("secret boom")))
+    runner.run_eval_job(db, {"runId": crash_run["runId"]})
+    detail = store.get_run_detail(db, crash_run["runId"])
+    assert detail["status"] == "completed"
+    item = detail["results"][0]
+    assert item["status"] == "error" and item["error"] == "评测执行异常：RuntimeError"
+    assert "secret boom" not in json.dumps(item)
+
+    # Interactive runner internal crash -> task error, run still completes.
+    real_interactive = runner._run_interactive
+    monkeypatch.setattr(runner, "_run_interactive", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("interactive boom")))
+    crash_inter = store.create_run(db, owner="local", model=model_row, tasks=[cal_task.snapshot(), math_task.snapshot()], tracks=["agent", "math"], profile="quick", seed=5, suite_version="eval-v2")
+    monkeypatch.setenv("MELEE_RATELIMIT", "off")
+    runner.run_eval_job(db, {"runId": crash_inter["runId"]})
+    detail = store.get_run_detail(db, crash_inter["runId"])
+    assert detail["status"] == "completed"
+    first = next(i for i in detail["results"] if i["taskId"] == "agent-calendar-90min")
+    second = next(i for i in detail["results"] if i["taskId"] == "math-constrained-strings")
+    assert first["status"] == "error" and first["error"] == "评测执行异常：RuntimeError"
+    assert second["status"] == "error"  # complete is still the crashing stub from above
+
+    # Environment evaluate crash -> done result with explicit verification exception (no worker crash).
+    monkeypatch.setattr(runner, "_run_interactive", real_interactive)
+    monkeypatch.setattr(runner, "complete", lambda *a, **k: CompletionResult(
+        text=json.dumps({"tool": "final", "arguments": {"answer": "x"}}),
+        input_tokens=3, output_tokens=1, total_tokens=4, elapsed_ms=2,
+    ))
+
+    class BadEvalEnv:
+        def step(self, action):
+            return type("Step", (), {"observation": "ok", "done": True, "final_answer": "x"})()
+
+        def evaluate(self, answer):
+            raise RuntimeError("eval boom")
+
+    monkeypatch.setattr(runner, "build_environment", lambda spec, seed=0: BadEvalEnv())
+    bad_eval = store.create_run(db, owner="local", model=model_row, tasks=[cal_task.snapshot()], tracks=["agent"], profile="quick", seed=5, suite_version="eval-v2")
+    runner.run_eval_job(db, {"runId": bad_eval["runId"]})
+    detail = store.get_run_detail(db, bad_eval["runId"])
+    item = detail["results"][0]
+    assert detail["status"] == "completed" and item["status"] == "done" and not item["passed"]
+    assert item["detail"] == "环境验证异常：RuntimeError"
+    reset_settings()
