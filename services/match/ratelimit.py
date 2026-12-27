@@ -31,6 +31,7 @@ PROFILES: dict[str, str] = {
     "read": "120/minute",
     "stream": "30/minute",
     "coach": "6/minute",
+    "write_eval": "8/minute",
 }
 
 _DEFAULT = "60/minute"

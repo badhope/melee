@@ -76,6 +76,17 @@ EXPECTED_ROUTES = {
     ("POST", "/stages"),
     ("POST", "/venues"),
     ("POST", "/venues/{venue_id}/tables"),
+    # 2.1.0: evaluation platform (BYOK models, deterministic runs, leaderboard)
+    ("GET", "/eval/leaderboard"),
+    ("GET", "/eval/models"),
+    ("GET", "/eval/runs"),
+    ("GET", "/eval/runs/{run_id}"),
+    ("GET", "/eval/tasks"),
+    ("GET", "/eval/tracks"),
+    ("POST", "/eval/models"),
+    ("POST", "/eval/models/{model_id}/test"),
+    ("POST", "/eval/runs"),
+    ("POST", "/eval/runs/{run_id}/publish"),
 }
 
 

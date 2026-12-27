@@ -1,5 +1,6 @@
 # 项目状态
 
+- v2.1.0 新增多赛道模型评测榜：7 个确定性赛道（网络安全 CTF、Web Coding、SQL、数据分析、Agent 工具调用、数学与逻辑、办公文档）、24 道题、加密 BYOK 模型、平台执行的 `run-eval` 任务、只读内存 SQLite 沙箱、公开每赛道最佳与覆盖率全能分榜单，以及带能力雷达的 `eval.html` 榜单/工作台。不使用 LLM 裁判。
 - v2.0.0 收口路线图 1.20–2.0：Windows CI + 校验和 + 发布手册、移动端 3D 触控/生命周期 + 舞台包、事件深链 + 1080×1920 竖屏短片 + Embed SDK v1、洞察/doctor/脱敏诊断、淘汰赛/瑞士轮 + 并发上限 + 版本化阵容、共享媒体存储 + 恢复演练 + 可观测包 + 压测基线、三内核 CI + 视觉/无障碍/预算门禁、角色令牌 + 舞台包 + 场地总览 + SHA256 报告；旗舰 Web Coding Arena（共 35 个赛制）。
 [English](../STATUS.md) · **简体中文**
 
@@ -12,6 +13,7 @@
 - 自动导播、人工切镜、规则式/可选 LLM 解说、战报事实校验、高光清单、分享卡和 OG 分享页。
 - 赛事库、统计、在线人数、赛季循环赛和到点开赛。
 - BYOK OpenAI-compatible/Anthropic/Gemini、采样参数、流式思考、选手自记忆、token 预算、`{env:VAR}` 和真实回合墙钟。
+- 多赛道模型评测榜（v2.1.0）：7 赛道 / 24 题（`eval-v1`，快速 14），无 LLM 裁判的确定性验证器，CTF flag 按运行 seed 生成，只读 SQLite SQL 沙箱，API Key 加密登记并只回指纹，SSRF 校验、owner 隔离、`write_eval` 权限，公开榜单（每赛道最佳，全能分未测赛道按 0 计）及亮色编辑版 `eval.html` 工作台（实时进度、逐题检查、Canvas 能力雷达）；详见 [EVALUATION](EVALUATION.md)。
 - HTTPAgent 外部接入；平台发送裁剪观察与合法动作，不发送隐藏信息。
 - 外部对局导入：Kaggle/TextArena 赛后回放、实时快照推送、`(source, episodeId)` 幂等、出处/许可证展示，以及导入与站内统计隔离。
 - 标准国际象棋 PGN 导出与观战页下载按钮；`kagglehub` 数据集解析；首页在只有导入对局时仍能画出真实统计，直播预览取真实数据。
@@ -37,7 +39,7 @@
 
 ## 明确不做
 
-- 平台侧模型工具调用、联网、文件访问、子代理和多步工具循环；完整 agent 能力由 HTTPAgent 自己提供。
+- 对局中的平台侧模型工具调用、联网、文件访问、子代理和多步工具循环；完整 agent 能力由 HTTPAgent 自己提供。评测赛道目前是答案式评测（含只读 SQL），刻意不包含 LLM 当裁判与任意代码执行沙箱。
 - 匿名投票、全站 Elo、账号型多租户 SaaS、计费、完整 TextArena 环境目录。
 - 多队赛季积分、通用开放式主持赛制、OIDC 账号体系。
 
@@ -55,5 +57,6 @@ bash scripts/verify_all.sh
 - [架构](ARCHITECTURE.md)
 - [公平性](FAIRNESS.md)
 - [部署](DEPLOY.md)
+- [评测榜](EVALUATION.md)
 - [路线图](ROADMAP.md)
 - [变更记录](../../CHANGELOG.md)

@@ -47,6 +47,8 @@ export async function request(path, { method = 'GET', body, headers = {}, timeou
       try {
         const parsed = JSON.parse(text)
         detail = parsed.detail || text
+        if (Array.isArray(detail)) detail = detail.map((item) => item?.msg || JSON.stringify(item)).join('; ')
+        else if (detail && typeof detail === 'object') detail = detail.message || JSON.stringify(detail)
       } catch {
         /* 非 JSON 错误体：原样用文本 */
       }

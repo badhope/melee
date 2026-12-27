@@ -2,6 +2,7 @@
 
 from ..a2a import router as a2a_router
 from . import director, matches, media, platform, season_routes, share, system
+from . import eval as eval_routes
 
 ROUTERS = (
     a2a_router,
@@ -12,6 +13,7 @@ ROUTERS = (
     director.router,
     share.router,
     platform.router,
+    eval_routes.router,
 )
 
 __all__ = ["ROUTERS"]

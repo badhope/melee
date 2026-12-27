@@ -35,6 +35,7 @@ logger = logging.getLogger("melee.worker")
 
 MATCH_KIND = "run-match"
 RENDER_KIND = "render-clip"
+EVAL_KIND = "run-eval"
 
 
 def owner_id(prefix: str = "node") -> str:
@@ -81,6 +82,11 @@ def enqueue_match(
         },
         job_id=f"job-{match_id}",
     )
+
+
+def enqueue_eval(db_path: str | Path, run_id: str) -> str:
+    """把一轮评测放进持久队列；模型 Key 留在 eval_models 表里，不进 payload。"""
+    return workqueue.enqueue(db_path, EVAL_KIND, {"runId": run_id}, job_id=f"job-{run_id}")
 
 
 def enqueue_render(
@@ -386,9 +392,16 @@ def _default_agents(players: list[str], game_id: str, lang: str = "zh") -> dict[
     return {p: BoardAgent(p, game_id, lang=lang) for p in players}
 
 
+def run_eval_job_dispatch(db_path: str | Path, payload: dict[str, Any]) -> None:
+    from .evaluation.runner import run_eval_job
+
+    run_eval_job(db_path, payload)
+
+
 HANDLERS: dict[str, Callable[[str | Path, dict[str, Any]], None]] = {
     MATCH_KIND: run_match_job,
     RENDER_KIND: render_job,
+    EVAL_KIND: run_eval_job_dispatch,
 }
 
 
@@ -396,7 +409,7 @@ HANDLERS: dict[str, Callable[[str | Path, dict[str, Any]], None]] = {
 
 @dataclass
 class WorkerConfig:
-    kinds: tuple[str, ...] = (MATCH_KIND, RENDER_KIND)
+    kinds: tuple[str, ...] = (MATCH_KIND, RENDER_KIND, EVAL_KIND)
     interval_s: float = 0.5
     lease_s: float = 180.0
     enabled: bool = True

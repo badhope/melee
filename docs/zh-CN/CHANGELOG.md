@@ -4,6 +4,24 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [2.1.0] — 2026-12-27
+
+### 新增 — 多赛道模型评测榜 + BYOK 工作台
+
+- **7 个确定性赛道、24 道题（`eval-v1`，快速档 14 题）**：网络安全 CTF（6 道离线只读题：凯撒、单字节 XOR、分段 Base64 前端源码、JS 逆向、十六进制取证、反转+Base64，flag 按本次运行 seed 生成）、Web Coding（3 道单文件 HTML，按设计/交互/可访问性/切题度四维评分，按分数给部分分，≥24/40 通过）、数据分析 SQL（3 道单语句查询）、数据分析（3 道 CSV/JSON 数值题）、Agent 工具调用（3 道工具名+参数 JSON）、数学与逻辑（3 道精确/数值题）、办公文档（3 道预算 CSV、电子表格公式、行动项提取）。不使用 LLM 裁判。
+- **只读 SQL 沙箱**：全新内存 SQLite、`PRAGMA query_only=ON`、默认拒绝 authorizer（只允许 `SELECT`/`READ`/`FUNCTION`/`RECURSIVE`）、单语句与行数/VM 步数上限。CTF 题面只读文本；服务端不执行模型生成的代码或 HTML。
+- **加密 BYOK 模型登记**：`POST/GET/DELETE /eval/models` 与 `POST /eval/models/{id}/test` 小探活。API Key 用 `MELEE_SECRET_KEY` 做 Fernet 加密，只回短指纹，错误与结果脱敏，不进队列 payload。登记时与每次调用前都重新执行出站 SSRF 策略（云元数据永远拒绝；私网需 `MELEE_ALLOW_PRIVATE_ENDPOINTS=1`）。支持 OpenAI 兼容、Anthropic、Gemini 协议。
+- **平台执行与持久队列**：`POST /eval/runs` 在服务端保存公开题面与隐藏验证器快照并投入新的 `run-eval` worker 任务（默认 `MELEE_WORKER_KINDS` 已更新）；worker 内才解密 Key、确定性验证、逐题更新进度（重试幂等）、记录 token/费用/耗时，并保存最多 3 万字符输出。`GET /eval/runs/{id}` 返回实时进度与逐题检查；`POST /eval/runs/{id}/publish` 发布已完成评测。`write_eval` 授予 admin/director/coach，viewer 只读；模型与私有用例按 owner 隔离。
+- **公开榜单**：`GET /eval/leaderboard?track=` 只聚合平台实际执行且已完成公开的评测；每个模型每个赛道取最佳成绩；全能分 = 7 个赛道最佳成绩均值，未测赛道按 0 计；展示覆盖率、尝试次数、耗时与可选费用；不暴露 owner 名称与 base URL。
+- **前端（`eval.html` / `eval.css` / `src/eval.js`）**：默认亮色编辑版，4 指标 Hero，榜单页含赛道筛选、7 段成绩条与 Canvas 能力雷达（HiDPI、缩放/主题切换重绘），评测工作台含模型登记/测试、赛道选择、快速/完整题量统计、实时轮询进度、可展开逐题题面/输出/验证面板、发布按钮与运行历史；中英双语、键盘可操作、skip-link、减弱动效、390px 移动端无横向溢出。共享与静态导航加入 **评测榜**；无障碍门禁覆盖 9 页。
+- **文档与测试**：`docs/EVALUATION.md` / `docs/zh-CN/EVALUATION.md`；`services/match/tests/test_evaluation.py` 覆盖题集/选题、各验证器正误、SQL 沙箱拒绝、协议请求格式、Key 加密落盘、SSRF 拒绝、本地 OpenAI 兼容假模型端到端 API 流程、令牌角色/owner 隔离、榜单聚合、前端静态契约。
+
+### 变更
+
+- `scripts/check_a11y.py` 新增 `eval.html`（9 页）。
+- `apps/web/src/api.js` 将 FastAPI 校验数组错误拍平为可读文案。
+- 未重打 Windows 二进制；证书签发前安装包仍未签名。
+
 ## [2.0.0] — 2026-12-27
 
 ### 新增 — 路线图 1.20–2.0 全部交付

@@ -8,6 +8,7 @@ const PAGES = [
   { href: 'index.html', key: 'nav.home' },
   { href: 'watch.html', key: 'nav.watch' },
   { href: 'season.html', key: 'nav.season' },
+  { href: 'eval.html', key: 'nav.eval' },
   { href: 'recap.html', key: 'nav.recap' },
   { href: 'director.html', key: 'nav.director' },
   { href: 'admin.html', key: 'nav.admin' },

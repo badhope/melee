@@ -4,6 +4,24 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 The full history, including the early 0.x builds, lives in the [Chinese archive](docs/zh-CN/CHANGELOG.md). This file keeps the releases a reader is most likely to care about.
 
+## [2.1.0] — 2026-12-27
+
+### Added — Multi-track model evaluation board + BYOK studio
+
+- **Seven deterministic tracks, 24 tasks (`eval-v1`, quick suite 14):** Cybersecurity CTF (6 offline read-only tasks: Caesar, single-byte XOR, split-Base64 web source, JS reverse, hex forensics, reversed Base64 — flags derived per run seed), Web Coding (3 HTML briefs scored by `score_submission` on design/interaction/accessibility/brief fit, fractional credit, pass ≥ 24/40), SQL Analytics (3 single-query tasks), Data Analysis (3 CSV/JSON numeric tasks), Agent Tool Use (3 tool+arguments JSON tasks), Math & Logic (3 exact/numeric tasks), Office Documents (3 CSV budget, spreadsheet formula, action-item extraction tasks). No LLM judge.
+- **Read-only SQL sandbox:** fresh in-memory SQLite, `PRAGMA query_only=ON`, deny-by-default authorizer (`SELECT`/`READ`/`FUNCTION`/`RECURSIVE` only), single-statement and row/VM-step caps. CTF artifacts are text-only; no model-authored code or HTML is executed server-side.
+- **Encrypted BYOK model registry:** `POST/GET/DELETE /eval/models`, `POST /eval/models/{id}/test` probe. API keys are Fernet-encrypted with `MELEE_SECRET_KEY`, returned only as a short fingerprint, redacted from errors/results, and never placed in queue payloads. Registration and every model call re-run the outbound SSRF policy (metadata IPs always blocked; private endpoints require `MELEE_ALLOW_PRIVATE_ENDPOINTS=1`). OpenAI-compatible, Anthropic and Gemini wire protocols supported.
+- **Platform-executed runs & durable queue:** `POST /eval/runs` snapshots public prompts + hidden verifiers server-side, enqueues the new `run-eval` worker job (`MELEE_WORKER_KINDS` default updated), decrypts the key only in the worker, verifies answers deterministically, updates progress after every task (idempotent on job retry), records tokens/cost/latency, and stores 30k-char output excerpts. `GET /eval/runs/{id}` exposes live progress and per-task checks; `POST /eval/runs/{id}/publish` publishes completed runs. `write_eval` permission granted to admin/director/coach, viewer stays read-only; models and private runs are owner-scoped.
+- **Public leaderboard:** `GET /eval/leaderboard?track=` aggregates only platform-executed completed public runs; best run per model per track; overall score = mean of best scores across all 7 tracks with untested tracks counted as 0; coverage, attempts, latency and optional cost shown; no owner names or base URLs exposed.
+- **Frontend (`eval.html` / `eval.css` / `src/eval.js`):** bright editorial default theme, 4-KPI hero, leaderboard tab with track chips, 7-segment score strips and Canvas capability radar (HiDPI, resize/theme redraw), studio tab with model registration/test, track picker, quick/full plan count, live polling progress, collapsible per-task prompt/output/check panels, publish action and run history; bilingual EN/ZH, keyboard accessible, skip-link, reduced motion, 390px mobile without overflow. Added **Eval** to shared and static navigation; a11y gate now audits 9 pages.
+- **Docs & tests:** `docs/EVALUATION.md` / `docs/zh-CN/EVALUATION.md`; `services/match/tests/test_evaluation.py` covers catalog/selection, every verifier good/bad, SQL sandbox denials, protocol wire formats, encrypted-at-rest keys, SSRF rejection, full API flow with a local OpenAI-compatible fake provider, token roles/owner isolation, leaderboard aggregation, and frontend static contracts.
+
+### Changed
+
+- `scripts/check_a11y.py` includes `eval.html` (9 pages).
+- Error responses in `apps/web/src/api.js` now flatten FastAPI validation arrays into readable messages.
+- No Windows binary was rebuilt; the installer remains unsigned until a certificate is issued.
+
 ## [2.0.0] — 2026-12-27
 
 ### Added — Roadmap 1.20–2.0 closure

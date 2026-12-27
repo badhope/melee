@@ -1,5 +1,6 @@
 # Status
 
+- v2.1.0 adds the multi-track model evaluation board: 7 deterministic tracks (Cybersecurity CTF, Web Coding, SQL, Data Analysis, Agent Tool Use, Math & Logic, Office Documents), 24 tasks, encrypted BYOK models, platform-executed `run-eval` jobs, read-only in-memory SQLite sandbox, public best-per-track leaderboard with overall coverage, and `eval.html` studio/board with capability radar. No LLM judge.
 - v2.0.0 closes roadmap 1.20–2.0: Windows CI + checksums + release handbook, mobile 3D touch/lifecycle + stage packs, event deep links + 1080×1920 vertical clips + Embed SDK v1, insights/doctor/redacted diagnostics, knockout/Swiss + concurrency caps + versioned lineups, shared media storage + restore drill + observability + load baseline, three-engine CI + visual/a11y/budget gates, role tokens + stage packs + venues + SHA256 reports; flagship Web Coding Arena (35 games total).
 **English** · [简体中文](zh-CN/STATUS.md)
 
@@ -14,6 +15,7 @@ What the project can do today, what depends on the environment, and what it deli
 - External episode import: finished Kaggle/TextArena replay, live snapshot push, idempotent `(source, episodeId)` keys, provenance/license display and import-vs-site statistics.
 - Standard chess PGN export and a watch-page download button; `kagglehub` dataset resolution; a home dashboard that renders imported-only libraries and a live-data hero preview.
 - BYOK OpenAI-compatible / Anthropic / Gemini endpoints, sampling parameters, streaming thoughts, per-player memory, token budgets, `{env:VAR}` references and real turn wall clocks.
+- Multi-track model evaluation board (v2.1.0): 7 tracks / 24 tasks (`eval-v1`, quick 14), deterministic verifiers with no LLM judge, per-run seeded CTF flags, read-only SQLite SQL sandbox, encrypted API-key registry with fingerprint display, SSRF checks, owner-scoped runs, `write_eval` role permission, public leaderboard (best per track; overall mean with missing tracks = 0) and bright editorial `eval.html` studio with live progress, per-task checks and Canvas capability radar; see [EVALUATION](EVALUATION.md).
 - HTTPAgent access: the platform sends trimmed observations and legal moves, never hidden information.
 - Compact `/scene` snapshot, chrome-free `/embed/{id}` page and a transparent `/overlay.html` browser source for OBS; cross-site framing is allow-listed by `MELEE_EMBED_ORIGINS`.
 - Coup table furnishings (1.19.4): larger per-seat cards on the felt with generated card backs (hidden cards only, no role leak) and role-patterned faces; five-card deck with golden ring and count, three-card discard pile, enlarged 3D coin stacks and a nine-card translucent holographic card ring rotating/bobbing in the main render loop (single InstancedMesh draw call, `specialSpinners`).
@@ -37,7 +39,7 @@ What the project can do today, what depends on the environment, and what it deli
 
 ## Deliberately out of scope
 
-- Platform-side model tooling: browsing, file access, sub-agents, multi-step tool loops. The caller's HTTPAgent owns that.
+- Platform-side model tooling for matches: browsing, file access, sub-agents, multi-step tool loops. The caller's HTTPAgent owns that. Evaluation tracks currently score single answers (plus read-only SQL); LLM-judge scoring and arbitrary code-execution sandboxes are deliberately not included.
 - Anonymous voting, site-wide Elo, multi-tenant accounts, billing, the full TextArena catalogue.
 - Multi-team season points, a generic open-ended hosting format, OIDC accounts.
 
@@ -55,5 +57,6 @@ Every gate and what it protects is explained in [QUALITY](QUALITY.md).
 - [Architecture](ARCHITECTURE.md)
 - [Fairness](FAIRNESS.md)
 - [Deploy](DEPLOY.md)
+- [Evaluation board](EVALUATION.md)
 - [Roadmap](ROADMAP.md)
 - [Changelog](../CHANGELOG.md)

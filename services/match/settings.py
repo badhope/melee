@@ -58,7 +58,7 @@ class Settings(BaseSettings):
 
     inline_worker: bool = True
     worker: bool = True
-    worker_kinds: str = "run-match,render-clip"
+    worker_kinds: str = "run-match,render-clip,run-eval"
     worker_interval: float = 0.5
     worker_lease: float = 180.0
     # 单进程里并发跑几个任务：一场慢比赛不该把后面新开的局全堵住。

@@ -1,0 +1,709 @@
+"""Persistence for the evaluation platform (BYOK models, runs, results, board)."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlsplit
+
+from ..db import connect as db_connect
+from ..db import ensure_schema
+from ..secrets import fingerprint
+from .catalog import TRACK_BY_ID, TRACK_ORDER
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS eval_models (
+  model_id       TEXT PRIMARY KEY,
+  owner          TEXT NOT NULL,
+  name           TEXT NOT NULL,
+  base_url       TEXT NOT NULL,
+  provider       TEXT NOT NULL,
+  model          TEXT NOT NULL,
+  protocol       TEXT NOT NULL DEFAULT 'openai',
+  api_key_enc    TEXT NOT NULL,
+  key_fingerprint TEXT NOT NULL DEFAULT '',
+  temperature    REAL NOT NULL DEFAULT 0.2,
+  max_tokens     INTEGER NOT NULL DEFAULT 4096,
+  price_input_per_mtok  REAL,
+  price_output_per_mtok REAL,
+  archived       INTEGER NOT NULL DEFAULT 0,
+  created_at     TEXT NOT NULL,
+  updated_at     TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_eval_models_owner ON eval_models (owner, archived);
+
+CREATE TABLE IF NOT EXISTS eval_runs (
+  run_id         TEXT PRIMARY KEY,
+  owner          TEXT NOT NULL,
+  model_id       TEXT NOT NULL,
+  model_key      TEXT NOT NULL,
+  model_name     TEXT NOT NULL,
+  provider       TEXT NOT NULL,
+  provider_model TEXT NOT NULL,
+  tracks         TEXT NOT NULL,
+  profile        TEXT NOT NULL,
+  seed           INTEGER NOT NULL,
+  suite_version  TEXT NOT NULL,
+  status         TEXT NOT NULL DEFAULT 'queued',
+  total_tasks    INTEGER NOT NULL DEFAULT 0,
+  completed_tasks INTEGER NOT NULL DEFAULT 0,
+  passed_tasks   INTEGER NOT NULL DEFAULT 0,
+  score          REAL NOT NULL DEFAULT 0,
+  max_score      REAL NOT NULL DEFAULT 0,
+  percent        REAL NOT NULL DEFAULT 0,
+  elapsed_ms     INTEGER,
+  input_tokens   INTEGER NOT NULL DEFAULT 0,
+  output_tokens  INTEGER NOT NULL DEFAULT 0,
+  cost_usd       REAL,
+  public         INTEGER NOT NULL DEFAULT 0,
+  published_at   TEXT,
+  error          TEXT,
+  snapshot       TEXT NOT NULL,
+  created_at     TEXT NOT NULL,
+  started_at     TEXT,
+  finished_at    TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_eval_runs_owner ON eval_runs (owner, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_eval_runs_public ON eval_runs (public, status);
+
+CREATE TABLE IF NOT EXISTS eval_results (
+  run_id         TEXT NOT NULL,
+  task_id        TEXT NOT NULL,
+  track          TEXT NOT NULL,
+  title          TEXT NOT NULL,
+  status         TEXT NOT NULL DEFAULT 'pending',
+  score          REAL NOT NULL DEFAULT 0,
+  max_score      REAL NOT NULL DEFAULT 1,
+  passed         INTEGER NOT NULL DEFAULT 0,
+  elapsed_ms     INTEGER,
+  prompt         TEXT NOT NULL DEFAULT '',
+  output         TEXT NOT NULL DEFAULT '',
+  check_json     TEXT NOT NULL DEFAULT '{}',
+  input_tokens   INTEGER,
+  output_tokens  INTEGER,
+  cost_usd       REAL,
+  error          TEXT,
+  created_at     TEXT NOT NULL,
+  updated_at     TEXT NOT NULL,
+  PRIMARY KEY (run_id, task_id)
+);
+CREATE INDEX IF NOT EXISTS idx_eval_results_run_track ON eval_results (run_id, track);
+"""
+
+
+class EvaluationStoreError(ValueError):
+    """Invalid evaluation state transition or lookup."""
+
+
+def utcnow() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _eid(prefix: str) -> str:
+    return f"{prefix}_{uuid.uuid4().hex[:12]}"
+
+
+def _provider_of(base_url: str) -> str:
+    try:
+        host = (urlsplit(base_url).hostname or "").lower()
+    except ValueError:
+        host = ""
+    if host in {"localhost", "127.0.0.1", "::1"}:
+        return "local-endpoint"
+    return host or "custom-endpoint"
+
+
+def connect_eval(db_path: str | Path) -> sqlite3.Connection:
+    conn = db_connect(str(db_path), timeout=15.0, rows=True)
+    ensure_schema(conn, db_path, SCHEMA, "eval")
+    return conn
+
+
+# ---------- models ----------
+
+
+def create_model(
+    db_path: str | Path,
+    *,
+    owner: str,
+    name: str,
+    base_url: str,
+    model: str,
+    protocol: str,
+    api_key_enc: str,
+    key_fingerprint: str,
+    temperature: float = 0.2,
+    max_tokens: int = 4096,
+    price_input_per_mtok: float | None = None,
+    price_output_per_mtok: float | None = None,
+) -> dict[str, Any]:
+    model_id = _eid("em")
+    now = utcnow()
+    provider = _provider_of(base_url)
+    conn = connect_eval(db_path)
+    try:
+        conn.execute(
+            "INSERT INTO eval_models (model_id, owner, name, base_url, provider, model, protocol, api_key_enc, "
+            "key_fingerprint, temperature, max_tokens, price_input_per_mtok, price_output_per_mtok, created_at, updated_at) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (
+                model_id,
+                owner,
+                name.strip(),
+                base_url.strip(),
+                provider,
+                model.strip(),
+                protocol,
+                api_key_enc,
+                key_fingerprint,
+                float(temperature),
+                int(max_tokens),
+                price_input_per_mtok,
+                price_output_per_mtok,
+                now,
+                now,
+            ),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    record = get_model_internal(db_path, model_id)
+    assert record is not None
+    return public_model(record)
+
+
+def model_key_for(base_url: str, model: str) -> str:
+    return f"{_provider_of(base_url)}|{model.strip()}"
+
+
+def public_model(row: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "modelId": row["model_id"],
+        "name": row["name"],
+        "baseUrl": row["base_url"],
+        "provider": row["provider"],
+        "model": row["model"],
+        "protocol": row["protocol"],
+        "temperature": row["temperature"],
+        "maxTokens": row["max_tokens"],
+        "priceInputPerMTok": row["price_input_per_mtok"],
+        "priceOutputPerMTok": row["price_output_per_mtok"],
+        "keyFingerprint": row["key_fingerprint"] or fingerprint(""),
+        "hasKey": True,
+        "createdAt": row["created_at"],
+        "updatedAt": row["updated_at"],
+    }
+
+
+def get_model_internal(db_path: str | Path, model_id: str) -> dict[str, Any] | None:
+    conn = connect_eval(db_path)
+    try:
+        row = conn.execute("SELECT * FROM eval_models WHERE model_id = ?", (model_id,)).fetchone()
+        return dict(row) if row is not None else None
+    finally:
+        conn.close()
+
+
+def list_models(db_path: str | Path, owner: str) -> list[dict[str, Any]]:
+    conn = connect_eval(db_path)
+    try:
+        rows = conn.execute(
+            "SELECT * FROM eval_models WHERE owner = ? AND archived = 0 ORDER BY created_at DESC",
+            (owner,),
+        ).fetchall()
+        return [public_model(dict(row)) for row in rows]
+    finally:
+        conn.close()
+
+
+def archive_model(db_path: str | Path, model_id: str, owner: str) -> bool:
+    conn = connect_eval(db_path)
+    try:
+        cursor = conn.execute(
+            "UPDATE eval_models SET archived = 1, updated_at = ? WHERE model_id = ? AND owner = ? AND archived = 0",
+            (utcnow(), model_id, owner),
+        )
+        conn.commit()
+        return cursor.rowcount > 0
+    finally:
+        conn.close()
+
+
+# ---------- runs ----------
+
+
+def create_run(
+    db_path: str | Path,
+    *,
+    owner: str,
+    model: dict[str, Any],
+    tasks: list[dict[str, Any]],
+    tracks: list[str],
+    profile: str,
+    seed: int,
+    suite_version: str,
+    public: bool = False,
+) -> dict[str, Any]:
+    if not tasks:
+        raise EvaluationStoreError("没有可执行的任务")
+    run_id = _eid("er")
+    now = utcnow()
+    max_score = sum(float(task.get("points", 1.0)) for task in tasks)
+    model_key = model_key_for(model["base_url"], model["model"])
+    conn = connect_eval(db_path)
+    try:
+        conn.execute(
+            "INSERT INTO eval_runs (run_id, owner, model_id, model_key, model_name, provider, provider_model, tracks, "
+            "profile, seed, suite_version, status, total_tasks, max_score, public, snapshot, created_at) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (
+                run_id,
+                owner,
+                model["model_id"],
+                model_key,
+                model["name"],
+                model["provider"],
+                model["model"],
+                json.dumps(tracks, ensure_ascii=False),
+                profile,
+                int(seed),
+                suite_version,
+                "queued",
+                len(tasks),
+                max_score,
+                1 if public else 0,
+                json.dumps(tasks, ensure_ascii=False),
+                now,
+            ),
+        )
+        for task in tasks:
+            conn.execute(
+                "INSERT INTO eval_results (run_id, task_id, track, title, status, max_score, prompt, created_at, updated_at) "
+                "VALUES (?,?,?,?,?,?,?,?,?)",
+                (
+                    run_id,
+                    task["id"],
+                    task["track"],
+                    task.get("title", task["id"]),
+                    "pending",
+                    float(task.get("points", 1.0)),
+                    str(task.get("prompt", ""))[:20_000],
+                    now,
+                    now,
+                ),
+            )
+        conn.commit()
+    finally:
+        conn.close()
+    return get_run_detail(db_path, run_id)
+
+
+def _run_public(row: sqlite3.Row | dict[str, Any]) -> dict[str, Any]:
+    data = dict(row)
+    total = int(data["total_tasks"]) or 0
+    completed = int(data["completed_tasks"]) or 0
+    try:
+        tracks = json.loads(data["tracks"] or "[]")
+    except json.JSONDecodeError:
+        tracks = []
+    return {
+        "runId": data["run_id"],
+        "modelId": data["model_id"],
+        "modelKey": data["model_key"],
+        "modelName": data["model_name"],
+        "provider": data["provider"],
+        "model": data["provider_model"],
+        "tracks": tracks,
+        "profile": data["profile"],
+        "seed": data["seed"],
+        "suiteVersion": data["suite_version"],
+        "status": data["status"],
+        "totalTasks": total,
+        "completedTasks": completed,
+        "passedTasks": int(data["passed_tasks"] or 0),
+        "score": round(float(data["score"] or 0), 4),
+        "maxScore": round(float(data["max_score"] or 0), 4),
+        "percent": round(float(data["percent"] or 0), 2),
+        "progress": round(completed / total, 4) if total else 0.0,
+        "elapsedMs": data["elapsed_ms"],
+        "inputTokens": int(data["input_tokens"] or 0),
+        "outputTokens": int(data["output_tokens"] or 0),
+        "costUsd": data["cost_usd"],
+        "public": bool(data["public"]),
+        "publishedAt": data["published_at"],
+        "error": data["error"],
+        "createdAt": data["created_at"],
+        "startedAt": data["started_at"],
+        "finishedAt": data["finished_at"],
+    }
+
+
+def _result_public(row: sqlite3.Row | dict[str, Any]) -> dict[str, Any]:
+    data = dict(row)
+    try:
+        check = json.loads(data.get("check_json") or "{}")
+    except json.JSONDecodeError:
+        check = {}
+    return {
+        "taskId": data["task_id"],
+        "track": data["track"],
+        "title": data["title"],
+        "status": data["status"],
+        "score": round(float(data["score"] or 0), 4),
+        "maxScore": round(float(data["max_score"] or 0), 4),
+        "passed": bool(data["passed"]),
+        "elapsedMs": data["elapsed_ms"],
+        "prompt": data["prompt"],
+        "output": data["output"],
+        "checks": (check.get("checks") if isinstance(check, dict) else None) or [],
+        "detail": (check.get("detail") if isinstance(check, dict) else None) or "",
+        "inputTokens": data.get("input_tokens"),
+        "outputTokens": data.get("output_tokens"),
+        "costUsd": data.get("cost_usd"),
+        "error": data["error"],
+        "updatedAt": data["updated_at"],
+    }
+
+
+def _tracks_summary(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    bucket: dict[str, dict[str, Any]] = {}
+    for item in results:
+        track = item["track"]
+        entry = bucket.setdefault(
+            track,
+            {"track": track, "total": 0, "completed": 0, "passed": 0, "score": 0.0, "maxScore": 0.0},
+        )
+        entry["total"] += 1
+        if item["status"] in {"done", "error"}:
+            entry["completed"] += 1
+        if item["passed"]:
+            entry["passed"] += 1
+        entry["score"] += float(item["score"] or 0)
+        entry["maxScore"] += float(item["maxScore"] or 0)
+    out: list[dict[str, Any]] = []
+    for track in TRACK_ORDER:
+        if track not in bucket:
+            continue
+        entry = bucket[track]
+        entry["score"] = round(entry["score"], 4)
+        entry["maxScore"] = round(entry["maxScore"], 4)
+        entry["percent"] = round(entry["score"] / entry["maxScore"] * 100, 2) if entry["maxScore"] else 0.0
+        entry["name"] = TRACK_BY_ID[track]["name"]
+        entry["nameEn"] = TRACK_BY_ID[track]["nameEn"]
+        out.append(entry)
+    return out
+
+
+def get_run_internal(db_path: str | Path, run_id: str) -> dict[str, Any] | None:
+    conn = connect_eval(db_path)
+    try:
+        row = conn.execute("SELECT * FROM eval_runs WHERE run_id = ?", (run_id,)).fetchone()
+        return dict(row) if row is not None else None
+    finally:
+        conn.close()
+
+
+def get_run_snapshot(db_path: str | Path, run_id: str) -> list[dict[str, Any]]:
+    row = get_run_internal(db_path, run_id)
+    if row is None:
+        return []
+    try:
+        data = json.loads(row.get("snapshot") or "[]")
+    except json.JSONDecodeError:
+        return []
+    return data if isinstance(data, list) else []
+
+
+def get_run_detail(db_path: str | Path, run_id: str) -> dict[str, Any] | None:
+    conn = connect_eval(db_path)
+    try:
+        row = conn.execute("SELECT * FROM eval_runs WHERE run_id = ?", (run_id,)).fetchone()
+        if row is None:
+            return None
+        run = _run_public(row)
+        results = [
+            _result_public(item)
+            for item in conn.execute(
+                "SELECT * FROM eval_results WHERE run_id = ? ORDER BY rowid ASC", (run_id,)
+            ).fetchall()
+        ]
+    finally:
+        conn.close()
+    run["results"] = results
+    run["tracksSummary"] = _tracks_summary(results)
+    return run
+
+
+def list_runs(db_path: str | Path, owner: str | None = None, *, limit: int = 50) -> list[dict[str, Any]]:
+    conn = connect_eval(db_path)
+    try:
+        if owner is None:
+            rows = conn.execute(
+                "SELECT * FROM eval_runs ORDER BY created_at DESC, rowid DESC LIMIT ?", (limit,)
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT * FROM eval_runs WHERE owner = ? ORDER BY created_at DESC, rowid DESC LIMIT ?",
+                (owner, limit),
+            ).fetchall()
+        return [_run_public(row) for row in rows]
+    finally:
+        conn.close()
+
+
+def mark_run_running(db_path: str | Path, run_id: str) -> None:
+    conn = connect_eval(db_path)
+    try:
+        conn.execute(
+            "UPDATE eval_runs SET status = 'running', started_at = COALESCE(started_at, ?), error = NULL WHERE run_id = ?",
+            (utcnow(), run_id),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def save_result(
+    db_path: str | Path,
+    run_id: str,
+    task_id: str,
+    *,
+    status: str,
+    score: float = 0.0,
+    passed: bool = False,
+    elapsed_ms: int | None = None,
+    output: str = "",
+    check: dict[str, Any] | None = None,
+    input_tokens: int | None = None,
+    output_tokens: int | None = None,
+    cost_usd: float | None = None,
+    error: str | None = None,
+) -> None:
+    """Persist one task outcome and atomically refresh run aggregates."""
+    conn = connect_eval(db_path)
+    try:
+        now = utcnow()
+        conn.execute(
+            "UPDATE eval_results SET status = ?, score = ?, passed = ?, elapsed_ms = ?, output = ?, check_json = ?, "
+            "input_tokens = ?, output_tokens = ?, cost_usd = ?, error = ?, updated_at = ? WHERE run_id = ? AND task_id = ?",
+            (
+                status,
+                round(float(score), 4),
+                1 if passed else 0,
+                elapsed_ms,
+                (output or "")[:30_000],
+                json.dumps(check or {}, ensure_ascii=False),
+                input_tokens,
+                output_tokens,
+                cost_usd,
+                error,
+                now,
+                run_id,
+                task_id,
+            ),
+        )
+        agg = conn.execute(
+            "SELECT COUNT(*) AS total, "
+            "SUM(CASE WHEN status IN ('done','error') THEN 1 ELSE 0 END) AS completed, "
+            "SUM(CASE WHEN passed = 1 THEN 1 ELSE 0 END) AS passed, "
+            "COALESCE(SUM(score), 0) AS score, "
+            "COALESCE(SUM(input_tokens), 0) AS input_tokens, "
+            "COALESCE(SUM(output_tokens), 0) AS output_tokens, "
+            "CASE WHEN COUNT(cost_usd) > 0 THEN SUM(cost_usd) ELSE NULL END AS cost_usd, "
+            "SUM(elapsed_ms) AS elapsed_ms "
+            "FROM eval_results WHERE run_id = ?",
+            (run_id,),
+        ).fetchone()
+        max_row = conn.execute("SELECT max_score FROM eval_runs WHERE run_id = ?", (run_id,)).fetchone()
+        max_score = float(max_row["max_score"] or 0) if max_row is not None else 0.0
+        score_value = float(agg["score"] or 0)
+        conn.execute(
+            "UPDATE eval_runs SET completed_tasks = ?, passed_tasks = ?, score = ?, percent = ?, "
+            "input_tokens = ?, output_tokens = ?, cost_usd = ?, elapsed_ms = ? WHERE run_id = ?",
+            (
+                int(agg["completed"] or 0),
+                int(agg["passed"] or 0),
+                score_value,
+                round(score_value / max_score * 100, 2) if max_score else 0.0,
+                int(agg["input_tokens"] or 0),
+                int(agg["output_tokens"] or 0),
+                agg["cost_usd"],
+                int(agg["elapsed_ms"] or 0),
+                run_id,
+            ),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def finish_run(db_path: str | Path, run_id: str, *, error: str | None = None) -> None:
+    conn = connect_eval(db_path)
+    try:
+        row = conn.execute("SELECT started_at, elapsed_ms FROM eval_runs WHERE run_id = ?", (run_id,)).fetchone()
+        now = utcnow()
+        total_elapsed = None
+        if row is not None and row["started_at"]:
+            try:
+                started = datetime.strptime(row["started_at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+                total_elapsed = int((datetime.now(timezone.utc) - started).total_seconds() * 1000)
+            except ValueError:
+                total_elapsed = row["elapsed_ms"]
+        conn.execute(
+            "UPDATE eval_runs SET status = ?, error = ?, finished_at = ?, elapsed_ms = COALESCE(?, elapsed_ms) WHERE run_id = ?",
+            ("failed" if error else "completed", error[:2000] if error else None, now, total_elapsed, run_id),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def fail_run(db_path: str | Path, run_id: str, error: str) -> None:
+    finish_run(db_path, run_id, error=error[:2000] or "评测失败")
+
+
+def publish_run(db_path: str | Path, run_id: str, owner: str) -> dict[str, Any]:
+    conn = connect_eval(db_path)
+    try:
+        row = conn.execute("SELECT * FROM eval_runs WHERE run_id = ? AND owner = ?", (run_id, owner)).fetchone()
+        if row is None:
+            raise EvaluationStoreError("评测记录不存在")
+        if row["status"] != "completed":
+            raise EvaluationStoreError("只有已完成的评测才能发布到榜单")
+        conn.execute(
+            "UPDATE eval_runs SET public = 1, published_at = COALESCE(published_at, ?) WHERE run_id = ?",
+            (utcnow(), run_id),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    detail = get_run_detail(db_path, run_id)
+    assert detail is not None
+    return detail
+
+
+# ---------- leaderboard ----------
+
+
+def leaderboard(db_path: str | Path, *, track: str | None = None, limit: int = 50) -> dict[str, Any]:
+    """Aggregate public completed runs: best score per model per track."""
+    limit = max(1, min(int(limit), 200))
+    conn = connect_eval(db_path)
+    try:
+        rows = conn.execute(
+            "SELECT * FROM eval_runs WHERE public = 1 AND status = 'completed' ORDER BY finished_at ASC, rowid ASC"
+        ).fetchall()
+        runs: dict[str, dict[str, Any]] = {}
+        for row in rows:
+            data = dict(row)
+            runs[data["run_id"]] = data
+        track_rows = conn.execute(
+            "SELECT run_id, track, COUNT(*) AS total, "
+            "SUM(CASE WHEN passed = 1 THEN 1 ELSE 0 END) AS passed, "
+            "COALESCE(SUM(score), 0) AS score, COALESCE(SUM(max_score), 0) AS max_score, "
+            "SUM(elapsed_ms) AS elapsed_ms, "
+            "CASE WHEN COUNT(cost_usd) > 0 THEN SUM(cost_usd) ELSE NULL END AS cost_usd "
+            "FROM eval_results GROUP BY run_id, track"
+        ).fetchall()
+    finally:
+        conn.close()
+
+    # modelKey -> track -> best run record
+    best: dict[str, dict[str, dict[str, Any]]] = {}
+    models: dict[str, dict[str, Any]] = {}
+    for item in track_rows:
+        data = dict(item)
+        run = runs.get(data["run_id"])
+        if run is None:
+            continue
+        track_id = data["track"]
+        if track_id not in TRACK_BY_ID:
+            continue
+        max_score = float(data["max_score"] or 0)
+        percent = round(float(data["score"] or 0) / max_score * 100, 2) if max_score else 0.0
+        model_key = run["model_key"]
+        models[model_key] = {
+            "modelKey": model_key,
+            "name": run["model_name"],
+            "provider": run["provider"],
+            "model": run["provider_model"],
+            "lastRunAt": run["finished_at"],
+        }
+        entry = {
+            "score": percent,
+            "passed": int(data["passed"] or 0),
+            "total": int(data["total"] or 0),
+            "elapsedMs": int(data["elapsed_ms"] or 0),
+            "costUsd": data["cost_usd"],
+            "finishedAt": run["finished_at"],
+            "runId": run["run_id"],
+        }
+        bucket = best.setdefault(model_key, {})
+        previous = bucket.get(track_id)
+        if previous is None or entry["score"] >= previous["score"]:
+            attempts = (previous or {}).get("attempts", 0) + 1
+            entry["attempts"] = attempts
+            bucket[track_id] = entry
+        else:
+            previous["attempts"] = previous.get("attempts", 1) + 1
+        # latest display metadata
+        if run["finished_at"] and run["finished_at"] >= models[model_key]["lastRunAt"]:
+            models[model_key].update({"name": run["model_name"], "provider": run["provider"], "model": run["provider_model"], "lastRunAt": run["finished_at"]})
+
+    entries: list[dict[str, Any]] = []
+    for model_key, meta in models.items():
+        track_map = best.get(model_key, {})
+        if track is not None and track not in track_map:
+            continue
+        overall = round(sum(float(track_map.get(tid, {}).get("score", 0.0)) for tid in TRACK_ORDER) / len(TRACK_ORDER), 2)
+        best_times = [int(value["elapsedMs"]) for value in track_map.values() if value.get("elapsedMs") is not None]
+        costs = [float(value["costUsd"]) for value in track_map.values() if value.get("costUsd") is not None]
+        entry = {
+            "rank": 0,
+            "modelKey": model_key,
+            "name": meta["name"],
+            "provider": meta["provider"],
+            "model": meta["model"],
+            "overallScore": overall,
+            "tracksCovered": len(track_map),
+            "trackCount": len(TRACK_ORDER),
+            "score": float(track_map.get(track, {}).get("score", 0.0)) if track else overall,
+            "runs": len({value["runId"] for value in track_map.values()}),
+            "bestElapsedMs": min(best_times) if best_times else None,
+            "bestCostUsd": min(costs) if costs else None,
+            "lastRunAt": meta["lastRunAt"],
+            "tracks": track_map,
+        }
+        entries.append(entry)
+
+    def sort_key(item: dict[str, Any]) -> tuple:
+        return (
+            -float(item["score"]),
+            -int(item["tracksCovered"]),
+            float(item["bestCostUsd"]) if item.get("bestCostUsd") is not None else float("inf"),
+            float(item["bestElapsedMs"]) if item.get("bestElapsedMs") is not None else float("inf"),
+            item["name"],
+        )
+
+    entries.sort(key=sort_key)
+    entries = entries[:limit]
+    for index, entry in enumerate(entries, start=1):
+        entry["rank"] = index
+    return {
+        "track": track or "all",
+        "trackCount": len(TRACK_ORDER),
+        "entries": entries,
+        "totalModels": len(entries),
+        "generatedAt": utcnow(),
+    }
+
+
+def published_run_for(db_path: str | Path, run_id: str) -> dict[str, Any] | None:
+    row = get_run_internal(db_path, run_id)
+    if row is None:
+        return None
+    return row

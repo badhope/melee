@@ -39,9 +39,9 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
     "admin": {"*"},
     "director": {
         "read", "render", "director", "write_season", "write_lineup",
-        "write_stage", "write_venue", "read_ops", "report",
+        "write_stage", "write_venue", "read_ops", "report", "write_eval",
     },
-    "coach": {"read", "coach", "write_lineup"},
+    "coach": {"read", "coach", "write_lineup", "write_eval"},
     "viewer": {"read"},
 }
 PROFILE_PERMISSION: dict[str, str] = {
@@ -55,6 +55,7 @@ PROFILE_PERMISSION: dict[str, str] = {
     "write_venue": "write_venue",
     "director": "director",
     "read_ops": "read_ops",
+    "write_eval": "write_eval",
 }
 
 

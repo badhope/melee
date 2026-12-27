@@ -161,6 +161,19 @@ These are decisions, not backlog. Re-adding them needs a new rationale.
 
 ## Released
 
+### 2.1.0 — 2026-12-27
+
+**Multi-track model evaluation board with encrypted BYOK studio.**
+
+| Item | Acceptance | Result |
+|---|---|---|
+| Tracks & tasks | 7 deterministic tracks with objective verifiers and no LLM judge | 24 tasks (`eval-v1`; quick 14): 6 CTF, 3 Web, 3 SQL, 3 Data, 3 Agent, 3 Math, 3 Office; prompts public, verifiers hidden server-side |
+| Execution & scoring | Platform executes submitted models; answers verifier-scored | `run-eval` worker job, in-memory read-only SQLite sandbox, fractional Web HTML score, numeric/JSON/CSV rules; flags regenerated per seed |
+| BYOK & isolation | Keys encrypted and never exposed; no self-reported scores | Fernet-encrypted at rest, fingerprint only, redacted errors, SSRF guard on register + call, owner-scoped models/runs, `write_eval` role matrix |
+| Leaderboard | Public best-per-track + overall with coverage | Best public completed run per track; overall mean across 7 tracks (missing=0); coverage/attempts/cost/latency tags; no owner/base URL leak |
+| UI | Bright editorial page, live progress, radar, bilingual, mobile | `eval.html` + `eval.css` + `src/eval.js`, verified against a local fake OpenAI server (3 models, 14-task quick runs, 97.5/57.1/28.6 board), zero page errors, mobile overflow 0, a11y 9 pages |
+| Gate | Full suite green and docs synced | See the 2.1.0 row in PROJECT-BASELINE |
+
 ### 2.0.0 — 2026-12-27
 
 **Roadmap 1.20–2.0 closed and Web Coding Arena shipped.**

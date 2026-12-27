@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from _harness import launch_browser, start_server, stop_process, wait_health  # noqa: E402
 
-PAGES = ["index.html", "watch.html", "season.html", "recap.html", "director.html", "admin.html", "venues.html", "webcoding.html"]
+PAGES = ["index.html", "watch.html", "season.html", "recap.html", "director.html", "admin.html", "venues.html", "webcoding.html", "eval.html"]
 
 
 def _get(base: str, path: str):

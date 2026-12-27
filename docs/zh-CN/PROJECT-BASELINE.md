@@ -2,7 +2,7 @@
 
 > 这是全团队唯一的信息锚点。基线版本以远程 `main` 已发布的提交为准；工作树里的未提交改动只能标为“进行中”，不能写成已交付。
 >
-> 远端基线：tag `v2.0.0`（路线图 1.20–2.0 全部交付 + Web Coding Arena 同题异构大赛；发布提交以 tag 为准，精确 hash 以 `git rev-parse v2.0.0` 为准）
+> 远端基线：tag `v2.1.0`（多赛道模型评测榜 + BYOK 工作台；发布提交以 tag 为准，精确 hash 以 `git rev-parse v2.1.0` 为准）
 > 基线日期：2026-12-27
 > 维护规则：每次发版同时更新本文件、`CHANGELOG.md` 与 `services/match/version.py`；三处版本必须一致。
 
@@ -11,8 +11,8 @@
 | 项 | 当前值 | 说明 |
 |---|---|---|
 | 产品定位 | AI 原生可视化对抗观赛平台 | 不做“谁更强”的排行榜，核心是“这一局发生了什么、为什么、教练能否改变” |
-| 已发布版本 | `2.0.0` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v2.0.0` 已同步；路线图 1.20–2.0 全部交付：发布可信（Windows CI/校验和/手册）、移动端 3D 触控与生命周期、精确事件深链 + 1080×1920 竖屏短片 + Embed SDK v1、洞察/doctor/脱敏诊断、淘汰赛/瑞士轮/并发上限/版本化阵容、共享媒体存储/恢复演练/可观测包/压测基线、三内核 CI/视觉回归/无障碍/前端预算、分角色令牌/场地多桌/舞台包/SHA256 可审计报告；并新增旗舰 Web Coding Arena（同题异构、2–4 个模型、沙箱预览、3D 演播台、独立亮色赛场、四维确定性评分），共 35 个赛制（含 TextArena）。未重打 Windows 二进制，安装包仍未签名 |
-| 工作树状态 | clean | 2.0.0 发布后工作树 clean |
+| 已发布版本 | `2.1.0` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v2.1.0` 已同步。在 2.0.0 全部能力（路线图 1.20–2.0 + Web Coding Arena，35 个赛制）之上新增多赛道模型评测榜：7 个确定性赛道（网络安全 CTF、Web Coding、SQL、数据分析、Agent 工具调用、数学与逻辑、办公文档）、24 道题（`eval-v1`，快速档 14）、无 LLM 裁判、CTF flag 按 seed 重新生成、只读内存 SQLite 沙箱、Fernet 加密 BYOK 模型登记（只回指纹、SSRF 校验、owner 隔离、`write_eval` 权限）、持久队列 `run-eval` 平台实际执行、公开每赛道最佳与全能分（未测赛道按 0 计）榜单、`eval.html` 亮色编辑版工作台 + Canvas 能力雷达。未重打 Windows 二进制，安装包仍未签名 |
+| 工作树状态 | clean | 2.1.0 发布后工作树 clean |
 | 运行时 | Python 3.12 / FastAPI / SQLite / SSE | 单进程可跑；Windows 安装包与 Linux 服务共用一套代码 |
 | 前端 | 零构建静态页 + REST/SSE | `apps/web/` 直接挂服务根路径，无 npm 运行时依赖 |
 | 事件真相 | append-only 事件日志 | 直播、回放、战报、导播、OBS、嵌入页共用同一份事件流 |
@@ -24,6 +24,7 @@
 | 1.19.1 门禁 | 1504 passed / 1 skipped | 行覆盖 92.64%、分支 85.39%；审计 49/49（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0（34 个赛制）、韧性 15/0、前端 54/54；ruff/bandit/许可证/契约/CVE/Docker 通过 |
 | 1.19.2 门禁 | 1509 passed / 1 skipped | 行覆盖 92.64%、分支 85.39%；审计 49/49（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0（34 个赛制）、韧性 15/0、前端 54/54；ruff/bandit/许可证/契约/CVE/Docker 通过 |
 | 1.19.3 门禁 | 1509 passed / 1 skipped | 行覆盖 92.64%、分支 85.39%；审计 49/49（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0（34 个赛制）、韧性 15/0、前端 54/54；ruff/bandit/许可证/契约/CVE/Docker 通过 |
+| 2.1.0 门禁 | 1571 passed / 1 skipped | 行覆盖率 93.35%、分支覆盖率 86.28%；UI 审计 49/49（Chromium；本机未装 Firefox/WebKit，记为 SKIP）、对比度 26/26、i18n 20/0、无障碍 9 页 0 问题、前端 gzip 体积 240.9/720 KiB、外部验收 38/0（35 个赛制）、复杂场景韧性 15/0、前端单测 54/54、视觉回归零差异；ruff/bandit/licenses/contract/CVE/Docker/installer 全过；ALL GREEN |
 | 2.0.0 门禁 | 1555 passed / 1 skipped | 行覆盖率 92.91%、分支覆盖率 85.73%；UI 审计 49/49（Chromium；本机未装 Firefox/WebKit，记为 SKIP）、对比度 26/26、i18n 20/0、无障碍 8 页 0 问题、前端 gzip 体积 221.8/720 KiB、外部验收 38/0（35 个赛制）、复杂场景韧性 15/0、前端单测 54/54、视觉回归零差异；ruff/bandit/licenses/contract/CVE/Docker/installer 全过；ALL GREEN |
 | 1.19.4 门禁 | 1510 passed / 1 skipped | 行覆盖率 92.64%、分支覆盖率 85.39%；UI 审计 49/49（Chromium；本机未装 Firefox/WebKit，记为 SKIP）、对比度 26/26、i18n 20/0、外部验收 38/0（34 个游戏）、复杂场景韧性 15/0、前端单测 54/54；ruff/bandit/licenses/contract/CVE/Docker 全过 |
 | 1.18.0 门禁 | 1463 passed / 1 skipped | 行覆盖 92.48%、分支 85.19%；审计 49/49（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0（33 个赛制）、韧性 15/0、前端 53/53；ruff/bandit/许可证/契约/CVE/Docker 通过 |
@@ -53,7 +54,16 @@
 
 ## 二、已交付功能清单
 
-以远程 `v1.14.0` 为准。
+以远程 `v2.1.0` 为准。
+
+### 2.0.1 模型评测榜（2.1.0）
+
+- 7 个确定性赛道 / 24 题（`eval-v1`；快速 14 题 = 每赛道 2 题）：`cyber`（6 题离线只读 CTF，flag 按 seed 生成）、`web`（3 题单文件 HTML，`score_submission` 四维 0–40 分，≥24 通过、按比例给分）、`sql`（3 题单语句，只读内存 SQLite + authorizer + VM 步数/行数限制）、`data`（3 题 CSV/JSON 数值）、`agent`（3 题工具名+参数 JSON）、`math`（3 题数值/文本）、`office`（3 题预算 CSV/公式/行动项）。题面公开、验证器与标准答案只在服务端运行快照中。
+- BYOK：`/eval/models` 加密保存（Fernet `MELEE_SECRET_KEY`）、指纹展示、测试探活；登记与调用前 SSRF 校验；owner 隔离、`write_eval` 授予 admin/director/coach、viewer 只读；队列 payload 只含 `runId`。
+- 平台执行：`run-eval` 持久队列（默认 `MELEE_WORKER_KINDS` 含 `run-eval`），逐题更新进度/结果（重试幂等），记录 token/费用/耗时与最多 30k 字符输出。
+- 公开榜单：`GET /eval/leaderboard` 只统计平台执行且公开的完成评测；每赛道取最佳（attempts 计数）；全能分 = 7 赛道均值，未测按 0；展示覆盖/费用/耗时，不泄露 owner/base URL。
+- 前端：`eval.html` / `eval.css` / `src/eval.js`，亮色编辑版，榜单 + 评测工作台 + 能力雷达，双语，移动端无溢出；共享/静态导航加入评测榜入口；无障碍审计 9 页。
+- 文档：`docs/EVALUATION.md` / `docs/zh-CN/EVALUATION.md`；测试：`services/match/tests/test_evaluation.py`（9 项覆盖内核、API、角色隔离与前端契约）。
 
 ### 2.0 品牌与仓库门面（1.11.0）
 

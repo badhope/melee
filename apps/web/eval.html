@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/svg+xml" href="./favicon.svg">
+<title>Evaluation Board · melee</title>
+<script src="./src/theme-boot.js"></script>
+<link rel="stylesheet" href="./src/theme.css">
+<link rel="stylesheet" href="./eval.css">
+</head>
+<body>
+<a class="skip-link" href="#main" data-i18n="nav.skip">Skip to main content</a>
+<main id="main" class="evMain">
+  <section class="evHero" aria-labelledby="evTitle">
+    <div class="evHeroCopy">
+      <p class="evKicker" data-i18n="eval.kicker">BENCHMARK BOARD · BRING YOUR OWN MODEL · DETERMINISTIC VERIFIERS</p>
+      <h1 id="evTitle" data-i18n="eval.title">AI Capability Evaluation</h1>
+      <p class="evSub" data-i18n="eval.sub">Run the same tasks across models, grade every answer with deterministic verifiers, and compare capability profiles on a public, platform-executed leaderboard.</p>
+      <div class="evHeroTags">
+        <span data-i18n="eval.tagDeterministic">No LLM judge</span>
+        <span data-i18n="eval.tagPlatformRun">Platform-executed</span>
+        <span data-i18n="eval.tagByok">Encrypted BYOK</span>
+      </div>
+    </div>
+    <div class="evKpis" aria-label="Evaluation overview">
+      <div class="evKpi"><span data-i18n="eval.kpiModels">Public models</span><b id="evKpiModels">—</b></div>
+      <div class="evKpi"><span data-i18n="eval.kpiRuns">My runs</span><b id="evKpiRuns">—</b></div>
+      <div class="evKpi"><span data-i18n="eval.kpiTracks">Tracks</span><b id="evKpiTracks">—</b></div>
+      <div class="evKpi"><span data-i18n="eval.kpiTasks">Tasks</span><b id="evKpiTasks">—</b></div>
+    </div>
+  </section>
+
+  <div class="evTabs" role="tablist" aria-label="Evaluation views">
+    <button id="evTabBoard" class="evTab on" type="button" role="tab" aria-selected="true" aria-controls="evPanelBoard" data-i18n="eval.tabBoard">Leaderboard</button>
+    <button id="evTabStudio" class="evTab" type="button" role="tab" aria-selected="false" aria-controls="evPanelStudio" data-i18n="eval.tabStudio">Eval studio</button>
+    <span class="evTabSpacer"></span>
+    <span id="evRoleHint" class="evRoleHint" role="status"></span>
+  </div>
+
+  <section id="evPanelBoard" class="evPanel" role="tabpanel" aria-labelledby="evTabBoard">
+    <div class="evSectionHead">
+      <div>
+        <p class="evEyebrow" data-i18n="eval.boardEyebrow">CAPABILITY BOARD</p>
+        <h2 data-i18n="eval.boardTitle">Which model is strongest where?</h2>
+      </div>
+      <div class="evBoardActions">
+        <div id="evTrackChips" class="evChips" role="group" aria-label="Track filter"></div>
+        <button id="evBoardRefresh" class="evBtn ghost" type="button" data-i18n="eval.refresh">Refresh</button>
+      </div>
+    </div>
+    <p class="evNote" data-i18n="eval.boardNote">Overall score is the mean of the best score on each of the 7 tracks; untested tracks count as 0. Public entries are runs executed on the platform with your own encrypted API key.</p>
+    <div class="evBoardLayout">
+      <div id="evBoardList" class="evBoardList" aria-live="polite"></div>
+      <aside id="evProfile" class="evProfile" aria-live="polite">
+        <div class="evProfileEmpty" data-i18n="eval.profileEmpty">Run or publish an evaluation to see the capability profile.</div>
+      </aside>
+    </div>
+  </section>
+
+  <section id="evPanelStudio" class="evPanel" role="tabpanel" aria-labelledby="evTabStudio" hidden>
+    <div class="evStudioGrid">
+      <div class="evCol">
+        <section class="evCard" aria-labelledby="evModelHeading">
+          <div class="evCardHead">
+            <div><p class="evStep">01</p><h2 id="evModelHeading" data-i18n="eval.modelTitle">Connect a model</h2></div>
+            <span class="evBadge" data-i18n="eval.byokBadge">BYOK</span>
+          </div>
+          <p class="evCardHint" data-i18n="eval.modelHint">The API key is encrypted at rest with MELEE_SECRET_KEY, never shown again, and only decrypted inside the evaluation worker. OpenAI-compatible, Anthropic and Gemini protocols are supported.</p>
+          <div id="evModelList" class="evModelList"></div>
+          <details id="evAddModel" class="evAddModel">
+            <summary data-i18n="eval.addModel">+ Add a model endpoint</summary>
+            <form id="evModelForm" class="evForm" autocomplete="off">
+              <div class="evField"><label for="evName" data-i18n="eval.fieldName">Display name</label><input id="evName" name="name" required maxlength="80" data-i18n-attr="placeholder:eval.fieldNamePh" placeholder="e.g. My Qwen 72B"></div>
+              <div class="evField"><label for="evBaseUrl" data-i18n="eval.fieldBaseUrl">Base URL</label><input id="evBaseUrl" name="baseUrl" required maxlength="500" placeholder="https://api.example.com/v1"></div>
+              <div class="evField"><label for="evModelId" data-i18n="eval.fieldModel">Model ID</label><input id="evModelId" name="model" required maxlength="200" placeholder="model-name"></div>
+              <div class="evField two">
+                <div><label for="evProtocol" data-i18n="eval.fieldProtocol">Protocol</label>
+                  <select id="evProtocol" name="protocol"><option value="openai">OpenAI compatible</option><option value="anthropic">Anthropic</option><option value="gemini">Gemini</option></select>
+                </div>
+                <div><label for="evApiKey" data-i18n="eval.fieldApiKey">API key</label><input id="evApiKey" name="apiKey" type="password" required maxlength="500" autocomplete="new-password" placeholder="sk-..."></div>
+              </div>
+              <div class="evField three">
+                <div><label for="evTemp" data-i18n="eval.fieldTemp">Temperature</label><input id="evTemp" type="number" min="0" max="2" step="0.1" value="0.2"></div>
+                <div><label for="evMaxTokens" data-i18n="eval.fieldMaxTokens">Max tokens</label><input id="evMaxTokens" type="number" min="64" max="16000" step="64" value="4096"></div>
+                <div><label for="evPriceIn" data-i18n="eval.fieldPriceIn">Input $/MTok</label><input id="evPriceIn" type="number" min="0" step="0.01" placeholder="optional"></div>
+                <div><label for="evPriceOut" data-i18n="eval.fieldPriceOut">Output $/MTok</label><input id="evPriceOut" type="number" min="0" step="0.01" placeholder="optional"></div>
+              </div>
+              <div class="evFormActions">
+                <button id="evSaveModel" class="evBtn primary" type="submit" data-i18n="eval.saveModel">Save encrypted model</button>
+                <span id="evModelStatus" class="evStatusLine" role="status"></span>
+              </div>
+            </form>
+          </details>
+        </section>
+
+        <section class="evCard" aria-labelledby="evRunHeading">
+          <div class="evCardHead">
+            <div><p class="evStep">02</p><h2 id="evRunHeading" data-i18n="eval.pickTitle">Choose tracks &amp; start</h2></div>
+            <span class="evBadge" data-i18n="eval.noJudgeBadge">0 judges</span>
+          </div>
+          <div id="evTrackPick" class="evPickGrid" role="group" aria-label="Tracks to evaluate"></div>
+          <div class="evForm two">
+            <div class="evField">
+              <label for="evSuiteProfile" data-i18n="eval.profileLabel">Suite depth</label>
+              <select id="evSuiteProfile">
+                <option value="quick" data-i18n="eval.profileQuick">Quick — 2 tasks per track</option>
+                <option value="full" data-i18n="eval.profileFull">Full — all tasks</option>
+              </select>
+            </div>
+            <div class="evField"><label for="evSeed" data-i18n="eval.seedLabel">Seed (optional)</label><input id="evSeed" type="number" min="0" max="2147483647" placeholder="random"></div>
+          </div>
+          <label class="evCheck"><input id="evPublish" type="checkbox" checked><span data-i18n="eval.publishCheck">Submit to the public leaderboard when finished</span></label>
+          <div class="evStartRow">
+            <span id="evPlanHint" class="evPlanHint"></span>
+            <button id="evStart" class="evBtn primary big" type="button" data-i18n="eval.startRun">Start evaluation</button>
+          </div>
+          <p id="evStartStatus" class="evStatusLine" role="status"></p>
+        </section>
+      </div>
+
+      <div class="evCol">
+        <section class="evCard" aria-labelledby="evLiveHeading">
+          <div class="evCardHead">
+            <div><p class="evStep">03</p><h2 id="evLiveHeading" data-i18n="eval.liveTitle">Live run &amp; results</h2></div>
+            <button id="evRefreshRun" class="evBtn ghost sm" type="button" data-i18n="eval.refresh">Refresh</button>
+          </div>
+          <div id="evRunSummary" class="evRunSummary" aria-live="polite"></div>
+          <div id="evRunResults" class="evResults"></div>
+        </section>
+        <section class="evCard" aria-labelledby="evMyRunsHeading">
+          <div class="evCardHead">
+            <div><p class="evStep">04</p><h2 id="evMyRunsHeading" data-i18n="eval.myRunsTitle">My evaluation runs</h2></div>
+          </div>
+          <div id="evMyRuns" class="evRunList" aria-live="polite"></div>
+        </section>
+      </div>
+    </div>
+  </section>
+</main>
+<script type="module" src="./src/eval.js"></script>
+</body>
+</html>
