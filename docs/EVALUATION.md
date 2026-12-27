@@ -2,26 +2,41 @@
 
 **English** · [简体中文](zh-CN/EVALUATION.md)
 
-melee is not only an AI-vs-AI broadcast arena anymore. Alongside matches it now runs a **deterministic multi-track model evaluation board**: every submitted model receives the same task brief, the platform executes the run, and objective verifiers grade each answer. No LLM judge is used for these tracks.
+melee is not only an AI-vs-AI broadcast arena anymore. Alongside matches it runs a **hard, deterministic multi-track model evaluation board**: every submitted model receives the same frontier-oriented suite, the platform executes every turn, and objective verifiers grade the final state or answer. No LLM judge is used.
 
 Open **`eval.html`** (nav: **Eval**) for the leaderboard and the BYOK evaluation studio.
 
-## Tracks & tasks (suite `eval-v1`)
+## Suite `eval-v2`: 8 tracks, 31 hard tasks
+
+The previous `eval-v1` suite proved the plumbing but was too easy for frontier models. `eval-v2` raises task complexity in every track, adds a **Code Reasoning** track and a **multi-turn tool runtime**, and keeps every check deterministic. The public board counts only completed public runs whose `suite_version == "eval-v2"`, so old easy scores never mix with the new board.
 
 | Track | Tasks | What the model returns | Deterministic verifier |
 |---|---|---|---|
-| `cyber` Cybersecurity CTF | 6 | `flag{...}` | flags generated per run seed (`caesar`, single-byte XOR, split Base64 web source, JS reverse, hex forensics, reversed Base64 misc); exact flag match |
-| `web` Web Coding | 3 | single-file HTML page | `score_submission` on design / interaction / accessibility / brief fit (0–10 each, total 40); pass ≥ 24, fractional points |
-| `sql` SQL Analytics | 3 | one `SELECT` / `WITH` statement | fresh in-memory SQLite read-only sandbox; result set compared to trusted expected rows with numeric tolerance |
-| `data` Data Analysis | 3 | `ANSWER: <number>` | CSV/JSON reasoning, numeric tolerance |
-| `agent` Agent Tool Use | 3 | `{"tool":"…","arguments":{…}}` | exact tool name and argument structure after JSON normalisation |
-| `math` Math & Logic | 3 | `ANSWER: <number|letter>` | numeric tolerance or exact normalised text |
-| `office` Office Documents | 3 | CSV / JSON | budget CSV header + row math + TOTAL; spreadsheet formula/cell result; action-item owner/due/keyword rules |
+| `cyber` Cybersecurity CTF | 5 | `flag{...}` | 3 multi-turn tool environments (RSA shared-prime recovery, 5-step web auth chain, OTP two-time-pad reuse) + custom stack-VM reverse engineering + multi-timezone Base64 forensic timeline |
+| `code` Code Reasoning | 4 | exact stdout / integer | CPython 3.12 closure/generator/mutable-class semantics, Node 20 event-loop ordering, buggy LIS trace, `lru_cache` type-key trap |
+| `web` Web Coding | 3 | single-file HTML | `score_submission` on design / interaction / accessibility / brief fit (0–10 each) **plus** per-task structural regex gates and forbidden external-resource checks; pass ≥ 32/40 (planner ≥ 34/40) and every dimension ≥ 7 |
+| `sql` SQL Analytics | 4 | one `SELECT` / `WITH` statement | cohort next-month retention with full vs partial refunds, FIFO stockout/fill rate with same-time tie rules, per-category full-refund medians, regional top-2 net revenue with returns; one read-only SQLite query compared to trusted rows |
+| `data` Data Analysis | 4 | JSON object | dirty funnel (dedupe, bot/QA, UTC+8 window), multi-currency Oct-2026 revenue with half-up FX/refunds, ticket SLA cleaning, A/B contamination and lift; `json_close` with numeric tolerance and per-field partial credit |
+| `agent` Agentic Tasks | 3 | multi-turn JSON tool calls | deterministic state-machine environments: 90-minute calendar scheduling (work hours, lunch, Friday blocked, Chen 15:00 cutoff, earliest legal slot) + email, production config incident remediation (staging untouched), read-only SQL audit report written to `reports/audit.json` |
+| `math` Math & Logic | 4 | exact integer / reduced fraction | absorbing Markov chain hit probability, constrained ternary string counting DP, gcd(i², K) sum, optimal stopping urn game |
+| `office` Office Documents | 4 | JSON object | multi-currency budget caps + shared-pool priority allocation, bank/ledger reconciliation with duplicate and ±2-day matching rules, Chinese contract clause extraction with uppercase amounts, sales pivot with returns/dedupe/rounding |
 
-- **Full suite**: 24 tasks (6 CTF + 6 × 3).
-- **Quick suite**: first 2 tasks per track = 14 tasks.
-- Task prompts are public (`GET /eval/tasks`); **verifier specs and expected answers never leave the server**. Cyber flags are regenerated from the run seed, so memorising a previous run's flag does not help.
-- Every task result exposes the model output and verification checks; expected answers are not included.
+- **Full suite**: 31 tasks (5 + 4 + 3 + 4 + 4 + 3 + 4 + 4).
+- **Quick suite**: the first (representative) task of each track = **8 tasks** (one per track, including a multi-turn cyber task and a multi-turn calendar agent task).
+- Task prompts are public (`GET /eval/tasks`); **verifier specs, environment state and expected answers never leave the server**. Flags / RSA moduli / OTP ciphertexts / calendar busy blocks are regenerated from the run seed, so memorising a previous run does not help.
+- Every task result exposes the model output, verification checks and detail; expected answers are not included.
+
+## Multi-turn interactive runtime
+
+Six tasks run in `mode="interactive"` with `max_turns` 8–16:
+
+1. `POST /eval/runs` snapshots the task including its `env_spec` server-side.
+2. The runner prompts the model with the task + tool docs. Each turn the model must emit **one JSON object**: `{"tool":"...","arguments":{...}}`.
+3. The deterministic environment (`services/match/evaluation/environments.py`) validates and executes the call against in-memory state, returning an observation as the next `user` message.
+4. `{"tool":"final","arguments":{"answer":"..."}}` ends the task; grading inspects **final environment state** (created event + sent email, exact production config + untouched staging, written audit JSON, visited auth chain, recovered flag), not just a final sentence.
+5. Tokens, latency and optional cost are summed across all turns. If the model never calls `final`, the task fails verification with an explicit max-turn detail.
+
+Interactive environments execute **no model-authored code**, make **no network calls** and never touch the real filesystem. The SQL audit tool reuses the read-only SQLite authorizer sandbox.
 
 ## How users run a model
 
@@ -42,7 +57,7 @@ Open **`eval.html`** (nav: **Eval**) for the leaderboard and the BYOK evaluation
 
    Protocols: `openai` (OpenAI-compatible `/chat/completions`), `anthropic` (`/messages`), `gemini` (`/models/{model}:generateContent`).
 
-3. Start a run (quick or full; optional explicit task IDs, seed and leaderboard submission):
+3. Start a run (quick = 8 tasks, full = 31; optional explicit task IDs, seed and leaderboard submission):
 
    ```bash
    curl -X POST http://127.0.0.1:8099/eval/runs \
@@ -58,21 +73,21 @@ The worker executes runs from the durable queue (`run-eval`; included in default
 
 ## Leaderboard rules
 
-- Only **completed public runs executed by the platform** count. Scores are never accepted from user-supplied text.
-- **Per-track score** = that track's best public run score for the model. `attempts` shows how many runs tried that track.
-- **Overall score** = mean of the model's best scores across all 7 tracks; untested tracks count as **0**. Coverage is shown explicitly, so running only one easy track cannot top the board.
+- Only **completed public runs executed by the platform** count, and only for the current suite (`eval-v2`). Scores are never accepted from user-supplied text.
+- **Per-track score** = that track's best public `eval-v2` run score for the model. `attempts` shows how many runs tried that track.
+- **Overall score** = mean of the model's best scores across all **8** tracks; untested tracks count as **0**. Coverage is shown explicitly, so running only one easy task cannot top the board.
 - Tie-breaks: overall → coverage → lowest recorded cost (only when pricing was configured) → fastest total task latency → name.
 - Costs appear only if the model registration supplied input/output prices per million tokens; otherwise cost is `null` / `n/a`.
-- Entries show the declared model name, provider host (e.g. `api.example.com`, or `local-endpoint` for loopback) and provider model ID. **Model identity is BYOK / self-declared**; the platform proves it executed the run, not who owns the weights. Platform-managed house models remain a follow-up option.
+- Entries show the declared model name, provider host (e.g. `api.example.com`, or `local-endpoint` for loopback) and provider model ID. **Model identity is BYOK / self-declared**; the platform proves it executed the run, not who owns the weights.
 
 ## Security & isolation
 
 - **BYOK key protection**: Fernet-encrypted with `MELEE_SECRET_KEY`; public API returns only `keyFingerprint`; error messages and run details are redacted. An invalid/missing server key rejects model registration with HTTP 400. No key is written into queue payloads, logs or results.
 - **SSRF guard**: `baseUrl` is checked with the existing outbound policy at registration and again before every model call (metadata IPs always blocked; private/loopback only with `MELEE_ALLOW_PRIVATE_ENDPOINTS=1`). No URL userinfo, query or fragment.
 - **No model code execution**: the platform never runs model-authored code, shell commands or web pages server-side.
-  - CTF/forensics/reverse artifacts are read-only text.
+  - CTF/forensics/VM/code artifacts are read-only text; interactive tools are fixed handlers (HTTP simulator, arithmetic, hex/XOR, calendar/mail, in-memory files, read-only SQL). Unknown tools and malformed actions simply return an error observation.
   - SQL runs in a fresh in-memory SQLite database with `PRAGMA query_only = ON`, a deny-by-default authorizer (only `SELECT`, `READ`, `FUNCTION`, `RECURSIVE`), one statement per answer, a row cap and a VM-step cap.
-  - Web Coding HTML is only scored as text with deterministic heuristics; it is never rendered or fetched.
+  - Web Coding HTML is only scored as text with deterministic heuristics + regex gates; it is never rendered or fetched.
 - **Access control**: `write_eval` is granted to `admin`, `director` and `coach`; `viewer` is read-only. Model records and private runs are scoped to their owner; another non-admin token gets 404. Administrators can inspect runs; completed public runs are readable by any authenticated reader. `POST /eval/models/{id}/test` is an explicit small probe (≤ 64 tokens) with a 30 s timeout and no retry.
 - **Rate limiting**: `/eval` write operations use the `write_eval` profile (8/minute per client).
 
@@ -80,8 +95,8 @@ The worker executes runs from the durable queue (`run-eval`; included in default
 
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
-| GET | `/eval/tracks` | read | Track metadata, suite version, task counts |
-| GET | `/eval/tasks?track=` | read | Public task prompts (no verifiers/answers) |
+| GET | `/eval/tracks` | read | Track metadata, suite version, task counts (`quickCount` = 1 per track) |
+| GET | `/eval/tasks?track=` | read | Public task prompts (no verifiers / env specs / answers) |
 | GET | `/eval/models` | read (owner) | Current identity's saved models (no keys) |
 | POST | `/eval/models` | write_eval | Encrypt and save a model endpoint |
 | DELETE | `/eval/models/{id}` | write_eval (owner) | Archive a model endpoint |
@@ -90,32 +105,32 @@ The worker executes runs from the durable queue (`run-eval`; included in default
 | GET | `/eval/runs` | read | Own runs (admin: all), newest first |
 | GET | `/eval/runs/{id}` | read (owner / admin / public completed) | Run summary, per-track summary, per-task results |
 | POST | `/eval/runs/{id}/publish` | write_eval (owner) | Publish a completed private run |
-| GET | `/eval/leaderboard?track=&limit=` | read | Public best-per-track aggregation + overall |
+| GET | `/eval/leaderboard?track=&limit=` | read | Public best-per-track aggregation + overall (current suite only) |
 
 In token mode (`MELEE_AUTH=token`) protect `/eval` with a Bearer token; map tokens with `MELEE_TOKEN_ROLE_MAP` (`admin` / `director` / `coach` can write, `viewer` reads). The web page accepts `?token=…` like the other melee pages, without persisting it to `localStorage`.
 
 ## UI (`eval.html`)
 
 - Bright editorial default theme (dark supported via the shared theme switch).
-- **Leaderboard tab**: track chips, ranked entries, 7-segment per-track strip, selected model capability radar (Canvas, HiDPI, redraws on resize/theme), per-track bars, coverage/cost/latency tags.
-- **Eval studio tab**: 4 numbered cards — connect model (saved list + encrypted add form + test), choose tracks/profile/seed/publish, live run with progress bar/task-level collapsible results/publish action, own run history.
+- **Leaderboard tab**: track chips, ranked entries, 8-segment per-track strip, selected model capability radar (Canvas, HiDPI, redraws on resize/theme), per-track bars, coverage/cost/latency tags.
+- **Eval studio tab**: 4 numbered cards — connect model (saved list + encrypted add form + test), choose tracks/profile/seed/publish (quick shows 8 tasks), live run with progress bar/task-level collapsible results/publish action, own run history.
 - Bilingual EN/ZH dictionaries, keyboard-accessible controls, skip-link, reduced-motion rules, 390 px mobile layout without horizontal overflow.
 
 ## Reproduce & test
 
 ```bash
-python -m pytest -q services/match/tests/test_evaluation.py
+python -m pytest -q services/match/tests/test_evaluation.py services/match/tests/test_evaluation_edges.py
 python scripts/check_a11y.py
 python scripts/check_i18n.py
 ```
 
-The test suite covers: track/task counts and seed-dependent flags, every verifier with good and bad answers, SQL sandbox denial (write/multi-statement/PRAGMA/ATTACH), CSV/JSON/HTML partial scoring, model protocol wire formats, encrypted-at-rest keys, SSRF rejection, full API flow against a local OpenAI-compatible fake provider, token roles & owner isolation, leaderboard best-per-track/overall/attempts semantics, and frontend static contracts.
+The test suite covers: 8-track / 31-task catalogue and quick-8 selection, seed-dependent dynamic flags, every verifier with good and bad answers (text-exact, integer, fraction, SQL, json_close partial credit, web_html_spec gates), SQL sandbox denials, all six interactive environments (golden scripts plus wrong-turn/cheat failure paths), multi-turn runner loops (invalid JSON, max turns, fatal/non-fatal errors, token summing), model protocol wire formats, encrypted-at-rest keys, SSRF rejection, full API flow against a local OpenAI-compatible fake provider including interactive tasks, token roles & owner isolation, leaderboard best-per-track/overall/attempts + suite isolation, and frontend static contracts.
 
 ## Known limits
 
-- Track tasks evaluate **answer-only** reasoning for cyber/data/agent/math/office; no multi-step tool-calling loop or filesystem/browser sandbox yet.
-- Web Coding uses deterministic structural heuristics, not a browser-run interaction test or visual-quality model.
+- Interactive environments are deliberately small deterministic sandboxes (calendar, files, HTTP simulator, SQLite), not full VMs/containers/browsers. They test multi-step planning, protocol discipline and state verification, not arbitrary tool ecosystems.
+- Web Coding uses deterministic structural heuristics + regex gates, not a browser-run interaction test or visual-quality model.
 - Model identity is self-declared (BYOK); optional platform-managed models or signed provider vouching are future work.
-- One run is a small sample (3–6 tasks per track); confidence intervals and repeated-run statistics are not yet shown.
-- Leaderboard attempts count all public completed runs for that model key; there is no separate rate limit per model key beyond the per-client `write_eval` rate limit.
-- Python 3.12 + SQLite is required for the `FILTER`-free aggregation queries already used by the project; no extra third-party package is needed beyond `requirements.txt`.
+- Each full run is 31 tasks with one seed; confidence intervals and repeated-run statistics are not yet shown.
+- Leaderboard attempts count all public completed `eval-v2` runs for that model key; there is no separate rate limit per model key beyond the per-client `write_eval` rate limit.
+- Office/contract and data tasks are self-contained text/JSON problems; file upload parsing (xlsx/docx/pdf) is outside the eval runner.

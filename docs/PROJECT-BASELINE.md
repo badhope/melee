@@ -2,8 +2,8 @@
 
 > 这是全团队唯一的信息锚点。基线版本以远程 `main` 已发布的提交为准；工作树里的未提交改动只能标为“进行中”，不能写成已交付。
 >
-> 远端基线：tag `v2.1.0`（多赛道模型评测榜 + BYOK 工作台；发布提交以 tag 为准，精确 hash 以 `git rev-parse v2.1.0` 为准）
-> 基线日期：2026-12-27
+> 远端基线：tag `v2.2.0`（高难题集 `eval-v2` + 多轮工具环境；发布提交以 tag 为准，精确 hash 以 `git rev-parse v2.2.0` 为准）
+> 基线日期：2026-12-28
 > 维护规则：每次发版同时更新本文件、`CHANGELOG.md` 与 `services/match/version.py`；三处版本必须一致。
 
 ## 1. 当前核心状态
@@ -11,8 +11,8 @@
 | 项 | 当前值 | 说明 |
 |---|---|---|
 | 产品定位 | AI 原生可视化对抗观赛平台 | 不是模型排行榜，也不是通用评测集；核心是“一场对抗如何发生、为什么发生、教练能否改变它” |
-| 已发布版本 | `2.1.0` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v2.1.0` 已同步。在 2.0.0 全部能力（路线图 1.20–2.0 + Web Coding Arena，35 个赛制）之上新增多赛道模型评测榜：7 个确定性赛道（网络安全 CTF、Web Coding、SQL、数据分析、Agent 工具调用、数学与逻辑、办公文档）、24 道题（`eval-v1`，快速档 14）、无 LLM 裁判、CTF flag 按 seed 重新生成、只读内存 SQLite 沙箱、Fernet 加密 BYOK 模型登记（只回指纹、SSRF 校验、owner 隔离、`write_eval` 权限）、持久队列 `run-eval` 平台实际执行、公开每赛道最佳与全能分（未测赛道按 0 计）榜单、`eval.html` 亮色编辑版工作台 + Canvas 能力雷达。未重打 Windows 二进制，安装包仍未签名 |
-| 工作树状态 | clean | 2.1.0 发布后工作树 clean |
+| 已发布版本 | `2.2.0` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v2.2.0` 已同步。在 2.1.0 多赛道评测榜之上上线高难题集 `eval-v2`：8 个确定性赛道、31 道难题（快速档 8 题 = 每赛道 1 题），新增代码推理赛道与 6 个多轮工具环境（RSA 共享素数、Web 鉴权链、OTP 复用、日历+邮件、配置事故、SQL 审计），按最终状态验证；新增 `text_exact`/`integer`/`fraction`/`json_close`/`web_html_spec` 验证器；榜单只统计 `eval-v2`（8 赛道全能分，未测按 0 计，旧 `eval-v1` 不混入）；保留加密 BYOK、`run-eval` 队列、亮色 `eval.html` 与 Canvas 能力雷达。未重打 Windows 二进制，安装包仍未签名 |
+| 工作树状态 | clean | 2.2.0 发布后工作树 clean |
 | 运行时 | Python 3.12 / FastAPI / SQLite / SSE | 单进程可跑，Windows 安装包与 Linux 服务同一套代码 |
 | 前端 | 零构建静态页 + REST/SSE | `apps/web/` 直接挂服务根路径，无 npm 运行时依赖 |
 | 事件真相 | append-only event log | 直播、回放、战报、导播、OBS、嵌入页共用同一份事件流；引擎不决定画面 |
@@ -24,6 +24,7 @@
 | 1.19.1 gate | 1504 passed / 1 skipped | Lines 92.64%, branches 85.39%; UI audit 49/49 (Chromium; Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 20/0, acceptance 38/0 (34 games), resilience 15/0, frontend 54/54; ruff/bandit/licenses/contract/CVE/Docker passed |
 | 1.19.2 gate | 1509 passed / 1 skipped | Lines 92.64%, branches 85.39%; UI audit 49/49 (Chromium; Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 20/0, acceptance 38/0 (34 games), resilience 15/0, frontend 54/54; ruff/bandit/licenses/contract/CVE/Docker passed |
 | 1.19.3 gate | 1509 passed / 1 skipped | Lines 92.64%, branches 85.39%; UI audit 49/49 (Chromium; Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 20/0, acceptance 38/0 (34 games), resilience 15/0, frontend 54/54; ruff/bandit/licenses/contract/CVE/Docker passed |
+| 2.2.0 gate | 1574 passed / 1 skipped | Lines 92.81%, branches 86.00%; UI audit 49/49 (Chromium; Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 20/0, accessibility 0 problems across 9 pages, web gzip budget 241.0/720 KiB, acceptance 38/0 (35 games), resilience 15/0, frontend 54/54, visual regression zero diff, installer template v2.2.0; ruff/bandit/licenses/contract/CVE/Docker/installer passed; ALL GREEN (`/tmp/melee-verify-220.log`) |
 | 2.1.0 gate | 1571 passed / 1 skipped | Lines 93.35%, branches 86.28%; UI audit 49/49 (Chromium; Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 20/0, accessibility 0 problems across 9 pages, web gzip budget 240.9/720 KiB, acceptance 38/0 (35 games), resilience 15/0, frontend 54/54, visual regression zero diff; ruff/bandit/licenses/contract/CVE/Docker/installer passed; ALL GREEN |
 | 2.0.0 gate | 1555 passed / 1 skipped | Lines 92.91%, branches 85.73%; UI audit 49/49 (Chromium; Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 20/0, accessibility 0 problems across 8 pages, web gzip budget 221.8/720 KiB, acceptance 38/0 (35 games), resilience 15/0, frontend 54/54, visual regression zero diff; ruff/bandit/licenses/contract/CVE/Docker/installer passed; ALL GREEN |
 | 1.19.4 gate | 1510 passed / 1 skipped | Lines 92.64%, branches 85.39%; UI audit 49/49 (Chromium; Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 20/0, acceptance 38/0 (34 games), resilience 15/0, frontend 54/54; ruff/bandit/licenses/contract/CVE/Docker passed |
@@ -54,7 +55,16 @@
 
 ## 2. 已交付功能清单
 
-以远程 `v2.1.0` 为准。
+以远程 `v2.2.0` 为准。
+
+### 2.0.2 高难题集 eval-v2 + 多轮工具环境（2.2.0）
+
+- 8 个确定性赛道 / 31 题（`eval-v2`；快速 8 题 = 每赛道 1 题）：`cyber` 5（RSA 共享素数、Web 鉴权链、OTP 复用 3 个多轮环境 + 栈 VM 逆向 + 多时区取证时间线）、`code` 4（新赛道：CPython 3.12 语义、Node 20 事件循环、缺陷 LIS、lru_cache 类型键）、`web` 3（四维评分 + 结构 regex 门禁 + 外部资源禁用 + 32/34 分阈值）、`sql` 4（次月留存退款口径、FIFO 缺货率、整单退款中位数、区域净营收 Top 2）、`data` 4（脏漏斗、多币种营收退款、工单 SLA、A/B 污染与提升）、`agent` 3（90 分钟会议排期+邮件、生产配置事故修复、只读 SQL 审计写入报告）、`math` 4（吸收马尔可夫链、受限三进制计数 DP、gcd 平方和、最优停时）、`office` 4（多币种预算共享池、银行对账、中文合同抽取、销售透视）。
+- 多轮运行时：`EvaluationTask.mode="interactive"`、`max_turns` 8–16、`env_spec` 服务端快照；runner 循环解析每轮 JSON 工具调用，确定性环境 `environments.py` 返回观察，`final` 结束并按最终环境状态评分；多轮 token/耗时/费用累加；不执行模型代码、不联网、不触碰真实文件系统。
+- 新验证器：`text_exact`、`integer`、`fraction`、`json_close`（部分分 + 容差）、`web_html_spec`；`sandbox.run_readonly_sql_table` 返回列名与行供 SQL 审计工具使用。
+- 榜单隔离：`store.leaderboard` 按 `suite_version` 过滤（默认当前 `eval-v2`）并返回 `suiteVersion`；全能分 = 8 赛道均值，未测按 0；旧 `eval-v1` 记录仍可按题集显式查询但不进新榜。
+- 前端：`eval.js` 快速档改为每赛道 1 题（共 8 题）、默认 8 赛道；中英文 `eval.profileQuick` 与 `eval.boardNote` 同步；`routes/eval.py` 返回 `quickTasks=8`、`quickCount=1`。
+- 测试与文档：`test_evaluation.py` / `test_evaluation_edges.py` 共 17 项覆盖新题集、全部验证器、6 个交互环境、多轮 runner 恢复与边界、端到端 API 与榜单隔离；`docs/EVALUATION.md` / 中文版同步；本文件 2.2.0 门禁行记录最终结果。
 
 ### 2.0.1 模型评测榜（2.1.0）
 

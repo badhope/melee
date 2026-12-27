@@ -49,7 +49,7 @@
         <button id="evBoardRefresh" class="evBtn ghost" type="button" data-i18n="eval.refresh">Refresh</button>
       </div>
     </div>
-    <p class="evNote" data-i18n="eval.boardNote">Overall score is the mean of the best score on each of the 7 tracks; untested tracks count as 0. Public entries are runs executed on the platform with your own encrypted API key.</p>
+    <p class="evNote" data-i18n="eval.boardNote">Overall score is the mean of the best score on each of the 8 hard-suite tracks; untested tracks count as 0. Runs from older suites are excluded from the eval-v2 board.</p>
     <div class="evBoardLayout">
       <div id="evBoardList" class="evBoardList" aria-live="polite"></div>
       <aside id="evProfile" class="evProfile" aria-live="polite">
@@ -104,7 +104,7 @@
             <div class="evField">
               <label for="evSuiteProfile" data-i18n="eval.profileLabel">Suite depth</label>
               <select id="evSuiteProfile">
-                <option value="quick" data-i18n="eval.profileQuick">Quick — 2 tasks per track</option>
+                <option value="quick" data-i18n="eval.profileQuick">Quick — 1 task per track (8 tasks)</option>
                 <option value="full" data-i18n="eval.profileFull">Full — all tasks</option>
               </select>
             </div>

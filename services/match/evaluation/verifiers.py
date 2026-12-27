@@ -9,6 +9,7 @@ import json
 import math
 import re
 from dataclasses import dataclass, field
+from fractions import Fraction
 from typing import Any
 
 from .catalog import EvaluationTask, compute_expected_sql
@@ -357,6 +358,192 @@ def _verify_web_html(task: EvaluationTask, output: str) -> Verification:
     return Verification(score, passed, f"{total}/40（{'达到' if passed else '未达到'} 24 分合格线）", checks)
 
 
+def _answer_block(output: str) -> str:
+    text = output or ""
+    block = extract_code_block(text, "text")
+    if block is None:
+        block = extract_code_block(text)
+    if block is not None:
+        return block
+    return text.strip()
+
+
+def _verify_text_exact(task: EvaluationTask, output: str) -> Verification:
+    want = str(task.verifier["expected"]).replace("\r\n", "\n").replace("\r", "\n").strip("\n")
+    got = _answer_block(output).replace("\r\n", "\n").replace("\r", "\n").strip("\n")
+    if got == want:
+        return Verification(1.0, True, "输出逐字符一致", [_check("stdout", True, "完全匹配")])
+    want_lines = want.split("\n")
+    got_lines = got.split("\n")
+    first_diff = 0
+    for index, (a, b) in enumerate(zip(want_lines, got_lines, strict=False)):
+        if a != b:
+            first_diff = index + 1
+            break
+    else:
+        first_diff = min(len(want_lines), len(got_lines)) + 1
+    detail = f"第 {first_diff} 行起不一致（期望 {len(want_lines)} 行，实际 {len(got_lines)} 行）"
+    return Verification(0.0, False, detail, [_check("stdout", False, detail)])
+
+
+def _verify_integer(task: EvaluationTask, output: str) -> Verification:
+    expected = int(task.verifier["expected"])
+    text = _answer_block(output)
+    matches = re.findall(r"-?\d[\d,]*", text)
+    if not matches:
+        return Verification(0.0, False, "没有找到整数答案", [_check("integer", False, "缺少数值")])
+    try:
+        value = int(matches[-1].replace(",", ""))
+    except ValueError:
+        return Verification(0.0, False, "整数解析失败", [_check("integer", False, "格式错误")])
+    ok = value == expected
+    return Verification(1.0 if ok else 0.0, ok, "整数正确" if ok else "整数不一致",
+                        [_check("integer", ok, f"解析到 {value}")])
+
+
+def _verify_fraction(task: EvaluationTask, output: str) -> Verification:
+    try:
+        expected = Fraction(str(task.verifier["expected"]))
+    except (ValueError, ZeroDivisionError):
+        return Verification(0.0, False, "题目分数配置错误", [_check("verifier", False)])
+    text = _answer_block(output)
+    fractions = re.findall(r"(-?\d+)\s*/\s*(\d+)", text)
+    value: Fraction | None = None
+    if fractions:
+        num, den = fractions[-1]
+        if int(den) == 0:
+            return Verification(0.0, False, "分母不能为 0", [_check("fraction", False, "分母为 0")])
+        value = Fraction(int(num), int(den))
+    else:
+        decimals = re.findall(r"-?\d+(?:\.\d+)?", text)
+        if decimals:
+            try:
+                value = Fraction(decimals[-1])
+            except (ValueError, ZeroDivisionError):
+                value = None
+    if value is None:
+        return Verification(0.0, False, "没有找到分数或小数答案", [_check("fraction", False, "缺少答案")])
+    ok = value == expected
+    return Verification(1.0 if ok else 0.0, ok, "分数正确" if ok else "分数不一致",
+                        [_check("fraction", ok, f"解析到 {value.numerator}/{value.denominator}")])
+
+
+def _normalize_leaf(value: Any, *, ignore_case: bool = True) -> Any:
+    if isinstance(value, str):
+        text = re.sub(r"\s+", " ", value).strip()
+        return text.casefold() if ignore_case else text
+    return value
+
+
+def _close_compare(actual: Any, expected: Any, tol: float) -> tuple[bool, int, int]:
+    """Return (all_ok, matched_leaves, total_leaves) for a JSON-like value."""
+    if isinstance(expected, dict):
+        if not isinstance(actual, dict):
+            return False, 0, max(1, len(expected))
+        total = 0
+        matched = 0
+        all_ok = True
+        keys = set(expected.keys()) | set(str(key) for key in actual.keys())
+        for key in keys:
+            if key not in expected or key not in actual:
+                total += 1
+                all_ok = False
+                continue
+            ok, sub_matched, sub_total = _close_compare(actual[key], expected[key], tol)
+            total += sub_total
+            matched += sub_matched
+            all_ok = all_ok and ok
+        return all_ok, matched, total
+    if isinstance(expected, list):
+        if not isinstance(actual, list) or len(actual) != len(expected):
+            return False, 0, max(1, len(expected))
+        matched = 0
+        all_ok = True
+        for item_actual, item_expected in zip(actual, expected, strict=True):
+            ok, sub_matched, _sub_total = _close_compare(item_actual, item_expected, tol)
+            matched += sub_matched
+            all_ok = all_ok and ok
+        return all_ok, matched, max(1, len(expected))
+    if isinstance(expected, bool):
+        ok = isinstance(actual, bool) and actual == expected
+        return ok, 1 if ok else 0, 1
+    if isinstance(expected, (int, float)):
+        if isinstance(actual, bool) or not isinstance(actual, (int, float)):
+            return False, 0, 1
+        ok = math.isfinite(float(actual)) and abs(float(actual) - float(expected)) <= max(tol, 1e-9)
+        return ok, 1 if ok else 0, 1
+    if isinstance(expected, str):
+        ok = isinstance(actual, str) and _normalize_leaf(actual) == _normalize_leaf(expected)
+        return ok, 1 if ok else 0, 1
+    ok = actual == expected
+    return ok, 1 if ok else 0, 1
+
+
+def _verify_json_close(task: EvaluationTask, output: str) -> Verification:
+    parsed = extract_json(output)
+    if parsed is None:
+        return Verification(0.0, False, "输出不是合法 JSON", [_check("json", False, "JSON 解析失败")])
+    expected = task.verifier["expected"]
+    tol = float(task.verifier.get("tol", 0.001))
+    checks: list[dict[str, Any]] = []
+    if isinstance(expected, dict) and isinstance(parsed, dict):
+        total = 0
+        matched = 0
+        all_ok = True
+        for key, want in expected.items():
+            if key not in parsed:
+                ok, sub_total = False, 1
+                sub_matched = 0
+            else:
+                ok, sub_matched, sub_total = _close_compare(parsed[key], want, tol)
+            all_ok = all_ok and ok
+            total += sub_total
+            matched += sub_matched
+            checks.append(_check(str(key), ok, "一致" if ok else "缺失或取值不一致"))
+        extras = [key for key in parsed if key not in expected]
+        if extras:
+            all_ok = False
+            checks.append(_check("extra_keys", False, "多余键：" + ", ".join(map(str, extras[:5]))))
+    else:
+        ok, matched, total = _close_compare(parsed, expected, tol)
+        all_ok = ok
+        checks.append(_check("json", ok, "一致" if ok else "取值不一致"))
+    score = round(matched / max(1, total), 4)
+    detail = "JSON 字段全部正确" if all_ok else f"{matched}/{total} 个字段匹配"
+    return Verification(score if not all_ok else 1.0, all_ok, detail, checks)
+
+
+def _verify_web_html_spec(task: EvaluationTask, output: str) -> Verification:
+    from ..engine.web_coding import score_submission
+
+    html = extract_html(output)
+    checks: list[dict[str, Any]] = []
+    if len(html) < 200 or "<html" not in html.lower():
+        return Verification(0.0, False, "没有找到完整的 HTML 文档", [_check("html", False, "输出过短或缺少 <html>")])
+    scores = score_submission(html, task.verifier["prompt"])
+    total = sum(int(value) for value in scores.values())
+    min_total = int(task.verifier.get("minScore", 32))
+    min_dim = int(task.verifier.get("minDimension", 7))
+    dims_ok = True
+    for dimension, value in scores.items():
+        ok = int(value) >= min_dim
+        dims_ok = dims_ok and ok
+        checks.append(_check(dimension, ok, f"{value}/10（门槛 ≥{min_dim}）"))
+    gates_ok = True
+    for index, pattern in enumerate(task.verifier.get("requiredPatterns") or [], start=1):
+        ok = re.search(pattern, html, re.IGNORECASE | re.DOTALL) is not None
+        gates_ok = gates_ok and ok
+        checks.append(_check(f"required_{index}", ok, pattern[:80]))
+    for index, pattern in enumerate(task.verifier.get("forbiddenPatterns") or [], start=1):
+        hit = re.search(pattern, html, re.IGNORECASE | re.DOTALL) is not None
+        ok = not hit
+        gates_ok = gates_ok and ok
+        checks.append(_check(f"forbidden_{index}", ok, "未出现" if ok else "命中禁用模式"))
+    passed = total >= min_total and dims_ok and gates_ok
+    detail = f"{total}/40（合格线 ≥{min_total}；四维门槛 ≥{min_dim}；结构门禁{'通过' if gates_ok else '未通过'}）"
+    return Verification(round(total / 40.0, 4), passed, detail, checks)
+
+
 def verify(task: EvaluationTask, output: str) -> Verification:
     """Verify one model output against the task's hidden verifier."""
     kind = str(task.verifier.get("kind") or "")
@@ -369,6 +556,11 @@ def verify(task: EvaluationTask, output: str) -> Verification:
         "csv_budget": _verify_csv_budget,
         "json_action_items": _verify_json_action_items,
         "web_html": _verify_web_html,
+        "text_exact": _verify_text_exact,
+        "integer": _verify_integer,
+        "fraction": _verify_fraction,
+        "json_close": _verify_json_close,
+        "web_html_spec": _verify_web_html_spec,
     }
     handler = handlers.get(kind)
     if handler is None:

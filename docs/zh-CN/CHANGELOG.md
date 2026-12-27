@@ -4,6 +4,30 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [2.2.0] — 2026-12-28
+
+### 新增 — 高难题集 `eval-v2` + 多轮工具运行时
+
+- **8 个确定性赛道、31 道难题（`eval-v2`，快速档 8 题 = 每赛道 1 道代表题）**：参考 2026 年开源高难基准（HLE、FrontierMath、Terminal-Bench、SWE-bench Pro、Cybench/CTF、tau-bench、OSWorld/WebArena 等）思路，全部题目显著难于 `eval-v1`，仍保持确定性、无 LLM 裁判。
+  - **cyber（5 题）**：3 个多轮工具环境——RSA 共享素数恢复（`math.gcd/modinv/modpow` + `code.int_to_text`）、5 步 Web 鉴权链 HTTP 模拟器（`/` → `robots.txt` → `backup/config.json` → 带 `X-Debug` 的 `/api/v2/profile` → 带 `X-Debug` + `X-User: admin` 的 `/api/v2/notes/{id}`）、OTP 密钥复用；另加自定义栈 VM 逆向追踪与多时区 Base64 取证时间线（含诱饵会话与重复事件）。
+  - **code（4 题，新赛道）**：CPython 3.12 闭包/生成器/类属性可变默认值精确 stdout、Node 20 事件循环微任务顺序、带缺陷 LIS 追踪（整数）、`lru_cache` 类型键陷阱（CPython 3.12 fasttype 行为）。
+  - **web（3 题）**：更复杂的单文件应用（带撤销/对话框/拖拽的离线看板、原生 Canvas/SVG + CSV 粘贴的预算仪表盘、键盘可用的周计划器）。新增 `web_html_spec` 验证器：四维 `score_submission` **加上**必备结构 regex 门禁（landmark、localStorage、aria-live、addEventListener、@media、题目指定元素）、外部资源禁用模式；≥32/40 通过（周计划器 ≥34/40）且四维均 ≥7；分数 = 总分/40。
+  - **sql（4 题）**：含整单/部分退款口径的次月留存、带同一时刻先入后出规则的 FIFO 缺货率（窗口函数）、按类别整单退款中位数（多笔退款聚合）、带退货与最低销量过滤的区域净营收 Top 2；一条只读 SQLite 查询与可信结果集比对。
+  - **data（4 题）**：脏数据漏斗（event_id 去重、bot/QA 过滤、UTC+8 窗口）、多币种 2026-10 营收（half-up 汇率与退款截止）、工单 SLA 清洗（重复保留最早、未回复算违约、中位数）、A/B 污染剔除 + 7 天转化窗口 + 提升；`json_close` 数值容差 + 分字段部分分。
+  - **agent（3 题，交互状态机）**：4 人 90 分钟会议排期（工作时段/午休/周五禁排/Chen 15:00 截止/最早可行时段）+ 通知邮件（按已创建事件与已发邮件验证）、生产支付 worker 配置事故修复（读部署清单/runbook，只改生产字段、staging 保持不动、解释根因）、只读 SQL 审计并把 5 项精确指标写入 `reports/audit.json`。
+  - **math（4 题）**：吸收马尔可夫链命中概率（`fraction` 精确线性方程）、受限三进制字符串计数 DP（`integer`，n=24、恰好 9 个 2、禁 012/210）、i≤20000 的 gcd(i², K) 求和、抽球游戏最优停时（精确有理数 DP，`fraction`）。
+  - **office（4 题）**：多币种预算上限 + 共享池优先级分配、银行/总账对账（重复检测与 ±2 天匹配）、中文合同抽取（大写金额转分、日期、通知期、适用法律）、带退货/去重/half-up 的销售透视表。
+- **多轮 runner（`mode="interactive"`，`max_turns` 8–16）**：模型每轮输出一个 JSON 工具对象；`services/match/evaluation/environments.py` 的确定性环境把观察结果作为 user 消息返回，只改内存状态；`final` 结束本题，验证检查最终环境状态。不执行模型写的代码、不访问网络或真实文件系统。token/耗时/费用按轮累加；达到最大轮数未 final 会给出明确失败详情。
+- **新增确定性验证器**：`text_exact`、`integer`、`fraction`、`json_close`、`web_html_spec`（保留 `flag`、`sql` 等）；`sandbox.run_readonly_sql_table` 返回列名 + 行，供 SQL 审计 Agent 工具使用。
+- **榜单按题集隔离**：公开榜单只过滤 `suite_version = eval-v2` 并返回 `suiteVersion`；全能分按 8 个赛道平均（未测按 0）。旧 `eval-v1` 成绩不会混入（store 仍可显式按旧题集查询）。快速档改为每赛道 1 题共 8 题；前端/i18n 文案同步为 8 赛道与 8 题快速档。
+
+### 变更
+
+- `services/match/evaluation/catalog.py` 更新为 8 赛道与 `eval-v2`；`tasks_v2.py` 按 seed 确定性生成 31 题，动态 flag/RSA/OTP/日历忙碌时间随 seed 变化。
+- `routes/eval.py` 返回 `quickTasks=8`、每赛道 `quickCount=1`。
+- `services/match/tests/test_evaluation.py` 与 `test_evaluation_edges.py` 重写扩充：17 个测试函数覆盖题集/选题、全部验证器正误、6 个交互环境标准流程与错误/作弊路径、多轮 runner 恢复/最大轮数/token 累加、脚本化交互模型的端到端 API 流程、按题集隔离的榜单与前端静态契约。
+- 未重打 Windows 二进制；证书签发前安装包仍未签名。
+
 ## [2.1.0] — 2026-12-27
 
 ### 新增 — 多赛道模型评测榜 + BYOK 工作台

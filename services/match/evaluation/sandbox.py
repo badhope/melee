@@ -32,19 +32,15 @@ def _authorizer(action, arg1, arg2, _db_name, _trigger):  # noqa: ANN001
     return sqlite3.SQLITE_OK if action in _ALLOWED_ACTIONS else sqlite3.SQLITE_DENY
 
 
-def run_readonly_sql(
+def run_readonly_sql_table(
     schema_sql: str,
     seed_sql: str,
     query: str,
     *,
     max_rows: int = 100,
     max_statements: int = 200_000,
-) -> list[tuple]:
-    """Execute one read-only SELECT/WITH query on a fresh in-memory database.
-
-    The caller's SQL never sees the filesystem, cannot ATTACH/PRAGMA/write, and
-    is aborted by a progress handler if it burns too many VM instructions.
-    """
+) -> tuple[list[str], list[tuple]]:
+    """Like ``run_readonly_sql`` but also returns column names for tool output."""
     text = (query or "").strip()
     if not text:
         raise SandboxError("empty SQL query")
@@ -77,14 +73,34 @@ def run_readonly_sql(
         conn.set_progress_handler(progress, 1000)
         try:
             cursor = conn.execute(text)
+            columns = [str(item[0]) for item in (cursor.description or [])]
             rows = cursor.fetchmany(max_rows + 1)
         except sqlite3.Error as exc:
             raise SandboxError(f"SQL error: {exc}") from None
         if len(rows) > max_rows:
             raise SandboxError(f"query returned more than {max_rows} rows")
-        return [tuple(row) for row in rows]
+        return columns, [tuple(row) for row in rows]
     finally:
         conn.close()
+
+
+def run_readonly_sql(
+    schema_sql: str,
+    seed_sql: str,
+    query: str,
+    *,
+    max_rows: int = 100,
+    max_statements: int = 200_000,
+) -> list[tuple]:
+    """Execute one read-only SELECT/WITH query on a fresh in-memory database.
+
+    The caller's SQL never sees the filesystem, cannot ATTACH/PRAGMA/write, and
+    is aborted by a progress handler if it burns too many VM instructions.
+    """
+    _columns, rows = run_readonly_sql_table(
+        schema_sql, seed_sql, query, max_rows=max_rows, max_statements=max_statements
+    )
+    return rows
 
 
 def rows_equal(actual: Sequence[Sequence[object]], expected: Sequence[Sequence[object]], *, tol: float = 1e-4) -> bool:

@@ -17,13 +17,15 @@ from ..secrets import cipher_from_env
 from . import store
 from .catalog import EvaluationTask
 from .client import EvalModelConfig, EvalModelError, complete
-from .verifiers import verify
+from .environments import build_environment
+from .verifiers import Verification, extract_json, verify
 
 logger = logging.getLogger("melee.eval")
 
 SYSTEM_PROMPT = (
     "你是 melee 模型评测平台的参赛模型。请独立、准确地完成题目，"
-    "严格遵守题目要求的输出格式，不要调用外部工具，不要编造事实。"
+    "严格遵守题目要求的输出格式。如果题目明确提供了受控工具，只按题目给出的 JSON 协议使用这些工具；"
+    "否则不要调用外部工具，不要编造事实。"
 )
 
 
@@ -44,6 +46,109 @@ def _task_cost(model_row: dict[str, Any], input_tokens: int | None, output_token
         + (int(output_tokens or 0) / 1_000_000.0) * float(price_out or 0),
         8,
     )
+
+
+def _parse_action(text: str) -> dict[str, Any] | None:
+    try:
+        value = extract_json(text)
+    except Exception:  # noqa: BLE001 - 模型输出格式任意，解析失败按无效动作处理
+        return None
+    if isinstance(value, dict) and isinstance(value.get("tool"), str) and value["tool"].strip():
+        return value
+    return None
+
+
+def _verification_from_env(result: dict[str, Any]) -> Verification:
+    checks = result.get("checks") if isinstance(result.get("checks"), list) else []
+    return Verification(
+        float(result.get("score") or 0.0),
+        bool(result.get("passed")),
+        str(result.get("detail") or ""),
+        checks,
+    )
+
+
+def _run_interactive(
+    config: EvalModelConfig,
+    task: EvaluationTask,
+    max_tokens: int,
+) -> dict[str, Any]:
+    """Drive one deterministic tool environment for up to ``task.max_turns`` rounds."""
+    try:
+        env = build_environment(task.env_spec, 0)
+    except Exception as exc:  # noqa: BLE001 - 环境配置错误记任务错误
+        return {"status": "error", "error": f"交互环境配置错误：{type(exc).__name__}", "fatal": False,
+                "verification": None, "output": "", "input_tokens": 0, "output_tokens": 0, "elapsed_ms": 0}
+
+    messages: list[dict[str, str]] = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": task.prompt},
+    ]
+    max_turns = max(1, min(int(task.max_turns or 1), 24))
+    transcript: list[str] = []
+    total_in = 0
+    total_out = 0
+    saw_usage = False
+    elapsed_ms = 0
+    verification: Verification | None = None
+
+    for turn in range(1, max_turns + 1):
+        try:
+            completion = complete(config, messages, max_tokens=max_tokens)
+        except EvalModelError as exc:
+            return {"status": "error", "error": exc.message[:1000], "fatal": bool(exc.fatal),
+                    "verification": None, "output": "\n".join(transcript)[:12000],
+                    "input_tokens": total_in if saw_usage else None,
+                    "output_tokens": total_out if saw_usage else None,
+                    "elapsed_ms": elapsed_ms}
+        if completion.input_tokens is not None or completion.output_tokens is not None:
+            saw_usage = True
+        total_in += int(completion.input_tokens or 0)
+        total_out += int(completion.output_tokens or 0)
+        elapsed_ms += int(completion.elapsed_ms or 0)
+        messages.append({"role": "assistant", "content": completion.text})
+        action = _parse_action(completion.text)
+        if action is None:
+            observation = (
+                "ERROR: 无法解析工具调用。每轮只能输出一个 JSON 对象，"
+                '例如 {"tool":"final","arguments":{"answer":"..."}}。'
+            )
+            transcript.append(f"[turn {turn}] {completion.text.strip()[:1200]}\n-> {observation}")
+            messages.append({"role": "user", "content": observation})
+            continue
+        try:
+            step = env.step(action)
+            observation = step.observation
+            done = bool(step.done)
+            final_answer = step.final_answer
+        except Exception as exc:  # noqa: BLE001 - 单个动作异常转成观察反馈，不崩 worker
+            observation = f"ERROR: 工具执行失败：{type(exc).__name__}"
+            done = False
+            final_answer = ""
+        transcript.append(
+            f"[turn {turn}] {completion.text.strip()[:1200]}\n"
+            f"-> {observation[:1200]}"
+        )
+        messages.append({"role": "user", "content": observation[:4000]})
+        if done:
+            verification = _verification_from_env(env.evaluate(final_answer))
+            break
+
+    if verification is None:
+        verification = _verification_from_env(env.evaluate(""))
+        verification.detail = f"达到最大轮数 {max_turns} 仍未调用 final；{verification.detail}" if verification.detail else (
+            f"达到最大轮数 {max_turns} 仍未调用 final"
+        )
+    return {
+        "status": "done",
+        "error": None,
+        "fatal": False,
+        "verification": verification,
+        "output": "\n".join(transcript)[:12000],
+        "input_tokens": total_in if saw_usage else None,
+        "output_tokens": total_out if saw_usage else None,
+        "elapsed_ms": elapsed_ms,
+    }
 
 
 def run_eval_job(db_path: str | Path, payload: dict[str, Any]) -> None:
@@ -101,13 +206,51 @@ def run_eval_job(db_path: str | Path, payload: dict[str, Any]) -> None:
         if previous is not None and previous.get("status") in {"done", "error"}:
             continue
 
+        max_tokens = int(model_row["max_tokens"])
+        if task.max_output_tokens:
+            max_tokens = min(max_tokens, int(task.max_output_tokens))
+        if task.mode == "interactive":
+            outcome = _run_interactive(config, task, max_tokens)
+            if outcome.get("error"):
+                message = str(outcome["error"])[:1000]
+                store.save_result(
+                    db_path,
+                    run_id,
+                    task.id,
+                    status="error",
+                    error=message,
+                    check={"detail": message[:500], "checks": [{"name": "model_call", "ok": False, "detail": message[:200]}]},
+                    output=outcome.get("output") or "",
+                    elapsed_ms=int(outcome.get("elapsed_ms") or 0),
+                    input_tokens=outcome.get("input_tokens"),
+                    output_tokens=outcome.get("output_tokens"),
+                    cost_usd=_task_cost(model_row, outcome.get("input_tokens"), outcome.get("output_tokens")),
+                )
+                if outcome.get("fatal"):
+                    store.fail_run(db_path, run_id, message)
+                    return
+                continue
+            verification = outcome["verification"]
+            store.save_result(
+                db_path,
+                run_id,
+                task.id,
+                status="done",
+                score=verification.score,
+                passed=verification.passed,
+                elapsed_ms=int(outcome.get("elapsed_ms") or 0),
+                output=outcome.get("output") or "",
+                check=verification.as_dict(),
+                input_tokens=outcome.get("input_tokens"),
+                output_tokens=outcome.get("output_tokens"),
+                cost_usd=_task_cost(model_row, outcome.get("input_tokens"), outcome.get("output_tokens")),
+            )
+            continue
+
         messages = [
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": task.prompt},
         ]
-        max_tokens = int(model_row["max_tokens"])
-        if task.max_output_tokens:
-            max_tokens = min(max_tokens, int(task.max_output_tokens))
         try:
             completion = complete(config, messages, max_tokens=max_tokens)
         except EvalModelError as exc:

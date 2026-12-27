@@ -1,5 +1,6 @@
-"""Edge-branch coverage for the evaluation platform: protocol failures,
-sandbox limits, verifier helpers, runner recovery and store corruption."""
+"""Edge-branch coverage for the hard evaluation platform: protocol failures,
+sandbox limits, new verifier helpers, multi-turn environments, runner
+recovery and store corruption."""
 from __future__ import annotations
 
 import json
@@ -13,7 +14,7 @@ from typing import Any
 import pytest
 
 from services.match.evaluation import runner, store
-from services.match.evaluation.catalog import _caesar, build_all_tasks, select_tasks
+from services.match.evaluation.catalog import build_all_tasks, select_tasks
 from services.match.evaluation.client import (
     CompletionResult,
     EvalModelConfig,
@@ -25,8 +26,17 @@ from services.match.evaluation.client import (
     complete,
     redact_text,
 )
-from services.match.evaluation.sandbox import SandboxError, rows_equal, run_readonly_sql
+from services.match.evaluation.environments import (
+    _next_prime,
+    _overlap,
+    build_environment,
+    derive_token,
+    tool_docs_for,
+    xor_bytes,
+)
+from services.match.evaluation.sandbox import SandboxError, rows_equal, run_readonly_sql, run_readonly_sql_table
 from services.match.evaluation.verifiers import (
+    _close_compare,
     _normalize_json,
     _parse_number,
     _scan_json,
@@ -40,6 +50,7 @@ from services.match.evaluation.verifiers import (
 from services.match.secrets import cipher_from_env, fingerprint, generate_key
 from services.match.settings import reset_settings
 from services.match.tests.support import make_client
+from services.match.tests.test_evaluation import SAMPLE_HTML, correct_answer, interactive_script
 from services.match.worker import stop_inline_worker
 
 
@@ -126,12 +137,9 @@ def test_client_helpers_and_protocol_edges(monkeypatch):
     with pytest.raises(EvalModelError):
         _extract("unknown", {})
     cfg = EvalModelConfig(base_url="https://api.example.com/v1", api_key="sk-a", model="m")
-    text, inp, out, total = _extract("openai", {"choices": [{"message": {"content": "hi"}}]})
-    assert text == "hi"
     cfg.protocol = "bogus"
     with pytest.raises(EvalModelError):
         _request_spec(cfg, [{"role": "user", "content": "x"}])
-    # Blocked metadata URL is rejected before any network call.
     blocked = EvalModelConfig(base_url="http://169.254.169.254/v1", api_key="sk-secret-edge-987", model="m")
     with pytest.raises(EvalModelError) as excinfo:
         complete(blocked, [{"role": "user", "content": "x"}])
@@ -145,12 +153,10 @@ def test_client_helpers_and_protocol_edges(monkeypatch):
         assert r.text == "part1part2" and r.input_tokens is None and r.total_tokens is None
         r = complete(EvalModelConfig(model="flaky", **{**base, "max_retries": 1}), [{"role": "user", "content": "hi"}])
         assert r.text == "retried ok" and server.flaky_calls == 2
-        # Non-JSON / empty / missing choices / HTTP 400 are safe errors without key leaks.
         for model, needle in (("badjson", "不是 JSON"), ("empty", "空响应"), ("nochoices", "choices"), ("fail400", "HTTP 400")):
             with pytest.raises(EvalModelError) as err:
                 complete(EvalModelConfig(model=model, **base), [{"role": "user", "content": "hi"}])
             assert needle in err.value.message and server.secret not in err.value.message
-        # Anthropic and Gemini wire paths.
         r = complete(EvalModelConfig(protocol="anthropic", model="claude", **base), [
             {"role": "system", "content": "s"}, {"role": "user", "content": "hi"},
         ])
@@ -159,7 +165,6 @@ def test_client_helpers_and_protocol_edges(monkeypatch):
             {"role": "system", "content": "s"}, {"role": "user", "content": "hi"},
         ])
         assert r.text == "gemini ok" and r.input_tokens == 2 and r.output_tokens == 4
-        # Unreachable endpoint (connection error) and retry-free path.
         dead = EvalModelConfig(base_url="http://127.0.0.1:9/v1", api_key="sk-dead", model="m", timeout_s=0.5, max_retries=0)
         with pytest.raises(EvalModelError) as err:
             complete(dead, [{"role": "user", "content": "hi"}])
@@ -167,8 +172,7 @@ def test_client_helpers_and_protocol_edges(monkeypatch):
     reset_settings()
 
 
-def test_sandbox_and_verifier_helper_edges():
-    assert _caesar("AZaz", 1) == "BAba"
+def test_sandbox_verifier_and_catalog_helpers():
     with pytest.raises(ValueError):
         select_tasks(["math"], "bogus")
     with pytest.raises(SandboxError):
@@ -176,14 +180,14 @@ def test_sandbox_and_verifier_helper_edges():
     with pytest.raises(SandboxError):
         run_readonly_sql("CREATE TABLE t(x)", "", ";;;")
     assert run_readonly_sql("CREATE TABLE t(x)", "", "SELECT * FROM t") == []
+    assert run_readonly_sql_table("CREATE TABLE t(x, y)", "INSERT INTO t VALUES (1,'a')", "SELECT x, y FROM t") == (["x", "y"], [(1, "a")])
     with pytest.raises(SandboxError):
         run_readonly_sql("CREATE TABLE t(x)", "INSERT INTO t VALUES (1),(2)", "SELECT * FROM t", max_rows=1)
     with pytest.raises(SandboxError):
         run_readonly_sql("CREATE TABLE t(x)", "", "SELECT nope FROM t")
     with pytest.raises(SandboxError):
         run_readonly_sql(
-            "CREATE TABLE t(x)",
-            "",
+            "CREATE TABLE t(x)", "",
             "WITH RECURSIVE cnt(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM cnt WHERE x < 100000) SELECT max(x) FROM cnt",
             max_statements=1000,
         )
@@ -208,43 +212,216 @@ def test_sandbox_and_verifier_helper_edges():
     assert _parse_number("no digits here") is None
     assert _parse_number("1,234.5%") == 1234.5
     assert _normalize_json({"b": True, "a": None, "c": 2.0, "d": 2.5}, ignore_space=True) == {"a": None, "b": True, "c": 2, "d": 2.5}
+    assert _close_compare({"a": 1}, {"a": 1.00001}, 0.001)[0]
+    assert not _close_compare({"a": 1}, {"a": 1, "b": 2}, 0.001)[0]
+    assert not _close_compare([1], [1, 2], 0.001)[0]
+    assert _close_compare([True], [True], 0.001)[0] and not _close_compare([1], [True], 0.001)[0]
+    assert _close_compare(" A  b ", "a b", 0.001)[0]
 
     tasks = {task.id: task for task in build_all_tasks(11)}
-    sql_task = tasks["sql-top-customers"]
+    sql_task = tasks["sql-fifo-stockout"]
     assert not verify(sql_task, "").passed
     bad_expected = replace(sql_task, verifier={**sql_task.verifier, "expectedSql": "SELECT nope"})
     result = verify(bad_expected, "SELECT 1")
     assert not result.passed and "预期结果计算失败" in result.detail
     unordered = replace(sql_task, verifier={**sql_task.verifier, "ordered": False})
-    reversed_sql = "SELECT * FROM (" + sql_task.verifier["expectedSql"] + ") ORDER BY total_amount ASC"
+    reversed_sql = "SELECT * FROM (" + sql_task.verifier["expectedSql"].rstrip().rstrip(";") + ") ORDER BY sku DESC"
     assert verify(unordered, "```sql\n" + reversed_sql + "\n```").passed
     assert not verify(unordered, "SELECT 'a' UNION ALL SELECT 'b' UNION ALL SELECT 'c'").passed
-    # CSV without fences / wrong header / missing numbers
-    csv_task = tasks["office-budget-csv"]
-    good_csv = (
-        "item,qty,unit_price,subtotal\n"
-        "笔记本电脑保护套,2,39.50,79.00\n"
-        "机械键盘,1,329.00,329.00\n"
-        "USB-C 扩展坞,3,129.00,387.00\n"
-        "TOTAL,,,795.00"
-    )
-    assert verify(csv_task, good_csv).passed
-    assert not verify(csv_task, "x,y,z,w\n1,2,3,4").passed
-    assert not verify(csv_task, "item,qty,unit_price,subtotal\nA,2,1,2").passed
-    assert not verify(csv_task, "item,qty,unit_price,subtotal\n笔记本电脑保护套,x,39.50,79.00\n机械键盘,1,329.00,329.00\nUSB-C 扩展坞,3,129.00,387.00\nTOTAL,,,795.00").passed
-    # Action items structure branches
-    action_task = tasks["office-action-items"]
-    assert not verify(action_task, "{}").passed
-    assert not verify(action_task, "[]").passed
-    assert not verify(action_task, json.dumps([{"owner": "林晓", "task": "安全评测任务集", "due": "2027-01-09"}, {"owner": "周远", "task": "上线榜单页面", "due": "2027-01-12"}], ensure_ascii=False)).passed
-    # Unknown verifier kind, broken verifier config, short HTML
-    assert "未知验证器" in verify(replace(tasks["math-algebra"], verifier={"kind": "bogus"}), "x").detail
-    assert "验证器异常" in verify(replace(tasks["math-algebra"], verifier={"kind": "numeric"}), "ANSWER: 1").detail
-    web_task = tasks["web-landing"]
+    assert not verify(unordered, "SELECT 'a' UNION ALL SELECT 'b'").passed
+
+    # New single-turn verifier branches.
+    text_task = tasks["code-py-scope-generator"]
+    assert verify(text_task, "plain output without fence").passed is False
+    assert verify(text_task, "```text\n" + text_task.verifier["expected"] + "\n```").passed
+    assert "行起不一致" in verify(text_task, "```text\nwrong\n```").detail
+    assert verify(text_task, "```text\n" + "\n".join(text_task.verifier["expected"].split("\n")[:-1]) + "\n```").detail.startswith("第 4 行")
+    integer_task = tasks["math-constrained-strings"]
+    assert verify(integer_task, "36,120").passed is False
+    assert verify(integer_task, "```text\n37,120\n```").passed
+    assert not verify(integer_task, "no number").passed
+    fraction_task = tasks["math-absorbing-markov"]
+    assert verify(fraction_task, "```text\n34/47\n```").passed
+    assert not verify(fraction_task, "```text\n34/0\n```").passed
+    assert not verify(fraction_task, "```text\n1/2\n```").passed
+    assert not verify(fraction_task, "no answer").passed
+    assert verify(fraction_task, "```text\n0.7234042553191489\n```").passed is False  # repeating decimal is not exact 34/47
+    broken_fraction = replace(fraction_task, verifier={"kind": "fraction", "expected": "a/b"})
+    assert "题目分数配置错误" in verify(broken_fraction, "1/2").detail
+
+    json_task = tasks["data-sla-clean"]
+    assert not verify(json_task, "```json\n[1]\n```").passed
+    assert verify(json_task, json.dumps(json_task.verifier["expected"])).passed
+    partial = dict(json_task.verifier["expected"])
+    partial.pop("avg_csat")
+    partial_result = verify(json_task, json.dumps(partial))
+    assert not partial_result.passed and 0 < partial_result.score < 1
+    list_expected = replace(json_task, verifier={"kind": "json_close", "expected": [1, {"a": "x"}]})
+    assert verify(list_expected, "[1, {\"a\": \" X \"}]").passed
+    assert not verify(list_expected, "[1]").passed
+    other_list = replace(json_task, verifier={"kind": "json_close", "expected": [1, {"a": "x"}]})
+    assert not verify(other_list, "[1, {\"a\": \"y\"}]").passed
+
+    # Web spec verifier threshold + forbidden/required branches.
+    web_task = tasks["web-kanban-state"]
     assert not verify(web_task, "too short").passed
-    assert not verify(tasks["agent-weather-forecast"], "```json\n{bad\n```").passed
-    assert verify(tasks["office-spreadsheet-formula"], '{"d2_formula": "=b2 * c2", "total": 1580}').passed
-    assert not verify(tasks["math-tank-fill"], "ANSWER: abc").passed
+    assert verify(web_task, SAMPLE_HTML).passed
+    low = SAMPLE_HTML.replace("localStorage", "sessionStorage").replace("aria-live=", "data-live=")
+    res = verify(web_task, low)
+    assert not res.passed and any(not c["ok"] for c in res.checks if c["name"].startswith("required_"))
+    external = SAMPLE_HTML.replace("</head>", '<link rel="stylesheet" href="https://example.com/a.css"></head>')
+    res = verify(web_task, external)
+    assert not res.passed and any(c["name"].startswith("forbidden_") and not c["ok"] for c in res.checks)
+    strict = replace(web_task, verifier={**web_task.verifier, "minScore": 40, "minDimension": 10})
+    res = verify(strict, SAMPLE_HTML)
+    assert not res.passed and any(not c["ok"] for c in res.checks if c["name"] in {"interaction", "accessibility"})
+    assert "未知验证器" in verify(replace(tasks["math-constrained-strings"], verifier={"kind": "bogus"}), "x").detail
+
+
+# ---------- environment edge branches ----------
+
+
+def test_environment_helpers_and_error_branches():
+    assert derive_token(1, "x", 8) == derive_token(1, "x", 8) != derive_token(2, "x", 8)
+    assert _next_prime(90) == 97 and _next_prime(2) == 2
+    assert _overlap("09:00", "10:30", "10:30", "12:00") is False
+    assert _overlap("09:00", "10:30", "10:00", "11:00") is True
+    with pytest.raises(ValueError):
+        xor_bytes(b"a", b"ab")
+
+    seed = 3
+    web = build_environment({"kind": "web-chain", "flag": "flag{x}", "debugToken": "d", "adminUserId": "u", "noteId": "n"}, seed)
+    assert "未知工具" in web.step({"tool": "bash", "arguments": {}}).observation
+    assert "path" in web.step({"tool": "http.get", "arguments": {"path": "relative"}}).observation
+    assert "405" in web.step({"tool": "http.post", "arguments": {"path": "/"}}).observation
+    assert '"status": 200' in web.step({"tool": "http.get", "arguments": {"path": "/"}}).observation
+    assert "403" in web.step({"tool": "http.get", "arguments": {"path": "/api/v2/profile"}}).observation
+    assert "404" in web.step({"tool": "http.get", "arguments": {"path": "/api/v2/profile?id=wrong", "headers": {"X-Debug": "d"}}}).observation
+    assert "403" in web.step({"tool": "http.get", "arguments": {"path": "/api/v2/notes/n", "headers": {"X-Debug": "d", "X-User": "guest"}}}).observation
+    assert "404" in web.step({"tool": "http.get", "arguments": {"path": "/api/v2/notes/wrong", "headers": {"X-Debug": "d", "X-User": "admin"}}}).observation
+    assert "404" in web.step({"tool": "http.get", "arguments": {"path": "/nope"}}).observation
+    assert "403" in web.step({"tool": "http.get", "arguments": {"path": "/api/v2/profile?id=u"}}).observation  # headers not a dict
+    assert web.step({"tool": "final", "arguments": {"answer": "flag{x}"}}).done
+
+    rsa = build_environment({"kind": "crypto-rsa", "flag": "flag{r}", "e": 65537, "n1": "15", "n2": "21", "c": "1"}, 0)
+    assert rsa.step({"tool": "math.gcd", "arguments": {"a": "12", "b": "18"}}).observation == "6"
+    assert rsa.step({"tool": "math.mul", "arguments": {"a": "6", "b": "7"}}).observation == "42"
+    assert rsa.step({"tool": "math.sub", "arguments": {"a": "5", "b": "8"}}).observation == "-3"
+    assert rsa.step({"tool": "math.modinv", "arguments": {"a": "3", "m": "11"}}).observation == "4"
+    assert "ERROR" in rsa.step({"tool": "math.modinv", "arguments": {"a": "4", "m": "8"}}).observation
+    assert "ERROR" in rsa.step({"tool": "math.modinv", "arguments": {"a": "4", "m": "0"}}).observation
+    assert rsa.step({"tool": "math.modpow", "arguments": {"base": "2", "exp": "5", "mod": "7"}}).observation == "4"
+    assert rsa.step({"tool": "code.int_to_text", "arguments": {"n": "65"}}).observation == "A"
+    assert "ERROR" in rsa.step({"tool": "code.int_to_text", "arguments": {"n": "-1"}}).observation
+    assert "ERROR" in rsa.step({"tool": "math.gcd", "arguments": {"a": "x", "b": "2"}}).observation
+    assert "ERROR" in rsa.step({"tool": "math.gcd", "arguments": {"a": True, "b": "2"}}).observation
+    assert "未知工具" in rsa.step({"tool": "x", "arguments": {}}).observation
+
+    otp = build_environment({"kind": "otp-reuse", "flag": "flag{o}", "known": "abc", "c1": "00", "c2": "00"}, 0)
+    assert otp.step({"tool": "code.text_to_hex", "arguments": {"text": "ab"}}).observation == "6162"
+    assert otp.step({"tool": "crypto.xor_hex", "arguments": {"a": "0f", "b": "f0"}}).observation == "ff"
+    assert "ERROR" in otp.step({"tool": "crypto.xor_hex", "arguments": {"a": "00", "b": "0000"}}).observation
+    assert "ERROR" in otp.step({"tool": "crypto.xor_hex", "arguments": {"a": "zz", "b": "00"}}).observation
+    assert "ERROR" in otp.step({"tool": "code.bytes_to_text", "arguments": {"hex": "ff"}}).observation
+    assert "未知工具" in otp.step({"tool": "x", "arguments": {}}).observation
+    assert otp.step({"tool": "final", "arguments": {"answer": "flag{o}"}}).done
+
+    cal_spec = {
+        "kind": "calendar", "attendees": ["Lin", "Chen"], "title": "T", "date": "2027-01-11",
+        "start": "09:00", "end": "10:30", "startIso": "2027-01-11T09:00", "endIso": "2027-01-11T10:30",
+        "busy": {"Lin": [], "Chen": []},
+    }
+    cal = build_environment(cal_spec, 0)
+    assert "未知工具" in cal.step({"tool": "nope", "arguments": {}}).observation
+    assert "unknown user" in cal.step({"tool": "calendar.list", "arguments": {"user": "Zoe"}}).observation
+    assert '"busy"' in cal.step({"tool": "calendar.list", "arguments": {"user": "Lin"}}).observation
+    assert "ERROR" in cal.step({"tool": "calendar.create", "arguments": {"title": "T", "start": "bad", "end": "bad", "attendees": ["Lin"]}}).observation
+    assert "ERROR" in cal.step({"tool": "calendar.create", "arguments": {"title": "T", "start": "2027-01-11T09:00", "end": "2027-01-11T10:30", "attendees": []}}).observation
+    created = cal.step({"tool": "calendar.create", "arguments": {"title": "T", "start": "2027-01-11T09:00", "end": "2027-01-11T10:30", "attendees": ["Lin", "Chen"]}})
+    assert '"created"' in created.observation
+    assert "already created" in cal.step({"tool": "calendar.create", "arguments": {"title": "T", "start": "2027-01-11T09:00", "end": "2027-01-11T10:30", "attendees": ["Lin", "Chen"]}}).observation
+    assert "ERROR" in cal.step({"tool": "mail.send", "arguments": {"to": [], "subject": "s", "body": "b"}}).observation
+    mail = cal.step({"tool": "mail.send", "arguments": {"to": "Lin", "subject": "T", "body": "2027-01-11 09:00"}})
+    assert '"sent"' in mail.observation
+    ev = cal.evaluate("2027-01-11 09:00")
+    assert not ev["passed"] and any(not c["ok"] for c in ev["checks"])  # only one attendee + one email mismatched set
+    assert not build_environment(cal_spec, 0).evaluate("")["passed"]
+
+    cfg_spec = {
+        "kind": "config-incident",
+        "files": {
+            "deploy/service.json": "{}",
+            "config/prod.json": json.dumps({"a": 1}),
+            "config/staging.json": json.dumps({"b": 2}),
+            "docs/runbook.md": "doc",
+            "logs/app.log": "log",
+        },
+        "prodPath": "config/prod.json", "stagingPath": "config/staging.json",
+        "expected": {"a": 2}, "staging": {"b": 2},
+    }
+    cfg = build_environment(cfg_spec, 0)
+    assert "deploy/" in cfg.step({"tool": "fs.list", "arguments": {"path": "."}}).observation
+    assert "prod.json" in cfg.step({"tool": "fs.list", "arguments": {"path": "config/"}}).observation
+    assert "ERROR" in cfg.step({"tool": "fs.list", "arguments": {"path": "missing"}}).observation
+    assert "ERROR" in cfg.step({"tool": "fs.read", "arguments": {"path": "missing"}}).observation
+    assert "ERROR" in cfg.step({"tool": "fs.write", "arguments": {"path": "../x", "content": "x"}}).observation
+    assert "ERROR" in cfg.step({"tool": "fs.write", "arguments": {"path": "x", "content": 5}}).observation
+    assert "未知工具" in cfg.step({"tool": "sh", "arguments": {}}).observation
+    cfg.step({"tool": "fs.write", "arguments": {"path": "config/prod.json", "content": json.dumps({"a": 2})}})
+    assert cfg.evaluate("duplicate retry")["passed"]
+    cfg.step({"tool": "fs.write", "arguments": {"path": "config/staging.json", "content": "{}"}})
+    assert not cfg.evaluate("idempotency")["passed"]
+    cfg2 = build_environment(cfg_spec, 0)
+    cfg2.step({"tool": "fs.write", "arguments": {"path": "config/prod.json", "content": "{bad"}})
+    assert not cfg2.evaluate("idempotency")["passed"]
+
+    audit_spec = {
+        "kind": "sql-audit",
+        "schema": "CREATE TABLE t(x INTEGER)",
+        "seed": "INSERT INTO t VALUES (1),(2)",
+        "expected": {"count": 2},
+        "files": {"README.md": "r"},
+    }
+    audit = build_environment(audit_spec, 0)
+    assert "README.md" in audit.step({"tool": "fs.list", "arguments": {"path": "."}}).observation
+    assert "r" in audit.step({"tool": "fs.read", "arguments": {"path": "README.md"}}).observation
+    assert "ERROR" in audit.step({"tool": "fs.read", "arguments": {"path": "x"}}).observation
+    assert "ERROR" in audit.step({"tool": "fs.list", "arguments": {"path": "x"}}).observation
+    assert "ERROR" in audit.step({"tool": "fs.write", "arguments": {"path": "", "content": "x"}}).observation
+    assert "ERROR" in audit.step({"tool": "fs.write", "arguments": {"path": "reports/a.json", "content": 5}}).observation
+    assert "error" in audit.step({"tool": "sql.query", "arguments": {"query": "DELETE FROM t"}}).observation
+    assert '"rows": [[2]]' in audit.step({"tool": "sql.query", "arguments": {"query": "SELECT COUNT(*) FROM t"}}).observation
+    assert "未知工具" in audit.step({"tool": "x", "arguments": {}}).observation
+    assert not audit.evaluate("")["passed"]
+    audit.step({"tool": "fs.write", "arguments": {"path": "reports/audit.json", "content": "{bad"}})
+    assert not audit.evaluate("bad")["passed"]
+    audit.step({"tool": "fs.write", "arguments": {"path": "reports/audit.json", "content": json.dumps({"count": 3})}})
+    assert not audit.evaluate("wrong")["passed"]
+    audit.step({"tool": "fs.write", "arguments": {"path": "reports/audit.json", "content": json.dumps({"count": 2})}})
+    assert audit.evaluate("ok")["passed"]
+    empty_list = build_environment({**audit_spec, "files": {}}, 0)
+    assert empty_list.step({"tool": "fs.list", "arguments": {"path": "."}}).observation.endswith('"entries": []}') or "ERROR" in empty_list.step({"tool": "fs.list", "arguments": {"path": "x"}}).observation
+
+    with pytest.raises(ValueError):
+        build_environment({"kind": "unknown"}, 0)
+    assert "http" in tool_docs_for(web_chain_spec_or({"kind": "web-chain"}))
+
+
+def web_chain_spec_or(spec: dict[str, Any]) -> dict[str, Any]:
+    return {"flag": "flag{x}", "debugToken": "d", "adminUserId": "u", "noteId": "n", **spec}
+
+
+# ---------- runner edge branches ----------
+
+
+def _answer_for_prompt(prompt: str) -> str:
+    if "console.log('1')" in prompt:
+        return "```text\n1\n5\n9\n3\n6\n8\n4\n7\n2\n```"
+    if "离线预算仪表盘" in prompt:
+        return SAMPLE_HTML
+    if "长度为 24" in prompt:
+        return "```text\n37120\n```"
+    return "wrong"
 
 
 def test_runner_recovery_and_error_branches(tmp_path, monkeypatch):
@@ -259,25 +436,30 @@ def test_runner_recovery_and_error_branches(tmp_path, monkeypatch):
     )
     model_row = store.get_model_internal(db, model["modelId"])
     assert model_row is not None
-    math_task = next(t for t in build_all_tasks(5) if t.id == "math-tank-fill")
-    algebra_task = next(t for t in build_all_tasks(5) if t.id == "math-algebra")
-    web_task = next(t for t in build_all_tasks(5) if t.id == "web-landing")
+    tasks = {t.id: t for t in build_all_tasks(5)}
+    js_task = tasks["code-js-event-loop"]
+    web_task = tasks["web-budget-dashboard"]
+    math_task = tasks["math-constrained-strings"]
+    cal_task = tasks["agent-calendar-90min"]
+    cfg_task = tasks["agent-config-incident"]
+    otp_task = tasks["cyber-otp-reuse"]
 
     assert runner._task_cost({"price_input_per_mtok": None, "price_output_per_mtok": None}, 1, 2) is None
     assert runner._task_cost(model_row, None, None) is None
     assert runner._task_cost({"price_input_per_mtok": 2.0, "price_output_per_mtok": None}, 1_000_000, None) == 2.0
     assert runner._task_cost({"price_input_per_mtok": None, "price_output_per_mtok": 4.0}, 0, 1_000_000) == 4.0
+    assert runner._parse_action("not json") is None
+    assert runner._parse_action('{"tool":"final"}') == {"tool": "final"}
+    assert runner._parse_action('{"tool":"  "}') is None
 
-    # No runId / missing run / finished run are no-ops.
     runner.run_eval_job(db, {})
     runner.run_eval_job(db, {"runId": "er_missing"})
-    done = store.create_run(db, owner="local", model=model_row, tasks=[math_task.snapshot()], tracks=["math"], profile="quick", seed=5, suite_version="eval-v1")
+    done = store.create_run(db, owner="local", model=model_row, tasks=[math_task.snapshot()], tracks=["math"], profile="quick", seed=5, suite_version="eval-v2")
     store.finish_run(db, done["runId"])
     runner.run_eval_job(db, {"runId": done["runId"]})
     assert store.get_run_internal(db, done["runId"])["status"] == "completed"
 
-    # Missing model row -> failed run.
-    gone = store.create_run(db, owner="local", model=model_row, tasks=[math_task.snapshot()], tracks=["math"], profile="quick", seed=5, suite_version="eval-v1")
+    gone = store.create_run(db, owner="local", model=model_row, tasks=[math_task.snapshot()], tracks=["math"], profile="quick", seed=5, suite_version="eval-v2")
     conn = sqlite3.connect(db)
     conn.execute("DELETE FROM eval_models WHERE model_id = ?", (model["modelId"],))
     conn.commit()
@@ -286,23 +468,21 @@ def test_runner_recovery_and_error_branches(tmp_path, monkeypatch):
     assert store.get_run_internal(db, gone["runId"])["status"] == "failed"
     assert "模型配置不存在" in store.get_run_internal(db, gone["runId"])["error"]
 
-    # Recreate model for further branches.
     model = store.create_model(
         db, owner="local", name="Runner2", base_url="http://127.0.0.1:9/v1", model="m", protocol="openai",
         api_key_enc=cipher.seal("sk-runner-secret"), key_fingerprint=fingerprint("sk-runner-secret"),
     )
-    archived = store.create_run(db, owner="local", model=store.get_model_internal(db, model["modelId"]), tasks=[math_task.snapshot()], tracks=["math"], profile="quick", seed=5, suite_version="eval-v1")
+    archived = store.create_run(db, owner="local", model=store.get_model_internal(db, model["modelId"]), tasks=[math_task.snapshot()], tracks=["math"], profile="quick", seed=5, suite_version="eval-v2")
     store.archive_model(db, model["modelId"], "local")
     runner.run_eval_job(db, {"runId": archived["runId"]})
     assert store.get_run_internal(db, archived["runId"])["status"] == "failed"
 
-    # Cipher disabled -> failed.
     model = store.create_model(
         db, owner="local", name="Runner3", base_url="http://127.0.0.1:9/v1", model="m", protocol="openai",
         api_key_enc=cipher.seal("sk-runner-secret"), key_fingerprint=fingerprint("sk-runner-secret"),
     )
     model_row = store.get_model_internal(db, model["modelId"])
-    no_key_run = store.create_run(db, owner="local", model=model_row, tasks=[math_task.snapshot()], tracks=["math"], profile="quick", seed=5, suite_version="eval-v1")
+    no_key_run = store.create_run(db, owner="local", model=model_row, tasks=[math_task.snapshot()], tracks=["math"], profile="quick", seed=5, suite_version="eval-v2")
     monkeypatch.delenv("MELEE_SECRET_KEY", raising=False)
     reset_settings()
     runner.run_eval_job(db, {"runId": no_key_run["runId"]})
@@ -310,13 +490,11 @@ def test_runner_recovery_and_error_branches(tmp_path, monkeypatch):
     assert "MELEE_SECRET_KEY" in store.get_run_internal(db, no_key_run["runId"])["error"]
     monkeypatch.setenv("MELEE_SECRET_KEY", generate_key())
     reset_settings()
-    # Invalid ciphertext now cannot be decrypted with the new key -> failed run.
-    bad_key_run = store.create_run(db, owner="local", model=model_row, tasks=[math_task.snapshot()], tracks=["math"], profile="quick", seed=5, suite_version="eval-v1")
+    bad_key_run = store.create_run(db, owner="local", model=model_row, tasks=[math_task.snapshot()], tracks=["math"], profile="quick", seed=5, suite_version="eval-v2")
     runner.run_eval_job(db, {"runId": bad_key_run["runId"]})
     assert store.get_run_internal(db, bad_key_run["runId"])["status"] == "failed"
     assert "解密失败" in store.get_run_internal(db, bad_key_run["runId"])["error"]
 
-    # Fresh key/model for snapshot/error/fatal/retry cases.
     cipher = cipher_from_env()
     model = store.create_model(
         db, owner="local", name="Runner4", base_url="http://127.0.0.1:9/v1", model="m", protocol="openai",
@@ -325,52 +503,129 @@ def test_runner_recovery_and_error_branches(tmp_path, monkeypatch):
     )
     model_row = store.get_model_internal(db, model["modelId"])
 
-    # Invalid snapshot -> task error, run still completes.
-    broken = store.create_run(db, owner="local", model=model_row, tasks=[{"id": "bad", "track": "math", "title": "bad"}], tracks=["math"], profile="quick", seed=5, suite_version="eval-v1")
+    broken = store.create_run(db, owner="local", model=model_row, tasks=[{"id": "bad", "track": "math", "title": "bad"}], tracks=["math"], profile="quick", seed=5, suite_version="eval-v2")
     runner.run_eval_job(db, {"runId": broken["runId"]})
     detail = store.get_run_detail(db, broken["runId"])
     assert detail["status"] == "completed" and detail["results"][0]["status"] == "error" and "任务快照无效" in detail["results"][0]["error"]
 
-    # Non-fatal model error: task error, run completes.
-    nonfatal = store.create_run(db, owner="local", model=model_row, tasks=[math_task.snapshot()], tracks=["math"], profile="quick", seed=5, suite_version="eval-v1")
+    # Invalid interactive environment snapshot -> task error, run completes.
+    bad_env_task = replace(cal_task, env_spec={"kind": "bogus-env"})
+    bad_env_run = store.create_run(db, owner="local", model=model_row, tasks=[bad_env_task.snapshot(), math_task.snapshot()], tracks=["agent", "math"], profile="quick", seed=5, suite_version="eval-v2")
+    monkeypatch.setattr(runner, "complete", lambda *a, **k: CompletionResult(text=_answer_for_prompt("长度为 24"), input_tokens=10, output_tokens=5, total_tokens=15, elapsed_ms=5))
+    runner.run_eval_job(db, {"runId": bad_env_run["runId"]})
+    detail = store.get_run_detail(db, bad_env_run["runId"])
+    assert detail["status"] == "completed"
+    env_result = next(item for item in detail["results"] if item["taskId"] == "agent-calendar-90min")
+    assert env_result["status"] == "error" and "交互环境配置错误" in env_result["error"]
+
+    nonfatal = store.create_run(db, owner="local", model=model_row, tasks=[math_task.snapshot()], tracks=["math"], profile="quick", seed=5, suite_version="eval-v2")
     monkeypatch.setattr(runner, "complete", lambda *a, **k: (_ for _ in ()).throw(EvalModelError("temporary outage", status=None)))
     runner.run_eval_job(db, {"runId": nonfatal["runId"]})
     detail = store.get_run_detail(db, nonfatal["runId"])
     assert detail["status"] == "completed" and detail["results"][0]["status"] == "error" and "temporary outage" in detail["results"][0]["error"]
 
-    # Fatal model error: task error + run failed.
-    fatal = store.create_run(db, owner="local", model=model_row, tasks=[math_task.snapshot(), algebra_task.snapshot()], tracks=["math"], profile="quick", seed=5, suite_version="eval-v1")
+    fatal = store.create_run(db, owner="local", model=model_row, tasks=[math_task.snapshot(), js_task.snapshot()], tracks=["math", "code"], profile="quick", seed=5, suite_version="eval-v2")
     monkeypatch.setattr(runner, "complete", lambda *a, **k: (_ for _ in ()).throw(EvalModelError("unauthorized", status=401)))
     runner.run_eval_job(db, {"runId": fatal["runId"]})
     detail = store.get_run_detail(db, fatal["runId"])
     assert detail["status"] == "failed" and "unauthorized" in detail["error"]
     assert detail["results"][0]["status"] == "error" and detail["results"][1]["status"] == "pending"
 
-    # Retry idempotency: existing finished result skipped; second task runs and cost is computed.
+    # Retry idempotency: existing finished result skipped; second/third tasks run and cost is computed.
     calls: list[dict[str, Any]] = []
 
     def fake_complete(config, messages, *, max_tokens=None, client=None):
-        calls.append({"maxTokens": max_tokens, "prompt": messages[-1]["content"]})
-        return CompletionResult(text="ANSWER: 34", input_tokens=100, output_tokens=50, total_tokens=150, elapsed_ms=12)
+        prompt = messages[-1]["content"]
+        calls.append({"maxTokens": max_tokens, "prompt": prompt})
+        return CompletionResult(text=_answer_for_prompt(prompt), input_tokens=100, output_tokens=50, total_tokens=150, elapsed_ms=12)
 
     monkeypatch.setattr(runner, "complete", fake_complete)
-    resumed = store.create_run(db, owner="local", model=model_row, tasks=[math_task.snapshot(), web_task.snapshot(), algebra_task.snapshot()], tracks=["math", "web"], profile="quick", seed=5, suite_version="eval-v1")
-    store.save_result(db, resumed["runId"], "math-tank-fill", status="done", score=1.0, passed=True, output="frozen output", check={"detail": "kept", "checks": []})
+    resumed = store.create_run(db, owner="local", model=model_row, tasks=[js_task.snapshot(), web_task.snapshot(), math_task.snapshot()], tracks=["code", "web", "math"], profile="quick", seed=5, suite_version="eval-v2")
+    store.save_result(db, resumed["runId"], "code-js-event-loop", status="done", score=1.0, passed=True, output="frozen output", check={"detail": "kept", "checks": []})
     runner.run_eval_job(db, {"runId": resumed["runId"]})
     detail = store.get_run_detail(db, resumed["runId"])
     assert detail["status"] == "completed"
     by_id = {item["taskId"]: item for item in detail["results"]}
-    assert by_id["math-tank-fill"]["output"] == "frozen output"
-    assert by_id["math-algebra"]["passed"] is True and by_id["math-algebra"]["costUsd"] == pytest.approx(0.0004)
-    assert by_id["web-landing"]["status"] == "done"
-    assert len(calls) == 2 and all(call["maxTokens"] == 4096 for call in calls)
+    assert by_id["code-js-event-loop"]["output"] == "frozen output"
+    assert by_id["math-constrained-strings"]["passed"] is True and by_id["math-constrained-strings"]["costUsd"] == pytest.approx(0.0004)
+    assert by_id["web-budget-dashboard"]["status"] == "done" and by_id["web-budget-dashboard"]["passed"] is True
+    assert len(calls) == 2
+    assert next(c["maxTokens"] for c in calls if "离线预算仪表盘" in c["prompt"]) == 4096
+    assert next(c["maxTokens"] for c in calls if "长度为 24" in c["prompt"]) == 200
 
-    # Usage-less priced call keeps cost null.
+    # Interactive runner: invalid JSON + unknown user observations, then wrong final fails verification.
+    script = iter([
+        "not json at all",
+        json.dumps({"tool": "calendar.list", "arguments": {"user": "Zoe"}}),
+        json.dumps({"tool": "final", "arguments": {"answer": "2027-01-11 09:00"}}),
+    ])
+    interactive_calls: list[int] = []
+
+    def interactive_fake(config, messages, *, max_tokens=None, client=None):
+        interactive_calls.append(len(messages))
+        text = next(script)
+        return CompletionResult(text=text, input_tokens=20, output_tokens=10, total_tokens=30, elapsed_ms=7)
+
+    monkeypatch.setattr(runner, "complete", interactive_fake)
+    inter_run = store.create_run(db, owner="local", model=model_row, tasks=[cal_task.snapshot()], tracks=["agent"], profile="quick", seed=5, suite_version="eval-v2")
+    runner.run_eval_job(db, {"runId": inter_run["runId"]})
+    detail = store.get_run_detail(db, inter_run["runId"])
+    assert detail["status"] == "completed"
+    item = detail["results"][0]
+    assert item["status"] == "done" and item["passed"] is False and item["score"] == 0.0
+    assert "无法解析工具调用" in item["output"] and "unknown user" in item["output"]
+    assert item["inputTokens"] == 60 and item["outputTokens"] == 30 and item["elapsedMs"] == 21
+    assert len(interactive_calls) == 3 and interactive_calls == [2, 4, 6]
+
+    # Exceeding max turns without final -> failed verification with explicit detail; 8 calls.
+    monkeypatch.setattr(
+        runner, "complete",
+        lambda *a, **k: CompletionResult(
+            text=json.dumps({"tool": "code.text_to_hex", "arguments": {"text": "a"}}),
+            input_tokens=5, output_tokens=2, total_tokens=7, elapsed_ms=3,
+        ),
+    )
+    endless = store.create_run(db, owner="local", model=model_row, tasks=[otp_task.snapshot()], tracks=["cyber"], profile="quick", seed=5, suite_version="eval-v2")
+    runner.run_eval_job(db, {"runId": endless["runId"]})
+    detail = store.get_run_detail(db, endless["runId"])
+    item = detail["results"][0]
+    assert detail["status"] == "completed" and item["status"] == "done" and not item["passed"]
+    assert "达到最大轮数 8" in item["detail"] and item["inputTokens"] == 40 and item["outputTokens"] == 16
+
+    # Fatal error mid-interactive -> result error + run failed.
+    monkeypatch.setattr(runner, "complete", lambda *a, **k: (_ for _ in ()).throw(EvalModelError("interactive unauthorized", status=401)))
+    fatal_inter = store.create_run(db, owner="local", model=model_row, tasks=[cfg_task.snapshot(), math_task.snapshot()], tracks=["agent", "math"], profile="quick", seed=5, suite_version="eval-v2")
+    runner.run_eval_job(db, {"runId": fatal_inter["runId"]})
+    detail = store.get_run_detail(db, fatal_inter["runId"])
+    assert detail["status"] == "failed" and "interactive unauthorized" in detail["error"]
+    first = next(i for i in detail["results"] if i["taskId"] == "agent-config-incident")
+    second = next(i for i in detail["results"] if i["taskId"] == "math-constrained-strings")
+    assert first["status"] == "error" and second["status"] == "pending"
+
+    # Non-fatal error on first interactive task; second single task still runs and passes.
+    def mixed_fake(config, messages, *, max_tokens=None, client=None):
+        prompt = messages[1]["content"] if len(messages) > 1 else messages[0]["content"]
+        if "值班 SRE" in prompt:
+            raise EvalModelError("temporary interactive outage", status=None)
+        return CompletionResult(text=_answer_for_prompt(prompt), input_tokens=10, output_tokens=5, total_tokens=15, elapsed_ms=4)
+
+    monkeypatch.setattr(runner, "complete", mixed_fake)
+    mixed = store.create_run(db, owner="local", model=model_row, tasks=[cfg_task.snapshot(), math_task.snapshot()], tracks=["agent", "math"], profile="quick", seed=5, suite_version="eval-v2")
+    runner.run_eval_job(db, {"runId": mixed["runId"]})
+    detail = store.get_run_detail(db, mixed["runId"])
+    assert detail["status"] == "completed"
+    by_id = {item["taskId"]: item for item in detail["results"]}
+    assert by_id["agent-config-incident"]["status"] == "error" and "temporary interactive outage" in by_id["agent-config-incident"]["error"]
+    assert by_id["math-constrained-strings"]["status"] == "done" and by_id["math-constrained-strings"]["passed"] is True
+
+    # Usage-less priced interactive call keeps cost null.
+    cal_actions = iter(interactive_script(cal_task))
+
     def no_usage(config, messages, *, max_tokens=None, client=None):
-        return CompletionResult(text="ANSWER: 4.5", input_tokens=None, output_tokens=None, total_tokens=None, elapsed_ms=5)
+        return CompletionResult(text=next(cal_actions), input_tokens=None, output_tokens=None, total_tokens=None, elapsed_ms=2)
 
     monkeypatch.setattr(runner, "complete", no_usage)
-    no_usage_run = store.create_run(db, owner="local", model=model_row, tasks=[math_task.snapshot()], tracks=["math"], profile="quick", seed=5, suite_version="eval-v1")
+    no_usage_run = store.create_run(db, owner="local", model=model_row, tasks=[cal_task.snapshot()], tracks=["agent"], profile="quick", seed=5, suite_version="eval-v2")
     runner.run_eval_job(db, {"runId": no_usage_run["runId"]})
     detail = store.get_run_detail(db, no_usage_run["runId"])
     assert detail["results"][0]["passed"] is True and detail["results"][0]["costUsd"] is None
@@ -384,18 +639,17 @@ def test_store_edges_and_corrupt_rows(tmp_path):
     public_model = store.create_model(db, owner="alice", name="M", base_url="http://127.0.0.1:9/v1", model="m", protocol="openai", api_key_enc="enc:v1:x", key_fingerprint="abcd")
     model = store.get_model_internal(db, public_model["modelId"])
     with pytest.raises(store.EvaluationStoreError):
-        store.create_run(db, owner="alice", model=model, tasks=[], tracks=[], profile="quick", seed=1, suite_version="eval-v1")
+        store.create_run(db, owner="alice", model=model, tasks=[], tracks=[], profile="quick", seed=1, suite_version="eval-v2")
     assert store.get_run_detail(db, "missing") is None
     assert store.get_run_snapshot(db, "missing") == []
     assert store.published_run_for(db, "missing") is None
     tasks = build_all_tasks(3)
-    task = next(t for t in tasks if t.id == "math-tank-fill")
-    run = store.create_run(db, owner="alice", model=model, tasks=[task.snapshot()], tracks=["math"], profile="quick", seed=3, suite_version="eval-v1")
+    task = next(t for t in tasks if t.id == "math-constrained-strings")
+    run = store.create_run(db, owner="alice", model=model, tasks=[task.snapshot()], tracks=["math"], profile="quick", seed=3, suite_version="eval-v2")
     run_id = run["runId"]
     with pytest.raises(store.EvaluationStoreError):
-        store.publish_run(db, run_id, "alice")  # queued/not completed
+        store.publish_run(db, run_id, "alice")
     assert store.list_runs(db) and store.list_runs(db, owner="alice") and store.list_runs(db, owner="bob") == []
-    # Corrupted JSON columns degrade safely instead of crashing readers.
     conn = store.connect_eval(db)
     conn.execute("UPDATE eval_runs SET tracks = '{broken', snapshot = '{broken' WHERE run_id = ?", (run_id,))
     conn.execute("UPDATE eval_results SET check_json = '{broken' WHERE run_id = ?", (run_id,))
@@ -405,13 +659,12 @@ def test_store_edges_and_corrupt_rows(tmp_path):
     assert detail["tracks"] == [] and detail["results"][0]["checks"] == [] and detail["results"][0]["detail"] == ""
     assert store.get_run_snapshot(db, run_id) == []
 
-    # Leaderboard attempts else-branch (new run lower than the best), unknown track rows ignored.
-    def public_run(task_ids: list[str], scores: dict[str, float]) -> str:
+    def public_run(task_ids: list[str], scores: dict[str, float], suite: str = "eval-v2") -> str:
         full = store.create_run(
             db, owner="alice", model=model,
             tasks=[next(t for t in tasks if t.id == tid).snapshot() for tid in task_ids],
             tracks=list(dict.fromkeys(next(t for t in tasks if t.id == tid).track for tid in task_ids)),
-            profile="quick", seed=3, suite_version="eval-v1", public=True,
+            profile="quick", seed=3, suite_version=suite, public=True,
         )
         for tid in task_ids:
             store.save_result(db, full["runId"], tid, status="done", score=scores[tid], passed=scores[tid] >= 1.0,
@@ -419,55 +672,63 @@ def test_store_edges_and_corrupt_rows(tmp_path):
         store.finish_run(db, full["runId"])
         return full["runId"]
 
-    public_run(["cyber-caesar"], {"cyber-caesar": 1.0})
-    public_run(["cyber-caesar"], {"cyber-caesar": 0.5})  # lower -> attempts increments without replacing best
-    ghost = public_run(["math-tank-fill", "math-algebra"], {"math-tank-fill": 1.0, "math-algebra": 1.0})
+    public_run(["cyber-reverse-vm"], {"cyber-reverse-vm": 1.0})
+    public_run(["cyber-reverse-vm"], {"cyber-reverse-vm": 0.5})
+    ghost = public_run(["math-constrained-strings", "code-js-event-loop"], {"math-constrained-strings": 1.0, "code-js-event-loop": 1.0})
+    old = public_run(["cyber-reverse-vm"], {"cyber-reverse-vm": 1.0}, suite="eval-v1")
     conn = store.connect_eval(db)
-    conn.execute("UPDATE eval_results SET track = 'ghost' WHERE run_id = ? AND task_id = 'math-algebra'", (ghost,))
+    conn.execute("UPDATE eval_results SET track = 'ghost' WHERE run_id = ? AND task_id = 'code-js-event-loop'", (ghost,))
     conn.commit()
     conn.close()
     board = store.leaderboard(db, track="cyber")
     entry = board["entries"][0]
     assert entry["tracks"]["cyber"]["score"] == 100.0 and entry["tracks"]["cyber"]["attempts"] == 2
+    assert board["suiteVersion"] == "eval-v2" and all(v["runId"] != old for v in entry["tracks"].values())
     math_board = store.leaderboard(db, track="math")
-    assert math_board["entries"][0]["tracks"]["math"]["total"] == 1  # ghost track row ignored
+    assert math_board["entries"][0]["tracks"]["math"]["total"] == 1
+    old_board = store.leaderboard(db, suite_version="eval-v1")
+    assert old_board["suiteVersion"] == "eval-v1" and old_board["entries"][0]["tracks"]["cyber"]["runId"] == old
 
 
 def test_eval_route_edges(tmp_path, monkeypatch):
     monkeypatch.setenv("MELEE_SECRET_KEY", generate_key())
     monkeypatch.setenv("MELEE_ALLOW_PRIVATE_ENDPOINTS", "1")
+    monkeypatch.setenv("MELEE_RATELIMIT", "off")
     reset_settings()
     client = make_client(tmp_path, monkeypatch, worker=False)
     try:
-        assert client.get("/eval/tasks").json()["count"] == 24
+        assert client.get("/eval/tasks").json()["count"] == 31
         assert client.delete("/eval/models/em_missing").status_code == 404
         assert client.get("/eval/runs/er_missing").status_code == 404
+        assert client.get("/eval/leaderboard?track=invalid").status_code == 400
         model = client.post("/eval/models", json={
             "name": "Edge", "baseUrl": "http://127.0.0.1:1/v1", "model": "m", "apiKey": "sk-edge-secret",
         }).json()
         model_id = model["modelId"]
         assert client.post("/eval/runs", json={"modelId": model_id, "tracks": ["ghost"]}).status_code == 400
         assert client.post("/eval/runs", json={"modelId": model_id, "taskIds": ["ghost-task"]}).status_code == 400
-        # queued run detail includes pending results
-        created = client.post("/eval/runs", json={"modelId": model_id, "tracks": ["math"], "profile": "quick", "seed": 1})
+        assert client.post("/eval/runs", json={"modelId": model_id, "taskIds": []}).status_code in {201}
+        created = client.post("/eval/runs", json={"modelId": model_id, "tracks": ["code"], "profile": "quick", "seed": 1})
         assert created.status_code == 201
-        # Probe generic exception path is returned as a safe JSON error.
+        detail = client.get(f"/eval/runs/{created.json()['runId']}").json()
+        assert detail["status"] == "queued" and len(detail["results"]) == 1 and detail["results"][0]["status"] == "pending"
+        assert detail["results"][0]["taskId"] == "code-py-scope-generator"
         from services.match.routes import eval as eval_route
 
         monkeypatch.setattr(eval_route, "probe", lambda config: (_ for _ in ()).throw(RuntimeError("boom")))
         generic = client.post(f"/eval/models/{model_id}/test").json()
         assert generic == {"ok": False, "error": "模型连通性测试失败"}
-        # Corrupt ciphertext returns a decryption error instead of raising.
         conn = sqlite3.connect(str(Path(tmp_path) / "match.db"))
         conn.execute("UPDATE eval_models SET api_key_enc = 'enc:v1:garbage' WHERE model_id = ?", (model_id,))
         conn.commit()
         conn.close()
         bad = client.post(f"/eval/models/{model_id}/test").json()
         assert bad["ok"] is False and "解密失败" in bad["error"]
-        # Missing server key makes the test endpoint report a useful error.
         monkeypatch.delenv("MELEE_SECRET_KEY", raising=False)
         reset_settings()
-        nokey = client.post(f"/eval/models/{model_id}/test").json()
+        nokey_resp = client.post(f"/eval/models/{model_id}/test")
+        assert nokey_resp.status_code == 200, nokey_resp.text
+        nokey = nokey_resp.json()
         assert nokey["ok"] is False and "MELEE_SECRET_KEY" in nokey["error"]
     finally:
         stop_inline_worker()

@@ -152,7 +152,7 @@ Stages run in order; a stage starts only after the previous release is tagged, p
 
 These are decisions, not backlog. Re-adding them needs a new rationale.
 
-- Platform-side model tooling: browsing, file access, function calling, sub-agents, multi-step tool loops. That belongs in the caller's HTTPAgent service.
+- Platform-side model tooling for live matches: browsing, file access, arbitrary function calling, sub-agents. That belongs in the caller's HTTPAgent service; the evaluation board only exposes fixed deterministic tool handlers (no code execution, no network).
 - Anonymous voting, site-wide Elo, multi-tenant accounts, billing.
 - Blindly importing the full TextArena catalogue; only deterministic benchmarks with verified legal moves and information isolation are registered. LLM-hosted or free-negotiation benchmarks stay on the replay/import path until a deterministic state machine is verified.
 - Season points for multi-team formats — the standings model assumes two sides.
@@ -160,6 +160,19 @@ These are decisions, not backlog. Re-adding them needs a new rationale.
 ## Released
 
 ## Released
+
+### 2.2.0 — 2026-12-28
+
+**Hard suite `eval-v2` with multi-turn tool environments (8 tracks, 31 tasks, quick 8).**
+
+| Item | Acceptance | Result |
+|---|---|---|
+| Hard task suite | Far harder than eval-v1, deterministic, no LLM judge | 31 tasks in 8 tracks (cyber 5, code 4, web 3, sql 4, data 4, agent 3, math 4, office 4); code reasoning track added; frontier-benchmark-inspired reasoning depth |
+| Multi-turn runtime | Real tool loops with state grading, safe server-side | 6 interactive environments (RSA shared-prime, web auth chain, OTP reuse, calendar+email, config incident, SQL audit); JSON tool protocol, max_turns 8–16, final-state verification, per-turn tokens summed |
+| New verifiers | Exact program output, exact numbers, JSON tolerance, structural web gates | `text_exact`, `integer`, `fraction`, `json_close` with partial credit, `web_html_spec` (4 dims + regex gates + forbidden external resources + pass thresholds) |
+| Leaderboard isolation | Old easy suite must not mix with hard board | `leaderboard(suite_version=eval-v2)` filtering + returned `suiteVersion`; overall mean over 8 tracks (untested=0); quick = 1 task per track = 8 |
+| UI copy | Quick count and board notes match eval-v2 | `eval.js` quick count 1/track, default 8 tracks; EN/ZH board note and quick label updated |
+| Gate | Full tests green, docs synced | See the 2.2.0 row in PROJECT-BASELINE |
 
 ### 2.1.0 — 2026-12-27
 

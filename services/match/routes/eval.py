@@ -103,13 +103,13 @@ async def eval_tracks(request: Request) -> dict[str, Any]:
         {
             **item,
             "taskCount": counts.get(item["id"], 0),
-            "quickCount": min(2, counts.get(item["id"], 0)),
+            "quickCount": min(1, counts.get(item["id"], 0)),
         }
         for item in TRACKS
     ]
     return {
         "suiteVersion": SUITE_VERSION,
-        "quickTasks": sum(min(2, counts.get(tid, 0)) for tid in TRACK_ORDER),
+        "quickTasks": sum(min(1, counts.get(tid, 0)) for tid in TRACK_ORDER),
         "fullTasks": len(tasks),
         "taskCount": len(tasks),
         "trackCount": len(TRACK_ORDER),

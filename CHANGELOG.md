@@ -4,6 +4,30 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 The full history, including the early 0.x builds, lives in the [Chinese archive](docs/zh-CN/CHANGELOG.md). This file keeps the releases a reader is most likely to care about.
 
+## [2.2.0] — 2026-12-28
+
+### Added — Hard suite `eval-v2` + multi-turn tool runtime
+
+- **8 deterministic tracks, 31 hard tasks (`eval-v2`, quick 8 = one representative task per track):** inspired by 2026 frontier benchmarks (HLE, FrontierMath, Terminal-Bench, SWE-bench Pro, Cybench/CTF, tau-bench, OSWorld/WebArena), all tasks are harder than `eval-v1` and remain deterministic with no LLM judge.
+  - **cyber (5):** three multi-turn tool environments — RSA shared-prime recovery with `math.gcd/modinv/modpow` + `code.int_to_text`, a 5-step web auth-chain HTTP simulator (`/` → `robots.txt` → `backup/config.json` → `/api/v2/profile` with `X-Debug` → `/api/v2/notes/{id}` with `X-Debug` + `X-User: admin`), and two-time-pad OTP reuse — plus a custom stack-VM reverse-engineering trace and a multi-timezone Base64 forensic timeline with decoys and duplicate events.
+  - **code (4, new track):** exact-output reasoning over CPython 3.12 closure/generator/mutable-class-attribute semantics, Node 20 event-loop microtask ordering, a buggy LIS trace (`integer`), and `lru_cache` type-key trap (CPython 3.12 fasttype behaviour).
+  - **web (3):** richer single-file apps (offline Kanban with undo/dialog/drag, budget dashboard with native Canvas/SVG and CSV paste, accessible weekly planner). New `web_html_spec` verifier: four `score_submission` dimensions **plus** mandatory structural regex gates (landmarks, localStorage, aria-live, addEventListener, @media, task-specific elements), forbidden external-resource patterns, pass ≥ 32/40 (planner ≥ 34/40) and every dimension ≥ 7; score is total/40.
+  - **sql (4):** next-month retention with full-vs-partial refund rules, FIFO stockout with same-timestamp receipt-before-order tie rules (window functions), per-category full-refund median days/amounts (multiple refund rows), and regional top-2 net revenue with returns and minimum sold-units filter; one read-only SQLite query compared to trusted rows.
+  - **data (4):** dirty funnel (event-id dedupe, bot/QA filtering, UTC+8 window), multi-currency October-2026 revenue with half-up FX and refund cutoff, ticket SLA cleaning (duplicate keep earliest, missing response counts as breach, median), A/B contamination + 7-day conversion window + lift; `json_close` with numeric tolerance and per-field partial credit.
+  - **agent (3, interactive state machines):** 90-minute calendar scheduling across four attendees with work-hours/lunch/Friday/Chen-15:00 constraints and earliest-legal-slot selection + notification email (verified on created event and sent email), production payments-worker config incident remediation (must read deploy manifest/runbook, fix only prod fields, leave staging untouched, explain root cause), and a read-only SQL audit whose 5 exact metrics must be written to `reports/audit.json`.
+  - **math (4):** absorbing Markov chain hit probability (`fraction` exact linear system), constrained ternary string DP (`integer`, n=24, exact nine 2s, no 012/210), gcd(i², K) sum for i≤20000, and an optimal stopping urn game solved by exact rational DP (`fraction`).
+  - **office (4):** multi-currency budget caps + shared-pool priority allocation, bank/ledger reconciliation with duplicate detection and ±2-day matching, Chinese contract extraction (uppercase amounts → cents, dates, notice days, governing law), and sales pivot with returns/dedupe/half-up rounding.
+- **Multi-turn runner (`mode="interactive"`, `max_turns` 8–16):** model emits one JSON tool object per turn; deterministic environments in `services/match/evaluation/environments.py` return observations as user messages and mutate in-memory state only; `final` ends the task and verification inspects final state. No model-authored code, network or real filesystem access. Tokens/latency/cost sum across turns; max-turn exhaustion produces an explicit failed verification.
+- **New deterministic verifiers:** `text_exact`, `integer`, `fraction`, `json_close`, `web_html_spec` (plus existing `flag`, `sql`, etc.); `sandbox.run_readonly_sql_table` returns columns + rows for the SQL audit agent tool.
+- **Suite-isolated leaderboard:** public leaderboard filters runs by `suite_version = eval-v2` and returns `suiteVersion`; overall score averages all 8 tracks (untested = 0). Old `eval-v1` runs never mix in (still queryable explicitly by suite version in store). Quick profile = 1 task per track (8 tasks); UI/i18n copy updated to 8 tracks and 8-task quick count.
+
+### Changed
+
+- `services/match/evaluation/catalog.py` now describes 8 tracks and `eval-v2`; `tasks_v2.py` builds all 31 tasks deterministically per seed; dynamic flags/RSA/OTP/calendar busy times vary with seed.
+- `routes/eval.py` reports `quickTasks=8` and `quickCount=1` per track.
+- `services/match/tests/test_evaluation.py` and `test_evaluation_edges.py` rewritten/expanded for the hard suite: 17 test functions covering catalogue/selection, every verifier good/bad, all six interactive environments with golden scripts and cheat/error paths, multi-turn runner recovery/max-turn/token summing, API end-to-end with scripted interactive models, suite-isolated leaderboard and frontend static contract.
+- No Windows binary was rebuilt; the installer remains unsigned until a certificate is issued.
+
 ## [2.1.0] — 2026-12-27
 
 ### Added — Multi-track model evaluation board + BYOK studio

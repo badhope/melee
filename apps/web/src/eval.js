@@ -7,7 +7,7 @@ import { can, loadMe } from './role.js'
 bootstrapPage({ active: 'eval', titleKey: 'eval.pageTitle' })
 
 const TRACK_ORDER = ['cyber', 'web', 'sql', 'data', 'agent', 'math', 'office']
-let meta = { tracks: [], quickTasks: 0, fullTasks: 0, trackCount: 7, tracksById: new Map() }
+let meta = { tracks: [], quickTasks: 0, fullTasks: 0, trackCount: 8, tracksById: new Map() }
 let models = []
 let runs = []
 let board = null
@@ -562,7 +562,7 @@ function plannedTaskCount() {
   let total = 0
   for (const track of meta.tracks) {
     if (!pickedTracks.has(track.id)) continue
-    total += profile === 'full' ? track.taskCount : Math.min(2, track.taskCount)
+    total += profile === 'full' ? track.taskCount : Math.min(1, track.taskCount)
   }
   return total
 }

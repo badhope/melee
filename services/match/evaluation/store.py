@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 from ..db import connect as db_connect
 from ..db import ensure_schema
 from ..secrets import fingerprint
-from .catalog import TRACK_BY_ID, TRACK_ORDER
+from .catalog import SUITE_VERSION, TRACK_BY_ID, TRACK_ORDER
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS eval_models (
@@ -589,13 +589,26 @@ def publish_run(db_path: str | Path, run_id: str, owner: str) -> dict[str, Any]:
 # ---------- leaderboard ----------
 
 
-def leaderboard(db_path: str | Path, *, track: str | None = None, limit: int = 50) -> dict[str, Any]:
-    """Aggregate public completed runs: best score per model per track."""
+def leaderboard(
+    db_path: str | Path,
+    *,
+    track: str | None = None,
+    limit: int = 50,
+    suite_version: str | None = None,
+) -> dict[str, Any]:
+    """Aggregate public completed runs of one suite: best score per model per track.
+
+    Runs from older suites are excluded so easy ``eval-v1`` scores never mix
+    with the hard ``eval-v2`` board.
+    """
     limit = max(1, min(int(limit), 200))
+    suite = str(suite_version or SUITE_VERSION)
     conn = connect_eval(db_path)
     try:
         rows = conn.execute(
-            "SELECT * FROM eval_runs WHERE public = 1 AND status = 'completed' ORDER BY finished_at ASC, rowid ASC"
+            "SELECT * FROM eval_runs WHERE public = 1 AND status = 'completed' AND suite_version = ? "
+            "ORDER BY finished_at ASC, rowid ASC",
+            (suite,),
         ).fetchall()
         runs: dict[str, dict[str, Any]] = {}
         for row in rows:
@@ -695,6 +708,7 @@ def leaderboard(db_path: str | Path, *, track: str | None = None, limit: int = 5
         entry["rank"] = index
     return {
         "track": track or "all",
+        "suiteVersion": suite,
         "trackCount": len(TRACK_ORDER),
         "entries": entries,
         "totalModels": len(entries),
