@@ -4,6 +4,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 The full history, including the early 0.x builds, lives in the [Chinese archive](docs/zh-CN/CHANGELOG.md). This file keeps the releases a reader is most likely to care about.
 
+## [2.4.0] — 2026-12-28
+
+### Added — Repeat-run statistics, uncertainty bands and a mean-score ranking
+
+- **Repeat runs in the eval studio:** the run planner now accepts 1, 2 or 3 repeats (default 1). Repeated runs use consecutive seeds on the same tracks (explicit seeds are validated against the 32-bit bound; an unset seed gets a random base), queue sequentially, and the studio shows the last run with a batch notice; the public board refreshes when the batch finishes. The plan hint and a bilingual helper explain that repeats sample both model and task-seed variance.
+- **Leaderboard statistics (backend):** for every public completed `eval-v2` run, each per-track entry now aggregates all attempts: `attempts`, `bestScore` (still the headline `score`), `meanScore`, sample `stddev` (null when only one attempt), two-sided 95% Student-t interval `[ci95Low, ci95High]` (t critical values for df 1–30, normal 1.96 above, clipped to 0–100), and task-level `passRate`. Entry-level fields add `meanOverallScore`, `avgTrackStddev`, `repeatedTracks` and `totalAttempts`; `runs` now counts every distinct public completed run contributing to the model. A sixth sort mode, `mean`, ranks by per-track mean scores (`overall` still ranks by best scores); unknown values remain HTTP 400.
+- **Evaluating stability on the board (frontend):** a `均值分（重复运行）` / "Mean score (repeat-aware)" sort option; entries show a `重复 N 赛道` badge and a `均值` line; capability bars draw the 95% interval band and a mean marker when a track has repeated attempts (tooltips carry best / mean / σ / 95% CI / pass rate / attempts) plus a stability summary line and mean-overall tag; the comparison table grows to 16 metric rows adding mean overall, repeated tracks and score volatility (σ, lower is better); all new strings are bilingual and mobile layouts at 320/390 px fit without horizontal overflow.
+- **Verification:** eval tests expanded to 20 (new `test_leaderboard_repeat_stats_confidence_interval_and_mean_sort` checks attempt aggregation, private-run exclusion, sample σ, t-interval, pass rate, `runs`, per-track context values and the overall-vs-mean ranking flip); a local fake-provider Playwright flow queued 2 runs with seeds 777/778, verified the seed-overflow guard, completion of both runs, repeat badges, mean markers and `sort=mean`; all 35 `arena3d` scenes were re-audited at medium quality (35/35 rendered, zero page/console errors), and watch coach/share/theater plus the eval BYOK studio flow were re-checked.
+- No Windows binary was rebuilt; the installer remains unsigned until a certificate is issued.
+
 ## [2.3.0] — 2026-12-28
 
 ### Added — Eval board investigation tools, 3D sky/PBR materials and physical feedback

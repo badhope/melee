@@ -2,7 +2,7 @@
 
 > 这是全团队唯一的信息锚点。基线版本以远程 `main` 已发布的提交为准；工作树里的未提交改动只能标为“进行中”，不能写成已交付。
 >
-> 远端基线：tag `v2.3.0`（评测榜探索工具、3D 天空/PBR 材质与桌面物理；发布提交以 tag 为准，精确 hash 以 `git rev-parse v2.3.0` 为准）
+> 远端基线：tag `v2.4.0`（评测榜重复运行统计、波动区间与均值分排序；发布提交以 tag 为准，精确 hash 以 `git rev-parse v2.4.0` 为准）
 > 基线日期：2026-12-28
 > 维护规则：每次发版同时更新本文件、`CHANGELOG.md` 与 `services/match/version.py`；三处版本必须一致。
 
@@ -11,8 +11,8 @@
 | 项 | 当前值 | 说明 |
 |---|---|---|
 | 产品定位 | AI 原生可视化对抗观赛平台 | 不是模型排行榜，也不是通用评测集；核心是“一场对抗如何发生、为什么发生、教练能否改变它” |
-| 已发布版本 | `2.3.0` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v2.3.0` 已同步。Builds on 2.2.x (hard `eval-v2`, 8 tracks / 31 tasks, BYOK studio): 2.3.0 adds a Tracks & tasks tab, leaderboard search / server-side sort / copyable deep links, and an up-to-3-model comparison radar + best-cell table; adds 10 generated maps (equirectangular sky panorama + felt/wood/marble PBR sets; 22 maps ~2.68 MB) with PMREM sky reflections, plus spring/drop-bounce/shockwave physics with sub-stepped timing; fixes Web Coding focus-layout blanks, director ended-match read-only lock, and Embed SDK ready-queue/play semantics. No Windows binary was rebuilt; the installer remains unsigned |
-| 工作树状态 | clean | 2.3.0 发布后工作树 clean |
+| 已发布版本 | `2.4.0` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v2.4.0` 已同步。Builds on 2.3.0 (eval exploration + 3D sky/PBR/physics): 2.4.0 adds repeat runs (1–3 consecutive seeds) and aggregates every public completed eval-v2 attempt into best/mean/sample σ/95% Student-t interval/pass rate per track plus mean overall, volatility and repeated-track counts; adds a `mean` sort, repeat badges and mean lines, 95% interval band + mean markers on capability bars, and a 16-row comparison table; re-audited all 35 arena3d scenes at medium quality with zero errors. No Windows binary was rebuilt; the installer remains unsigned |
+| 工作树状态 | clean | 2.4.0 发布后工作树 clean |
 | 运行时 | Python 3.12 / FastAPI / SQLite / SSE | 单进程可跑，Windows 安装包与 Linux 服务同一套代码 |
 | 前端 | 零构建静态页 + REST/SSE | `apps/web/` 直接挂服务根路径，无 npm 运行时依赖 |
 | 事件真相 | append-only event log | 直播、回放、战报、导播、OBS、嵌入页共用同一份事件流；引擎不决定画面 |
@@ -24,6 +24,7 @@
 | 1.19.1 gate | 1504 passed / 1 skipped | Lines 92.64%, branches 85.39%; UI audit 49/49 (Chromium; Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 20/0, acceptance 38/0 (34 games), resilience 15/0, frontend 54/54; ruff/bandit/licenses/contract/CVE/Docker passed |
 | 1.19.2 gate | 1509 passed / 1 skipped | Lines 92.64%, branches 85.39%; UI audit 49/49 (Chromium; Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 20/0, acceptance 38/0 (34 games), resilience 15/0, frontend 54/54; ruff/bandit/licenses/contract/CVE/Docker passed |
 | 1.19.3 gate | 1509 passed / 1 skipped | Lines 92.64%, branches 85.39%; UI audit 49/49 (Chromium; Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 20/0, acceptance 38/0 (34 games), resilience 15/0, frontend 54/54; ruff/bandit/licenses/contract/CVE/Docker passed |
+| 2.4.0 gate | 1579 passed / 1 skipped | Lines 92.82%, branches 86.05%; UI audit 49/49 (Chromium; Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 20/0, accessibility 0 problems across 9 pages, web gzip budget 257.0/720 KiB (html 25.4, css 35.4, js 196.2), acceptance 38/0 (35 games), resilience 15/0, frontend 60/60, visual regression 4 shots zero diff, installer template v2.4.0; ruff/bandit/licenses/contract/CVE(1 moderate)/Docker/installer passed; ALL GREEN (`/tmp/melee-verify-240.log`) |
 | 2.3.0 gate | 1578 passed / 1 skipped | Lines 92.82%, branches 86.04%; UI audit 49/49 (Chromium; Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 20/0, accessibility 0 problems across 9 pages, web gzip budget 254.6/720 KiB (html 25.2, css 35.3, js 194.1), acceptance 38/0 (35 games), resilience 15/0, frontend 60/60, visual regression 4 shots zero diff, installer template v2.3.0; ruff/bandit/licenses/contract/CVE(1 moderate)/Docker/installer passed; ALL GREEN (`/tmp/melee-verify-230.log`) |
 | 2.2.1 gate | 1575 passed / 1 skipped | Lines 92.78%, branches 85.95%; UI audit 49/49 (Chromium; Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 20/0, accessibility 0 problems across 9 pages, web gzip budget 242.5/720 KiB (html 24.6, css 34.1, js 183.8), acceptance 38/0 (35 games), resilience 15/0, frontend 54/54, visual regression 4 shots zero diff, installer template v2.2.1; ruff/bandit/licenses/contract/CVE/Docker/installer passed; ALL GREEN (`/tmp/melee-verify-221.log`) |
 | 2.2.0 gate | 1574 passed / 1 skipped | Lines 92.81%, branches 86.00%; UI audit 49/49 (Chromium; Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 20/0, accessibility 0 problems across 9 pages, web gzip budget 241.0/720 KiB, acceptance 38/0 (35 games), resilience 15/0, frontend 54/54, visual regression zero diff, installer template v2.2.0; ruff/bandit/licenses/contract/CVE/Docker/installer passed; ALL GREEN (`/tmp/melee-verify-220.log`) |
@@ -57,7 +58,13 @@
 
 ## 2. 已交付功能清单
 
-以远程 `v2.3.0` 为准。
+以远程 `v2.4.0` 为准。
+
+### 2.0.5 Repeat-run statistics, uncertainty bands & mean-score ranking (2.4.0)
+
+- Backend (`evaluation/store.py` / `routes/eval.py`): `leaderboard` now aggregates all public completed `eval-v2` attempts per model/track. Track entries add `attempts`, `bestScore` (headline `score`), `meanScore`, sample `stddev` (null for n=1), two-sided 95% Student-t interval `ci95Low`/`ci95High` (t critical table df 1–30, normal 1.96 above, clipped 0–100) and task-level `passRate`; entries add `meanOverallScore`, `avgTrackStddev`, `repeatedTracks`, `totalAttempts`, and `runs` counts all distinct public completed runs. New `LEADERBOARD_SORTS` member `mean` ranks by per-track mean (or track-filtered context); invalid sorts still return 400.
+- Frontend (`eval.html` / `eval.js` / `eval.css` / `i18n.js`): studio repeat selector (1 / 2 / 3 runs) with consecutive seeds, explicit-seed overflow guard (`≤ 2147483647 − (n−1)`), random base seed when unset, sequential queueing and batch status/toast; plan hint `tasks × runs`; board sort option "Mean score (repeat-aware)"; repeat badge + mean line per entry; capability bars draw CI band + mean marker with full best/mean/σ/CI/pass/attempts tooltip; stability summary and mean-overall tag; comparison table grows to 16 metric rows adding mean overall, repeated tracks and volatility (σ, lower is better); bilingual keys and 320/390 px mobile no-overflow.
+- Contracts & durable audit: evaluation tests 20 (new repeat-statistics/CI/private-run/count/ranking-flip test); static frontend contract updated; fake-provider Playwright flow queued two runs (seeds 777/778), verified seed-overflow guard, both runs completing, repeat badges/mean markers, and `sort=mean`; all 35 arena3d scenes re-audited at medium quality (35/35 rendered, zero console/page errors); watch coach/share/theater and eval BYOK studio flows rechecked.
 
 ### 2.0.4 Eval board investigation tools, 3D sky/PBR materials & table physics (2.3.0)
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import sqlite3
 import uuid
 from datetime import datetime, timezone
@@ -591,7 +592,17 @@ def publish_run(db_path: str | Path, run_id: str, owner: str) -> dict[str, Any]:
 # ---------- leaderboard ----------
 
 
-LEADERBOARD_SORTS = ("overall", "coverage", "cost", "latency", "name")
+LEADERBOARD_SORTS = ("overall", "coverage", "cost", "latency", "name", "mean")
+
+# Two-sided 95% Student-t critical values indexed by degrees of freedom (n - 1).
+# Repeated runs are usually few (2–5), so normal 1.96 would understate uncertainty.
+_T_CRIT_975 = {
+    1: 12.706, 2: 4.303, 3: 3.182, 4: 2.776, 5: 2.571, 6: 2.447, 7: 2.365,
+    8: 2.306, 9: 2.262, 10: 2.228, 11: 2.201, 12: 2.179, 13: 2.160, 14: 2.145,
+    15: 2.131, 16: 2.120, 17: 2.110, 18: 2.101, 19: 2.093, 20: 2.086,
+    21: 2.080, 22: 2.074, 23: 2.069, 24: 2.064, 25: 2.060, 26: 2.056,
+    27: 2.052, 28: 2.048, 29: 2.045, 30: 2.042,
+}
 
 
 def leaderboard(
@@ -602,10 +613,13 @@ def leaderboard(
     suite_version: str | None = None,
     sort: str = "overall",
 ) -> dict[str, Any]:
-    """Aggregate public completed runs of one suite: best score per model per track.
+    """Aggregate public completed runs of one suite: best score + repeat statistics.
 
-    Runs from older suites are excluded so easy ``eval-v1`` scores never mix
-    with the hard ``eval-v2`` board.
+    The headline score stays the best per-track result (the historical ranking
+    basis), while every public completed run for the same model/track also
+    contributes to ``meanScore``, ``stddev``, a two-sided 95% t-interval and
+    ``passRate``. ``sort="mean"`` ranks by the mean-based overall score so
+    lucky single runs can be compared against stable repeated runs.
     """
     limit = max(1, min(int(limit), 200))
     sort = str(sort or "overall").strip().lower()
@@ -634,8 +648,8 @@ def leaderboard(
     finally:
         conn.close()
 
-    # modelKey -> track -> best run record
-    best: dict[str, dict[str, dict[str, Any]]] = {}
+    # modelKey -> track -> all public completed attempts (one per run/track)
+    attempts: dict[str, dict[str, list[dict[str, Any]]]] = {}
     models: dict[str, dict[str, Any]] = {}
     for item in track_rows:
         data = dict(item)
@@ -648,14 +662,17 @@ def leaderboard(
         max_score = float(data["max_score"] or 0)
         percent = round(float(data["score"] or 0) / max_score * 100, 2) if max_score else 0.0
         model_key = run["model_key"]
-        models[model_key] = {
-            "modelKey": model_key,
-            "name": run["model_name"],
-            "provider": run["provider"],
-            "model": run["provider_model"],
-            "lastRunAt": run["finished_at"],
-        }
-        entry = {
+        finished_at = run["finished_at"] or ""
+        prev_meta = models.get(model_key)
+        if prev_meta is None or finished_at >= (prev_meta.get("lastRunAt") or ""):
+            models[model_key] = {
+                "modelKey": model_key,
+                "name": run["model_name"],
+                "provider": run["provider"],
+                "model": run["provider_model"],
+                "lastRunAt": run["finished_at"],
+            }
+        attempt = {
             "score": percent,
             "passed": int(data["passed"] or 0),
             "total": int(data["total"] or 0),
@@ -664,26 +681,57 @@ def leaderboard(
             "finishedAt": run["finished_at"],
             "runId": run["run_id"],
         }
-        bucket = best.setdefault(model_key, {})
-        previous = bucket.get(track_id)
-        if previous is None or entry["score"] >= previous["score"]:
-            attempts = (previous or {}).get("attempts", 0) + 1
-            entry["attempts"] = attempts
-            bucket[track_id] = entry
-        else:
-            previous["attempts"] = previous.get("attempts", 1) + 1
-        # latest display metadata
-        if run["finished_at"] and run["finished_at"] >= models[model_key]["lastRunAt"]:
-            models[model_key].update({"name": run["model_name"], "provider": run["provider"], "model": run["provider_model"], "lastRunAt": run["finished_at"]})
+        attempts.setdefault(model_key, {}).setdefault(track_id, []).append(attempt)
+
+    series: dict[str, dict[str, dict[str, Any]]] = {}
+    for model_key in models:
+        track_series = attempts.get(model_key, {})
+        series[model_key] = {}
+        for track_id, attempt_list in track_series.items():
+            scores = [float(item["score"]) for item in attempt_list]
+            n = len(scores)
+            # Best attempt wins; ties keep the latest run (runs are time-ordered).
+            best_attempt = attempt_list[0]
+            for candidate in attempt_list[1:]:
+                if candidate["score"] >= best_attempt["score"]:
+                    best_attempt = candidate
+            entry = dict(best_attempt)
+            mean = sum(scores) / n
+            if n >= 2:
+                variance = sum((value - mean) ** 2 for value in scores) / (n - 1)
+                stddev = math.sqrt(max(0.0, variance))
+                margin = _T_CRIT_975.get(n - 1, 1.96) * stddev / math.sqrt(n)
+                ci_low = max(0.0, mean - margin)
+                ci_high = min(100.0, mean + margin)
+            else:
+                stddev = None
+                ci_low = None
+                ci_high = None
+            total_tasks = sum(int(item["total"]) for item in attempt_list)
+            total_passed = sum(int(item["passed"]) for item in attempt_list)
+            entry.update({
+                "attempts": n,
+                "bestScore": round(max(scores), 2),
+                "meanScore": round(mean, 2),
+                "stddev": round(stddev, 2) if stddev is not None else None,
+                "ci95Low": round(ci_low, 2) if ci_low is not None else None,
+                "ci95High": round(ci_high, 2) if ci_high is not None else None,
+                "passRate": round(total_passed / total_tasks * 100, 2) if total_tasks else 0.0,
+            })
+            series[model_key][track_id] = entry
 
     entries: list[dict[str, Any]] = []
     for model_key, meta in models.items():
-        track_map = best.get(model_key, {})
+        track_map = series.get(model_key, {})
         if track is not None and track not in track_map:
             continue
         overall = round(sum(float(track_map.get(tid, {}).get("score", 0.0)) for tid in TRACK_ORDER) / len(TRACK_ORDER), 2)
+        mean_overall = round(sum(float(track_map.get(tid, {}).get("meanScore", 0.0)) for tid in TRACK_ORDER) / len(TRACK_ORDER), 2)
         best_times = [int(value["elapsedMs"]) for value in track_map.values() if value.get("elapsedMs") is not None]
         costs = [float(value["costUsd"]) for value in track_map.values() if value.get("costUsd") is not None]
+        repeated = [value for value in track_map.values() if int(value.get("attempts", 1)) >= 2]
+        repeated_stds = [float(value["stddev"]) for value in repeated if value.get("stddev") is not None]
+        all_run_ids = {item["runId"] for attempt_list in attempts.get(model_key, {}).values() for item in attempt_list}
         entry = {
             "rank": 0,
             "modelKey": model_key,
@@ -691,10 +739,15 @@ def leaderboard(
             "provider": meta["provider"],
             "model": meta["model"],
             "overallScore": overall,
+            "meanOverallScore": mean_overall,
             "tracksCovered": len(track_map),
             "trackCount": len(TRACK_ORDER),
             "score": float(track_map.get(track, {}).get("score", 0.0)) if track else overall,
-            "runs": len({value["runId"] for value in track_map.values()}),
+            "meanScore": float(track_map.get(track, {}).get("meanScore", 0.0)) if track else mean_overall,
+            "runs": len(all_run_ids),
+            "totalAttempts": sum(int(value.get("attempts", 1)) for value in track_map.values()),
+            "repeatedTracks": len(repeated),
+            "avgTrackStddev": round(sum(repeated_stds) / len(repeated_stds), 2) if repeated_stds else None,
             "bestElapsedMs": min(best_times) if best_times else None,
             "bestCostUsd": min(costs) if costs else None,
             "lastRunAt": meta["lastRunAt"],
@@ -710,6 +763,7 @@ def leaderboard(
 
     def sort_key(item: dict[str, Any]) -> tuple:
         score = -float(item["score"])
+        mean_score = -float(item["meanScore"])
         coverage = -int(item["tracksCovered"])
         cost = cost_value(item)
         elapsed = elapsed_value(item)
@@ -722,6 +776,8 @@ def leaderboard(
             return (elapsed, score, coverage, cost, name)
         if sort == "name":
             return (name, score, coverage, cost, elapsed)
+        if sort == "mean":
+            return (mean_score, score, coverage, cost, elapsed, name)
         return (score, coverage, cost, elapsed, name)
 
     entries.sort(key=sort_key)
@@ -737,7 +793,6 @@ def leaderboard(
         "totalModels": len(entries),
         "generatedAt": utcnow(),
     }
-
 
 def published_run_for(db_path: str | Path, run_id: str) -> dict[str, Any] | None:
     row = get_run_internal(db_path, run_id)

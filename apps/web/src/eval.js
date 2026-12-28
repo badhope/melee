@@ -24,7 +24,7 @@ let polling = false
 let radarResizeBound = false
 let radarThemeBound = false
 let activeTab = 'board'
-const BOARD_SORTS = ['overall', 'coverage', 'cost', 'latency', 'name']
+const BOARD_SORTS = ['overall', 'mean', 'coverage', 'cost', 'latency', 'name']
 const COMPARE_COLORS = ['--a', '--b', '--game-3']
 const TABS = {
   board: ['evTabBoard', 'evPanelBoard'],
@@ -195,15 +195,39 @@ async function selectBoardTrack(trackId) {
   await loadBoard()
 }
 
+function fmtNum(value) {
+  const numeric = Number(value)
+  return Number.isFinite(numeric) ? numeric.toFixed(numeric % 1 === 0 ? 0 : 1) : '—'
+}
+
+function trackStatTitle(name, info) {
+  if (!info) return t('eval.noTrack')
+  if (Number(info.attempts || 1) < 2) {
+    return `${name}: ${fmtNum(info.score)}% · ${t('eval.oneAttempt')}`
+  }
+  return t('eval.trackStatTitle', {
+    name,
+    best: fmtNum(info.score),
+    mean: fmtNum(info.meanScore),
+    sd: fmtNum(info.stddev),
+    low: fmtNum(info.ci95Low),
+    high: fmtNum(info.ci95High),
+    pass: fmtNum(info.passRate),
+    n: info.attempts,
+  })
+}
+
 function miniTrackStrip(entry) {
   const strip = document.createElement('div')
   strip.className = 'evMiniTracks'
   strip.setAttribute('aria-hidden', 'true')
   for (const id of TRACK_ORDER) {
     const bar = document.createElement('i')
-    const score = Number(entry.tracks?.[id]?.score || 0)
+    const info = entry.tracks?.[id]
+    const score = Number(info?.score || 0)
     bar.style.setProperty('--v', `${Math.max(0, Math.min(100, score))}%`)
-    bar.title = t('eval.trackScore', { name: trackName(id), score: score.toFixed(1) })
+    bar.title = trackStatTitle(trackName(id), info)
+    if (Number(info?.attempts || 1) > 1) bar.classList.add('repeated')
     strip.appendChild(bar)
   }
   return strip
@@ -393,11 +417,17 @@ function renderCompare() {
       return values.findIndex((v) => v === min)
     }
     const overall = entries.map((entry) => Number(entry.overallScore || 0))
+    const meanOverall = entries.map((entry) => Number(entry.meanOverallScore ?? entry.overallScore ?? 0))
+    const volatility = entries.map((entry) => (entry.avgTrackStddev === null || entry.avgTrackStddev === undefined ? null : Number(entry.avgTrackStddev)))
+    const repeated = entries.map((entry) => Number(entry.repeatedTracks || 0))
     const coverage = entries.map((entry) => Number(entry.tracksCovered || 0))
     const costs = entries.map((entry) => (entry.bestCostUsd === null || entry.bestCostUsd === undefined ? null : Number(entry.bestCostUsd)))
     const latencies = entries.map((entry) => (entry.bestElapsedMs === null || entry.bestElapsedMs === undefined ? null : Number(entry.bestElapsedMs)))
     addRow(t('eval.compareOverall'), overall.map((value, index) => ({ text: fmtPct(value), title: t('eval.compareDelta', { gap: fmtPct(Math.max(...overall) - value) }) })), { bestIndex: maxIndex(overall) })
+    addRow(t('eval.compareMeanOverall'), meanOverall.map((value, index) => ({ text: fmtPct(value), title: t('eval.compareDelta', { gap: fmtPct(Math.max(...meanOverall) - value) }) })), { bestIndex: maxIndex(meanOverall) })
     addRow(t('eval.compareCoverage'), coverage.map((value, index) => ({ text: `${value}/${entries[index].trackCount || 8}` })), { bestIndex: maxIndex(coverage) })
+    addRow(t('eval.compareRepeated'), repeated.map((value, index) => ({ text: `${value}/${entries[index].trackCount || 8}` })), { bestIndex: maxIndex(repeated) })
+    addRow(t('eval.compareVolatility'), volatility.map((value, index) => ({ text: value === null ? '—' : `σ ${value.toFixed(2)}`, title: value === null ? t('eval.noRepeat') : t('eval.compareVolatilityTitle', { n: entries[index].totalAttempts || entries[index].runs || 0, sd: value.toFixed(2) }) })), { bestIndex: minIndex(volatility) })
     addRow(t('eval.compareCost'), costs.map((value) => ({ text: value === null ? '—' : `$${value.toFixed(4)}` })), { bestIndex: minIndex(costs) })
     addRow(t('eval.compareLatency'), latencies.map((value) => ({ text: value === null ? '—' : `${value} ms` })), { bestIndex: minIndex(latencies) })
     addRow(t('eval.compareWins'), wins.map((value) => ({ text: `${value}/${TRACK_ORDER.length}` })), { bestIndex: maxIndex(wins) })
@@ -579,6 +609,12 @@ function renderBoard() {
       tagRuns.textContent = t('eval.runsCount', { n: entry.runs })
       badges.appendChild(tagRuns)
     }
+    if (entry.repeatedTracks > 0) {
+      const tagRepeat = document.createElement('span')
+      tagRepeat.className = 'evTag'
+      tagRepeat.textContent = t('eval.repeatBadge', { n: entry.repeatedTracks })
+      badges.appendChild(tagRepeat)
+    }
     main.appendChild(badges)
     const scoreBox = document.createElement('span')
     scoreBox.className = 'evEntryScore'
@@ -587,6 +623,17 @@ function renderBoard() {
     const scoreLabel = document.createElement('span')
     scoreLabel.textContent = boardTrack === 'all' ? t('eval.overallLabel') : trackName(boardTrack)
     scoreBox.append(scoreValue, scoreLabel)
+    const contextTrack = boardTrack === 'all' ? null : entry.tracks?.[boardTrack]
+    const hasContextRepeats = boardTrack === 'all'
+      ? Number(entry.repeatedTracks || 0) > 0
+      : Number(contextTrack?.attempts || 1) > 1
+    if (hasContextRepeats && entry.meanScore !== null && entry.meanScore !== undefined) {
+      const meanLine = document.createElement('span')
+      meanLine.className = 'evEntryMean'
+      meanLine.textContent = t('eval.meanShort', { score: fmtPct(entry.meanScore) })
+      meanLine.title = t('eval.repeatBadge', { n: entry.repeatedTracks })
+      scoreBox.appendChild(meanLine)
+    }
     button.append(rank, main, scoreBox)
     button.addEventListener('click', () => selectEntry(entry.modelKey))
     const compare = document.createElement('button')
@@ -646,25 +693,60 @@ function renderProfile(entry) {
     const label = document.createElement('em')
     label.textContent = trackName(id)
     const track = document.createElement('span')
+    track.className = 'evBarTrack'
     const fill = document.createElement('i')
+    fill.className = 'evBarFill'
     const info = entry.tracks?.[id]
     const score = info ? Number(info.score || 0) : 0
     fill.style.width = `${Math.max(0, Math.min(100, score))}%`
     track.appendChild(fill)
+    if (info && Number(info.attempts || 1) > 1) {
+      track.title = trackStatTitle(trackName(id), info)
+      track.setAttribute('aria-label', track.title)
+      const low = Math.max(0, Math.min(100, Number(info.ci95Low ?? info.meanScore ?? score)))
+      const high = Math.max(0, Math.min(100, Number(info.ci95High ?? info.meanScore ?? score)))
+      const band = document.createElement('i')
+      band.className = 'evCiBand'
+      band.style.left = `${low}%`
+      band.style.width = `${Math.max(0, high - low)}%`
+      track.appendChild(band)
+      const mark = document.createElement('i')
+      mark.className = 'evMeanMark'
+      mark.style.left = `${Math.max(0, Math.min(100, Number(info.meanScore || 0)))}%`
+      track.appendChild(mark)
+    }
     const value = document.createElement('b')
     value.textContent = info ? `${score.toFixed(score % 1 === 0 ? 0 : 1)}%` : '—'
     if (!info) value.title = t('eval.noTrack')
+    else value.title = trackStatTitle(trackName(id), info)
     row.append(label, track, value)
     bars.appendChild(row)
   }
   box.appendChild(bars)
+  if (entry.repeatedTracks > 0) {
+    const statNote = document.createElement('p')
+    statNote.className = 'evStatNote'
+    statNote.textContent = t('eval.stabilityNote', {
+      tracks: entry.repeatedTracks,
+      sd: entry.avgTrackStddev === null || entry.avgTrackStddev === undefined ? '—' : fmtNum(entry.avgTrackStddev),
+      attempts: entry.totalAttempts || entry.runs || 0,
+    })
+    box.appendChild(statNote)
+  }
 
   const foot = document.createElement('div')
   foot.className = 'evProfileFoot'
   const overall = document.createElement('span')
   overall.className = 'evTag'
   overall.textContent = `${Number(entry.overallScore || 0).toFixed(2)}%`
+  if (entry.repeatedTracks > 0) overall.title = t('eval.meanOverallTitle', { score: Number(entry.meanOverallScore || 0).toFixed(2) })
   foot.appendChild(overall)
+  if (entry.repeatedTracks > 0 && entry.meanOverallScore !== null && entry.meanOverallScore !== undefined) {
+    const meanTag = document.createElement('span')
+    meanTag.className = 'evTag'
+    meanTag.textContent = t('eval.meanTag', { score: `${Number(entry.meanOverallScore).toFixed(2)}%` })
+    foot.appendChild(meanTag)
+  }
   if (entry.bestElapsedMs !== null && entry.bestElapsedMs !== undefined) {
     const elapsed = document.createElement('span')
     elapsed.className = 'evTag'
@@ -1003,10 +1085,12 @@ function updateStartState() {
   const profile = el('evSuiteProfile')?.value || 'quick'
   const hint = el('evPlanHint')
   if (hint) {
-    hint.textContent = t('eval.plan', {
-      tasks: plannedTaskCount(),
-      profile: t(profile === 'full' ? 'eval.fullName' : 'eval.quickName'),
-    })
+    const tasks = plannedTaskCount()
+    const profileName = t(profile === 'full' ? 'eval.fullName' : 'eval.quickName')
+    const repeats = selectedRepeats()
+    hint.textContent = repeats > 1
+      ? t('eval.planRepeat', { tasks, n: repeats, profile: profileName })
+      : t('eval.plan', { tasks, profile: profileName })
   }
   const start = el('evStart')
   if (start) start.disabled = !canWrite || !selectedModelId || pickedTracks.size === 0
@@ -1016,11 +1100,17 @@ function updateStartState() {
 
 function bindStudioControls() {
   el('evSuiteProfile').addEventListener('change', updateStartState)
+  el('evRepeat')?.addEventListener('change', updateStartState)
   el('evStart').addEventListener('click', startRun)
   el('evRefreshRun').addEventListener('click', () => {
     if (activeRunId) selectRun(activeRunId)
     else toast(t('eval.runEmpty'))
   })
+}
+
+function selectedRepeats() {
+  const raw = Number(el('evRepeat')?.value || 1)
+  return Number.isInteger(raw) && raw >= 1 && raw <= 3 ? raw : 1
 }
 
 async function startRun() {
@@ -1035,6 +1125,7 @@ async function startRun() {
     status.textContent = t('eval.pickRequired')
     return
   }
+  const repeats = selectedRepeats()
   const seedRaw = el('evSeed').value.trim()
   const body = {
     modelId: selectedModelId,
@@ -1042,6 +1133,7 @@ async function startRun() {
     profile: el('evSuiteProfile').value || 'quick',
     submitToLeaderboard: el('evPublish').checked,
   }
+  let baseSeed = null
   if (seedRaw !== '') {
     const parsed = Number(seedRaw)
     if (!Number.isInteger(parsed) || parsed < 0 || parsed > 2147483647) {
@@ -1049,28 +1141,45 @@ async function startRun() {
       status.textContent = t('eval.seedInvalid')
       return
     }
-    body.seed = parsed
+    if (repeats > 1 && parsed > 2147483647 - (repeats - 1)) {
+      status.className = 'evStatusLine bad'
+      status.textContent = t('eval.seedRepeatOverflow', { n: repeats, max: 2147483647 - (repeats - 1) })
+      return
+    }
+    baseSeed = parsed
+  } else if (repeats > 1) {
+    baseSeed = Math.floor(Math.random() * (2147483647 - repeats + 1))
   }
   const button = el('evStart')
   button.disabled = true
   status.className = 'evStatusLine'
   status.textContent = t('eval.starting')
   try {
-    const run = await request('/eval/runs', { method: 'POST', body })
+    let lastRun = null
+    for (let index = 0; index < repeats; index += 1) {
+      const runBody = { ...body }
+      if (baseSeed !== null) runBody.seed = baseSeed + index
+      const run = await request('/eval/runs', { method: 'POST', body: runBody })
+      lastRun = run
+    }
     status.className = 'evStatusLine ok'
-    status.textContent = t('eval.started')
-    activeRunId = run.runId
-    activeRun = run
-    renderRun()
-    renderMyRuns()
-    ensurePolling()
-    loadRuns()
-    toast(t('eval.started'))
+    const message = repeats > 1 ? t('eval.startedMany', { n: repeats }) : t('eval.started')
+    status.textContent = message
+    if (lastRun) {
+      activeRunId = lastRun.runId
+      activeRun = lastRun
+      renderRun()
+      renderMyRuns()
+      ensurePolling()
+    }
+    await loadRuns()
+    toast(message)
   } catch (error) {
     const line = t('eval.startErr', { error: errorText(error) })
     status.className = 'evStatusLine bad'
     status.textContent = line
     toast(line, 'bad')
+    await loadRuns()
   } finally {
     updateStartState()
   }
@@ -1541,7 +1650,7 @@ function renderTaskList() {
 // ---------- boot ----------
 
 function applyWriteAccess() {
-  for (const id of ['evSuiteProfile', 'evSeed', 'evPublish']) {
+  for (const id of ['evSuiteProfile', 'evSeed', 'evRepeat', 'evPublish']) {
     const node = el(id)
     if (node) node.disabled = !canWrite
   }

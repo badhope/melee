@@ -850,6 +850,7 @@ def test_leaderboard_sort_modes_order_and_reject_unknown(tmp_path):
     assert store.leaderboard(db)["sort"] == "overall"
     # Overall tie at 12.5 (Beta covers 2 tracks, Zulu 1) is broken by coverage.
     assert names("overall") == ["Beta", "Zulu", "Alpha"]
+    assert names("mean") == ["Beta", "Zulu", "Alpha"]
     assert names("coverage") == ["Beta", "Zulu", "Alpha"]
     assert names("cost") == ["Alpha", "Zulu", "Beta"]
     assert names("latency") == ["Alpha", "Zulu", "Beta"]
@@ -857,3 +858,87 @@ def test_leaderboard_sort_modes_order_and_reject_unknown(tmp_path):
     assert store.leaderboard(db, sort="name")["entries"][0]["rank"] == 1
     with pytest.raises(ValueError):
         store.leaderboard(db, sort="bogus")
+
+
+def test_leaderboard_repeat_stats_confidence_interval_and_mean_sort(tmp_path):
+    db = tmp_path / "repeat.db"
+    tasks = {task.id: task for task in build_all_tasks(17)}
+    cyber = tasks["cyber-reverse-vm"]
+
+    def add_model(name: str) -> dict[str, Any]:
+        created = store.create_model(
+            db, owner="alice", name=name, base_url=f"https://{name.lower()}.example/v1",
+            model=name.lower(), protocol="openai", api_key_enc="enc:v1:x", key_fingerprint=name.lower(),
+        )
+        return store.get_model_internal(db, created["modelId"])
+
+    def add_run(model: dict[str, Any], scores: list[float], *, public: bool = True, elapsed: int = 200) -> None:
+        for score in scores:
+            run = store.create_run(
+                db, owner="alice", model=model, tasks=[cyber.snapshot()], tracks=["cyber"],
+                profile="quick", seed=17, suite_version="eval-v2", public=public,
+            )
+            store.save_result(
+                db, run["runId"], cyber.id, status="done", score=score, passed=score >= 1.0,
+                elapsed_ms=elapsed, output="ok", check={"detail": "ok", "checks": []},
+                input_tokens=5, output_tokens=2, cost_usd=0.01,
+            )
+            store.finish_run(db, run["runId"])
+
+    volatile = add_model("Volatile")
+    steady = add_model("Steady")
+    add_run(volatile, [1.0, 0.6, 0.8], elapsed=300)   # mean 80, sample sd 20, t(2)=4.303
+    add_run(steady, [0.75, 0.75], elapsed=400)        # mean = best = 75, sd 0
+    add_run(volatile, [0.1], public=False)            # private runs must not affect stats
+
+    board = store.leaderboard(db)
+    by_name = {entry["name"]: entry for entry in board["entries"]}
+    v = by_name["Volatile"]
+    stats = v["tracks"]["cyber"]
+    assert stats["score"] == 100.0 and stats["bestScore"] == 100.0
+    assert stats["attempts"] == 3
+    assert stats["meanScore"] == 80.0
+    assert stats["stddev"] == 20.0
+    # mean 80 ± 4.303 * 20 / sqrt(3) = 80 ± 49.69, clamped to [30.31, 100].
+    assert stats["ci95Low"] == 30.31 and stats["ci95High"] == 100.0
+    assert stats["passRate"] == 33.33               # 1 of 3 task attempts passed
+    assert v["overallScore"] == 12.5 and v["meanOverallScore"] == 10.0
+    assert v["runs"] == 3 and v["totalAttempts"] == 3 and v["repeatedTracks"] == 1
+    assert v["avgTrackStddev"] == 20.0
+
+    s = by_name["Steady"]
+    s_stats = s["tracks"]["cyber"]
+    assert s_stats["attempts"] == 2 and s_stats["meanScore"] == 75.0 and s_stats["stddev"] == 0.0
+    assert s_stats["ci95Low"] == 75.0 and s_stats["ci95High"] == 75.0
+    assert s_stats["passRate"] == 0.0
+    assert s["runs"] == 2 and s["meanOverallScore"] == 9.38
+    assert s["avgTrackStddev"] == 0.0
+
+    # Best-score ranking favors a lucky high result; mean ranking favors the steadier model.
+    lucky = add_model("Lucky")
+    floored = add_model("Floored")
+    add_run(floored, [1.0, 0.0])   # best 100, mean 50
+    add_run(lucky, [0.7, 0.7])     # best 70, mean 70
+    overall_order = [entry["name"] for entry in store.leaderboard(db, sort="overall")["entries"]]
+    mean_order = [entry["name"] for entry in store.leaderboard(db, sort="mean")["entries"]]
+    assert overall_order.index("Floored") < overall_order.index("Lucky")
+    assert mean_order.index("Lucky") < mean_order.index("Floored")
+    mean_board = store.leaderboard(db, sort="mean")
+    assert mean_board["sort"] == "mean" and mean_board["entries"][0]["rank"] == 1
+
+    # Track filter exposes context-specific score/meanScore (track best and track mean).
+    cyber_board = store.leaderboard(db, track="cyber", sort="overall")
+    first = cyber_board["entries"][0]
+    assert first["name"] == "Floored"
+    assert first["score"] == 100.0 and first["meanScore"] == 50.0
+    assert first["meanOverallScore"] < first["overallScore"]
+
+    # Single attempt has no variance/interval (null instead of a fabricated zero).
+    single = add_model("Single")
+    add_run(single, [1.0])
+    single_stats = store.leaderboard(db, track="cyber")["entries"]
+    row = next(entry for entry in single_stats if entry["name"] == "Single")
+    assert row["tracks"]["cyber"]["attempts"] == 1
+    assert row["tracks"]["cyber"]["stddev"] is None
+    assert row["tracks"]["cyber"]["ci95Low"] is None and row["tracks"]["cyber"]["ci95High"] is None
+    assert row["avgTrackStddev"] is None and row["repeatedTracks"] == 0

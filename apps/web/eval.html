@@ -61,6 +61,7 @@
         <span data-i18n="eval.sortAria">Sort leaderboard</span>
         <select id="evBoardSort" class="evInput evSort">
           <option value="overall" data-i18n="eval.sortOverall">Overall score</option>
+          <option value="mean" data-i18n="eval.sortMean">Mean score (repeat-aware)</option>
           <option value="coverage" data-i18n="eval.sortCoverage">Track coverage</option>
           <option value="cost" data-i18n="eval.sortCost">Lowest cost</option>
           <option value="latency" data-i18n="eval.sortLatency">Fastest run</option>
@@ -136,7 +137,7 @@
             <span class="evBadge" data-i18n="eval.noJudgeBadge">0 judges</span>
           </div>
           <div id="evTrackPick" class="evPickGrid" role="group" aria-label="Tracks to evaluate" data-i18n-attr="aria-label:eval.tracksPickAria"></div>
-          <div class="evForm two">
+          <div class="evForm three">
             <div class="evField">
               <label for="evSuiteProfile" data-i18n="eval.profileLabel">Suite depth</label>
               <select id="evSuiteProfile">
@@ -145,7 +146,16 @@
               </select>
             </div>
             <div class="evField"><label for="evSeed" data-i18n="eval.seedLabel">Seed (optional)</label><input id="evSeed" type="number" min="0" max="2147483647" placeholder="random"></div>
+            <div class="evField">
+              <label for="evRepeat" data-i18n="eval.repeatLabel">Repeat runs</label>
+              <select id="evRepeat">
+                <option value="1" data-i18n="eval.repeat1">1 run</option>
+                <option value="2" data-i18n="eval.repeat2">2 runs (stability)</option>
+                <option value="3" data-i18n="eval.repeat3">3 runs (stability)</option>
+              </select>
+            </div>
           </div>
+          <p class="evRepeatHint" data-i18n="eval.repeatHint">Repeat runs use consecutive seeds on the same tracks. The board keeps the best score and adds the mean, sample σ and a 95% t-interval.</p>
           <label class="evCheck"><input id="evPublish" type="checkbox" checked><span data-i18n="eval.publishCheck">Submit to the public leaderboard when finished</span></label>
           <div class="evStartRow">
             <span id="evPlanHint" class="evPlanHint"></span>

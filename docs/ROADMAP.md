@@ -159,6 +159,18 @@ These are decisions, not backlog. Re-adding them needs a new rationale.
 
 ## Released
 
+### 2.4.0 — 2026-12-28
+
+**Repeat-run statistics, uncertainty bands and mean-score ranking (minor).**
+
+| Item | Acceptance | Result |
+|---|---|---|
+| Repeat execution | Queue 1–3 repeats on the same tracks with valid seeds | Studio repeat selector; consecutive seeds (explicit overflow guard, random base when unset); sequential queue with batch notice; Playwright fake-model run queued seeds 777/778 and both completed |
+| Repeat statistics | Every public completed eval-v2 attempt contributes | Track: `attempts`, `bestScore`/`score`, `meanScore`, sample `stddev` (null for n=1), 95% t-interval (`ci95Low/High`), task `passRate`; entry: `meanOverallScore`, `avgTrackStddev`, `repeatedTracks`, `totalAttempts`, all-run `runs`; `mean` sort; unit test covers CI math, private-run exclusion and ranking flip |
+| Stability UI | Users can see uncertainty, not just a best score | Mean sort option; repeat badge + mean line; 95% interval band + mean marker on capability bars with full tooltips; stability note; 16-row comparison table adds mean overall, repeated tracks and volatility; 320/390 px no overflow |
+| Regression audit | Wider project check after the 3D release | All 35 arena3d scenes re-audited at medium quality: 35/35 rendered, zero console/page errors; watch coach/share/theater and eval BYOK studio flows re-checked; 20 eval tests pass |
+| Gate | Full tests green, docs synced | See the 2.4.0 row in PROJECT-BASELINE |
+
 ### 2.3.0 — 2026-12-28
 
 **Eval board investigation tools + 3D sky/PBR materials + table physics (minor).**

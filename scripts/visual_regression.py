@@ -87,7 +87,9 @@ class launch_browser_ctx:
 
         self._pw = sync_playwright().start()
         browser = launch_browser(self._pw)
-        page = browser.new_page(viewport={"width": 1440, "height": 900}, color_scheme="light")
+        # 3D 首页舞台有自动旋转/落桌动画；按系统“减弱动效”静态帧截图，
+        # 对比的是版式与真实材质，而不是两次采样恰好停在第几帧。
+        page = browser.new_page(viewport={"width": 1440, "height": 900}, color_scheme="light", reduced_motion="reduce")
         self._browser = browser
         return browser, page
 

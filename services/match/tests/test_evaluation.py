@@ -857,6 +857,7 @@ def test_eval_frontend_static_contract():
         "eval.js", "eval.css", 'id="main"', "skip-link", "aria-live", "evModelForm", "evSuiteProfile", "evTrackPick",
         "evTabBoard", "evTabStudio", "evTabTracks", "evBoardSearch", "evBoardSort", "evBoardShare",
         "evCompareTray", "evCompare", "evCompareRadar", "evPanelTracks", "evTrackGuides", "evTaskList",
+        "evRepeat", 'value="mean"', "eval.repeatHint", 'class="evForm three"',
     ):
         assert marker in html, marker
     assert "evRadarCanvas" in js and "drawRadar" in js
@@ -870,6 +871,9 @@ def test_eval_frontend_static_contract():
         "evCompareRadar", "evCompareTable", "evTaskList", "evTrackGuides", "evPanelTracks",
         "BOARD_SORTS", "selectedCompareEntries", "drawCompareRadar", "shareBoard",
         "history.replaceState", "navigator.clipboard", "compareKeys.size >= 3",
+        "selectedRepeats", "seedRepeatOverflow", "evCiBand", "evMeanMark",
+        "meanOverallScore", "avgTrackStddev", "repeatedTracks", "compareMeanOverall",
+        "trackStatTitle", "stabilityNote",
     ):
         assert marker in js, marker
     assert "aria-pressed" in js
@@ -893,5 +897,12 @@ def test_eval_frontend_static_contract():
     ):
         assert i18n.count(f"'{key}'") == 2, key
     for key in ("eval.tabTracks", "eval.searchPh", "eval.sortName", "eval.compareTitle", "eval.tasksTitle", "eval.shareCopied", "eval.clearSearch"):
+        assert i18n.count(f"'{key}'") == 2, key
+    for key in (
+        "eval.sortMean", "eval.repeatLabel", "eval.repeat2", "eval.repeatHint", "eval.planRepeat",
+        "eval.seedRepeatOverflow", "eval.startedMany", "eval.repeatBadge", "eval.meanShort",
+        "eval.meanTag", "eval.stabilityNote", "eval.trackStatTitle", "eval.oneAttempt",
+        "eval.compareMeanOverall", "eval.compareVolatility", "eval.compareRepeated", "eval.noRepeat",
+    ):
         assert i18n.count(f"'{key}'") == 2, key
     assert "Seven-track" not in i18n and "七赛道" not in i18n

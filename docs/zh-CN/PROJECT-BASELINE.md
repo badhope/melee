@@ -2,7 +2,7 @@
 
 > 这是全团队唯一的信息锚点。基线版本以远程 `main` 已发布的提交为准；工作树里的未提交改动只能标为“进行中”，不能写成已交付。
 >
-> 远端基线：tag `v2.3.0`（评测榜探索工具、3D 天空/PBR 材质与桌面物理；发布提交以 tag 为准，精确 hash 以 `git rev-parse v2.3.0` 为准）
+> 远端基线：tag `v2.4.0`（评测榜重复运行统计、波动区间与均值分排序；发布提交以 tag 为准，精确 hash 以 `git rev-parse v2.4.0` 为准）
 > 基线日期：2026-12-28
 > 维护规则：每次发版同时更新本文件、`CHANGELOG.md` 与 `services/match/version.py`；三处版本必须一致。
 
@@ -11,8 +11,8 @@
 | 项 | 当前值 | 说明 |
 |---|---|---|
 | 产品定位 | AI 原生可视化对抗观赛平台 | 不做“谁更强”的排行榜，核心是“这一局发生了什么、为什么、教练能否改变” |
-| 已发布版本 | `2.3.0` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v2.3.0` 已同步。延续 2.2.x 的 `eval-v2` 高难题集（8 赛道 / 31 题）与 BYOK 工作台；2.3.0 新增「赛道题库」标签、榜单搜索/服务端排序/可复制深链、最多 3 模型对比雷达与最优格对比表；3D 赛场新增 10 张生成式贴图（等距柱状天空全景 + 毛毡/木纹/大理石 PBR 套图，共 22 张约 2.68 MB）与 PMREM 天空环境反射，加入弹簧/落桌回弹/冲击波物理与子步进；修复 Web Coding 聚焦单页空白、导播已结束比赛只读锁定、Embed SDK 队列与播放/暂停语义。未重打 Windows 二进制，安装包仍未签名 |
-| 工作树状态 | clean | 2.3.0 发布后工作树 clean |
+| 已发布版本 | `2.4.0` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v2.4.0` 已同步。在 2.3.0（评测探索 + 3D 天空/PBR/物理）之上，2.4.0 新增 1–3 轮重复运行（连续种子），把每条公开已完成 eval-v2 评测聚合为每赛道最佳/均值/样本 σ/95% Student-t 置信区间/任务通过率，以及入口级平均全能分、平均波动与重复赛道数；新增 `mean` 排序、重复标签与均值行、能力条 95% 区间带与均值刻度、16 行对比表；35 个 arena3d 场景中画质全部复检零错误。未重打 Windows 二进制，安装包仍未签名 |
+| 工作树状态 | clean | 2.4.0 发布后工作树 clean |
 | 运行时 | Python 3.12 / FastAPI / SQLite / SSE | 单进程可跑；Windows 安装包与 Linux 服务共用一套代码 |
 | 前端 | 零构建静态页 + REST/SSE | `apps/web/` 直接挂服务根路径，无 npm 运行时依赖 |
 | 事件真相 | append-only 事件日志 | 直播、回放、战报、导播、OBS、嵌入页共用同一份事件流 |
@@ -24,6 +24,7 @@
 | 1.19.1 门禁 | 1504 passed / 1 skipped | 行覆盖 92.64%、分支 85.39%；审计 49/49（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0（34 个赛制）、韧性 15/0、前端 54/54；ruff/bandit/许可证/契约/CVE/Docker 通过 |
 | 1.19.2 门禁 | 1509 passed / 1 skipped | 行覆盖 92.64%、分支 85.39%；审计 49/49（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0（34 个赛制）、韧性 15/0、前端 54/54；ruff/bandit/许可证/契约/CVE/Docker 通过 |
 | 1.19.3 门禁 | 1509 passed / 1 skipped | 行覆盖 92.64%、分支 85.39%；审计 49/49（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0（34 个赛制）、韧性 15/0、前端 54/54；ruff/bandit/许可证/契约/CVE/Docker 通过 |
+| 2.4.0 门禁 | 1579 passed / 1 skipped | 行覆盖率 92.82%、分支覆盖率 86.05%；UI 审计 49/49（Chromium；本机未装 Firefox/WebKit，记为 SKIP）、对比度 26/26、i18n 20/0、无障碍 9 页 0 问题、前端 gzip 体积 257.0/720 KiB（html 25.4、css 35.4、js 196.2）、外部验收 38/0（35 个赛制）、复杂场景韧性 15/0、前端单测 60/60、视觉回归 4 图零差异、安装器模板 v2.4.0；ruff/bandit/licenses/contract/CVE（1 条 moderate）/Docker/installer 全过；ALL GREEN（日志 `/tmp/melee-verify-240.log`） |
 | 2.3.0 门禁 | 1578 passed / 1 skipped | 行覆盖率 92.82%、分支覆盖率 86.04%；UI 审计 49/49（Chromium；本机未装 Firefox/WebKit，记为 SKIP）、对比度 26/26、i18n 20/0、无障碍 9 页 0 问题、前端 gzip 体积 254.6/720 KiB（html 25.2、css 35.3、js 194.1）、外部验收 38/0（35 个赛制）、复杂场景韧性 15/0、前端单测 60/60、视觉回归 4 图零差异、安装器模板 v2.3.0；ruff/bandit/licenses/contract/CVE（1 条 moderate）/Docker/installer 全过；ALL GREEN（日志 `/tmp/melee-verify-230.log`） |
 | 2.2.1 门禁 | 1575 passed / 1 skipped | 行覆盖率 92.78%、分支覆盖率 85.95%；UI 审计 49/49（Chromium；本机未装 Firefox/WebKit，记为 SKIP）、对比度 26/26、i18n 20/0、无障碍 9 页 0 问题、前端 gzip 体积 242.5/720 KiB（html 24.6、css 34.1、js 183.8）、外部验收 38/0（35 个赛制）、复杂场景韧性 15/0、前端单测 54/54、视觉回归 4 图零差异、安装器模板 v2.2.1；ruff/bandit/licenses/contract/CVE/Docker/installer 全过；ALL GREEN（日志 `/tmp/melee-verify-221.log`） |
 | 2.2.0 门禁 | 1574 passed / 1 skipped | 行覆盖率 92.81%、分支覆盖率 86.00%；UI 审计 49/49（Chromium；本机未装 Firefox/WebKit，记为 SKIP）、对比度 26/26、i18n 20/0、无障碍 9 页 0 问题、前端 gzip 体积 241.0/720 KiB、外部验收 38/0（35 个赛制）、复杂场景韧性 15/0、前端单测 54/54、视觉回归零差异、安装器模板 v2.2.0；ruff/bandit/licenses/contract/CVE/Docker/installer 全过；ALL GREEN（日志 `/tmp/melee-verify-220.log`） |
@@ -57,7 +58,13 @@
 
 ## 二、已交付功能清单
 
-以远程 `v2.3.0` 为准。
+以远程 `v2.4.0` 为准。
+
+### 2.0.5 评测榜重复运行统计、波动区间与均值分排序（2.4.0）
+
+- 后端（`evaluation/store.py` / `routes/eval.py`）：`leaderboard` 按模型/赛道聚合全部公开已完成 `eval-v2` 尝试。赛道条目新增 `attempts`、`bestScore`（仍为榜单主分 `score`）、`meanScore`、样本 `stddev`（n=1 为 null）、双侧 95% Student-t 置信区间 `ci95Low`/`ci95High`（自由度 1–30 查 t 临界值表，30 以上用正态 1.96，截断 0–100）与任务级 `passRate`；入口新增 `meanOverallScore`、`avgTrackStddev`、`repeatedTracks`、`totalAttempts`，`runs` 改为全部公开已完成评测数。`LEADERBOARD_SORTS` 新增 `mean`（按赛道均值，筛选赛道时取该赛道均值）；非法排序仍返回 400。
+- 前端（`eval.html` / `eval.js` / `eval.css` / `i18n.js`）：工作台新增重复次数 1/2/3 轮，使用连续种子（显式种子越界校验 `≤ 2147483647 − (n−1)`，未填时随机基种子），顺序排队并提示批次状态；计划提示显示「题数 × 轮数」；榜单排序新增「均值分（重复运行）」；入口显示重复标签与均值行；能力条绘制 95% 置信区间带与均值刻度（悬停含最佳/均值/σ/CI/通过率/轮数）；附稳定性摘要与平均全能分标签；对比表扩展到 16 行，新增平均全能分、重复赛道与成绩波动（σ，越低越好）；双语文案与 320/390px 移动端无溢出一并验证。
+- 契约与持续巡检：评测测试 20 个（新增重复统计/CI/私有评测排除/全量轮数/排序反转测试）；前端静态契约更新；假模型 Playwright 流程排队两轮（种子 777/778），验证种子越界拦截、两轮完成、重复标签/均值刻度与 `sort=mean`；全部 35 个 arena3d 场景以中画质复检（35/35 正常渲染、零页面/控制台错误）；观战教练/分享/剧场模式与评测 BYOK 工作台流程同步复测。
 
 ### 2.0.4 评测榜探索工具、3D 天空/PBR 材质与桌面物理（2.3.0）
 

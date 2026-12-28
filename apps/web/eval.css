@@ -302,9 +302,13 @@
 .evProfileBars { display: flex; flex-direction: column; gap: 9px; margin-top: 10px; }
 .evProfileBar { display: grid; grid-template-columns: 106px minmax(0, 1fr) 54px; gap: 10px; align-items: center; font-size: 12.5px; color: var(--dim); }
 .evProfileBar em { font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.evProfileBar span { height: 8px; border-radius: 99px; background: var(--track); overflow: hidden; }
-.evProfileBar span i { display: block; height: 100%; border-radius: inherit; background: var(--a); }
+.evProfileBar .evBarTrack { position: relative; display: block; height: 8px; border-radius: 99px; background: var(--track); overflow: hidden; }
+.evProfileBar .evBarTrack i.evBarFill { display: block; height: 100%; border-radius: inherit; background: var(--a); }
+.evProfileBar .evBarTrack i.evCiBand { position: absolute; top: 0; bottom: 0; height: 100%; border-radius: 0; background: var(--line-strong); opacity: .55; }
+.evProfileBar .evBarTrack i.evMeanMark { position: absolute; top: -1px; bottom: -1px; width: 2px; height: auto; border-radius: 1px; background: var(--txt); opacity: .85; }
 .evProfileBar b { font-family: var(--mono); font-size: 11.5px; text-align: right; color: var(--txt); font-variant-numeric: tabular-nums; }
+.evStatNote { margin: 10px 0 0; font-size: 11px; line-height: 1.5; color: var(--faint); }
+.evEntryMean { display: block; margin-top: 3px; font-family: var(--mono); font-size: 10px; color: var(--faint); white-space: nowrap; }
 .evProfileFoot { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
 
 .evCompare {
@@ -442,6 +446,7 @@
 .evAddModel summary:focus-visible { outline: 3px solid var(--b); outline-offset: 2px; }
 .evForm { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; }
 .evForm.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.evForm.three { display: grid; grid-template-columns: 1.35fr 1fr 1.05fr; gap: 12px; }
 .evField { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .evField.two { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; }
 .evField.three { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -512,6 +517,7 @@
 .evCheck { display: flex; align-items: center; gap: 8px; margin: 12px 0; font-size: 13px; color: var(--dim); cursor: pointer; }
 .evCheck input { width: 17px; height: 17px; accent-color: var(--a); }
 .evPlanHint { flex: 1; min-width: 160px; font-family: var(--mono); font-size: 11.5px; color: var(--faint); }
+.evRepeatHint { margin: 8px 0 0; font-size: 11.5px; line-height: 1.5; color: var(--faint); }
 
 .evRunSummary:empty { display: none; }
 .evRunHead { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; align-items: flex-start; }
@@ -643,7 +649,7 @@
   .evTrackGuide { padding: 12px; border-radius: 15px; }
   .evTaskCard summary { padding: 12px 34px 12px 13px; }
   .evTaskBody { padding: 0 13px 13px; }
-  .evForm.two, .evField.two, .evField.three, .evPickGrid { grid-template-columns: 1fr; }
+  .evForm.two, .evForm.three, .evField.two, .evField.three, .evPickGrid { grid-template-columns: 1fr; }
   .evStartRow .evBtn { width: 100%; }
   .evProfileBar { grid-template-columns: 86px minmax(0, 1fr) 48px; }
 }
