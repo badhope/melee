@@ -2,7 +2,7 @@
 
 > 这是全团队唯一的信息锚点。基线版本以远程 `main` 已发布的提交为准；工作树里的未提交改动只能标为“进行中”，不能写成已交付。
 >
-> 远端基线：tag `v2.6.1`（深挖审计修复：预览隔离、安全存储、出站重定向拒绝与清理；发布提交以 tag 为准，精确 hash 以 `git rev-parse v2.6.1` 为准）
+> 远端基线：tag `v2.6.2`（深挖审计修复：媒体原子写、安全 GC 与 JSON 提取；发布提交以 tag 为准，精确 hash 以 `git rev-parse v2.6.2` 为准）
 > 基线日期：2026-12-28
 > 维护规则：每次发版同时更新本文件、`CHANGELOG.md` 与 `services/match/version.py`；三处版本必须一致。
 
@@ -11,8 +11,9 @@
 | 项 | 当前值 | 说明 |
 |---|---|---|
 | 产品定位 | AI 原生可视化对抗观赛平台 | 不做“谁更强”的排行榜，核心是“这一局发生了什么、为什么、教练能否改变” |
-| 已发布版本 | `2.6.1` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v2.6.1`（由发布流程同步，以远端 tag 为准）。在 2.6.0 全仓审计之上：Web Coding 预览 CSP 加 `sandbox allow-scripts`；脚本演示页转义选手/brief 并兜底沙箱 `localStorage`；新增 `storage.js` 安全存储；Webhook/CLI/MCP/doctor 统一 `open_no_redirect` 拒绝重定向；MCP/CLI 标识符百分号编码、CLI 默认导出净化文件名；`db.open_schema` 复用 + 死代码清理；新增回归测试。未重打 Windows 二进制，安装包仍未签名 |
-| 工作树状态 | clean | 2.6.1 发布提交后工作树 clean |
+| 已发布版本 | `2.6.2` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v2.6.2`（由发布流程同步，以远端 tag 为准）。在 2.6.1 深挖修复之上：`atomic_write_bytes` 使分享卡/剪辑/LocalStorage 原子写并清理失败临时文件；`gc_media` 仅把真正的 `.tmp-`/`.tmp` 当临时文件（match ID 含 `tmp` 不再误删）；评测 `_scan_json` 选择内容最充分的嵌入 JSON；新增 `test_deep_audit_262.py`（4 项）。未重打 Windows 二进制，安装包仍未签名 |
+| 工作树状态 | clean | 2.6.2 发布提交后工作树 clean |
+| 2.6.2 门禁 | 1606 passed / 1 skipped | 行覆盖率 93.19%、分支覆盖率 86.12%；UI 审计 Chromium 49/49（本机未装 Firefox/WebKit，记为 SKIP）、对比度 26/26、i18n 23/0、无障碍 10 页 0 问题、前端 gzip 体积 264.8/720 KiB（html 26.9、css 36.7、js 201.2）、外部验收 38/0（35 个赛制）、复杂场景韧性 15/0、前端单测 62/62、视觉回归 4 图零差异、安装器模板 v2.6.2；ruff/bandit/licenses/contract/CVE（1 条 moderate：Pillow GHSA-rr9w-vmjp-9cg9）/Docker/installer 全过；ALL GREEN（日志 `/tmp/melee-verify-262.log`） |
 | 2.6.1 门禁 | 1602 passed / 1 skipped | 行覆盖率 93.19%、分支覆盖率 86.12%；UI 审计 Chromium 49/49（本机未装 Firefox/WebKit，记为 SKIP）、对比度 26/26、i18n 23/0、无障碍 10 页 0 问题、前端 gzip 体积 264.8/720 KiB（html 26.9、css 36.7、js 201.2）、外部验收 38/0（35 个赛制）、复杂场景韧性 15/0、前端单测 62/62、视觉回归 4 图零差异、安装器模板 v2.6.1；ruff/bandit/licenses/contract/CVE（1 条 moderate：Pillow GHSA-rr9w-vmjp-9cg9）/Docker/installer 全过；ALL GREEN（日志 `/tmp/melee-verify-261.log`） |
 | 2.6.0 门禁 | 1596 passed / 1 skipped | 行覆盖率 93.20%、分支覆盖率 86.15%；UI 审计 Chromium 49/49（本机未装 Firefox/WebKit，记为 SKIP）、对比度 26/26、i18n 23/0、无障碍 10 页 0 问题、前端 gzip 体积 264.5/720 KiB（html 26.9、css 36.7、js 200.9）、外部验收 38/0（35 个赛制）、复杂场景韧性 15/0、前端单测 60/60、视觉回归 4 图零差异、安装器模板 v2.6.0；ruff/bandit/licenses/contract/Docker/installer 通过；OSV 首次 503、重试通过（1 条 moderate：Pillow GHSA-rr9w-vmjp-9cg9）；ALL GREEN（`/tmp/melee-verify-260.log` + `/tmp/melee-verify-260-rest.log`） |
 | 运行时 | Python 3.12 / FastAPI / SQLite / SSE | 单进程可跑；Windows 安装包与 Linux 服务共用一套代码 |
@@ -61,7 +62,14 @@
 
 ## 二、已交付功能清单
 
-以远程 `v2.6.1` 为准。
+以远程 `v2.6.2` 为准。
+
+### 2.0.9 深挖审计续：媒体原子写、安全 GC 与 JSON 提取（2.6.2）
+
+- 媒体写：`storage.atomic_write_bytes` 使用 `tempfile.mkstemp` 唯一同目录临时文件 + `os.replace`；`card.py`（BytesIO → 原子写）、`render.py`（唯一带原扩展名临时输出 → 原子替换，失败清理）与 `LocalStorage.write_bytes` 接入；并发读者不再见到半截 PNG/MP4。
+- GC：`gc_media` 的 `"tmp" in path.name` 改为 `_is_temp_file`（仅 `.tmp-` 前缀/`.tmp` 后缀）；match ID 含 `tmp` 的剪辑不再被误删。
+- 评测：`verifiers._scan_json` 解码所有候选取内容最充分 JSON，避免正文 `[1]` 抢先被当答案。
+- 测试：新增 `test_deep_audit_262.py`（4 项）。
 
 ### 2.0.8 深挖审计修复（2.6.1）
 

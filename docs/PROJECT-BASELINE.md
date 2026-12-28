@@ -2,7 +2,7 @@
 
 > 这是全团队唯一的信息锚点。基线版本以远程 `main` 已发布的提交为准；工作树里的未提交改动只能标为“进行中”，不能写成已交付。
 >
-> 远端基线：tag `v2.6.1`（deep-audit fixes: preview isolation, safe storage, outbound redirect rejection and cleanup; release commit follows the tag, exact hash via `git rev-parse v2.6.1`）
+> 远端基线：tag `v2.6.2`（deep-audit fixes: atomic media writes, safe GC and JSON extraction; release commit follows the tag, exact hash via `git rev-parse v2.6.2`）
 > 基线日期：2026-12-28
 > 维护规则：每次发版同时更新本文件、`CHANGELOG.md` 与 `services/match/version.py`；三处版本必须一致。
 
@@ -11,8 +11,9 @@
 | 项 | 当前值 | 说明 |
 |---|---|---|
 | 产品定位 | AI 原生可视化对抗观赛平台 | 不是模型排行榜，也不是通用评测集；核心是“一场对抗如何发生、为什么发生、教练能否改变它” |
-| 已发布版本 | `2.6.1` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v2.6.1`（由发布流程同步，以远端 tag 为准）。在 2.6.0 全仓审计之上：Web Coding 预览 CSP 加 `sandbox allow-scripts`；脚本演示页转义选手/brief 并兜底沙箱 `localStorage`；新增 `storage.js` 安全存储；Webhook/CLI/MCP/doctor 统一 `open_no_redirect` 拒绝重定向；MCP/CLI 标识符百分号编码、CLI 默认导出净化文件名；`db.open_schema` 复用 + 死代码清理；新增回归测试。未重打 Windows 二进制，安装包仍未签名 |
-| 工作树状态 | clean | 2.6.1 发布提交后工作树 clean |
+| 已发布版本 | `2.6.2` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v2.6.2`（由发布流程同步，以远端 tag 为准）。在 2.6.1 深挖修复之上：`atomic_write_bytes` 使分享卡/剪辑/LocalStorage 原子写并清理失败临时文件；`gc_media` 仅把真正的 `.tmp-`/`.tmp` 当临时文件（match ID 含 `tmp` 不再误删）；评测 `_scan_json` 选择内容最充分的嵌入 JSON；新增 `test_deep_audit_262.py`（4 项）。未重打 Windows 二进制，安装包仍未签名 |
+| 工作树状态 | clean | 2.6.2 发布提交后工作树 clean |
+| 2.6.2 gate | 1606 passed / 1 skipped | Lines 93.19%, branches 86.12%; UI audit Chromium 49/49 (Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 23/0, accessibility 0 problems across 10 pages, web gzip budget 264.8/720 KiB (html 26.9, css 36.7, js 201.2), acceptance 38/0 (35 games), resilience 15/0, frontend 62/62, visual regression 4 shots zero diff, installer template v2.6.2; ruff/bandit/licenses/contract/CVE(1 moderate Pillow GHSA-rr9w-vmjp-9cg9)/Docker/installer passed; ALL GREEN (`/tmp/melee-verify-262.log`) |
 | 2.6.1 gate | 1602 passed / 1 skipped | Lines 93.19%, branches 86.12%; UI audit Chromium 49/49 (Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 23/0, accessibility 0 problems across 10 pages, web gzip budget 264.8/720 KiB (html 26.9, css 36.7, js 201.2), acceptance 38/0 (35 games), resilience 15/0, frontend 62/62, visual regression 4 shots zero diff, installer template v2.6.1; ruff/bandit/licenses/contract/CVE(1 moderate Pillow GHSA-rr9w-vmjp-9cg9)/Docker/installer passed; ALL GREEN (`/tmp/melee-verify-261.log`) |
 | 2.6.0 gate | 1596 passed / 1 skipped | Lines 93.20%, branches 86.15%; UI audit Chromium 49/49 (Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 23/0, accessibility 0 problems across 10 pages, web gzip budget 264.5/720 KiB (html 26.9, css 36.7, js 200.9), acceptance 38/0 (35 games), resilience 15/0, frontend 60/60, visual regression 4 shots zero diff, installer template v2.6.0; ruff/bandit/licenses/contract/Docker/installer passed; OSV passed on retry (initial 503; 1 moderate Pillow GHSA-rr9w-vmjp-9cg9); ALL GREEN (`/tmp/melee-verify-260.log` + `/tmp/melee-verify-260-rest.log`) |
 | 运行时 | Python 3.12 / FastAPI / SQLite / SSE | 单进程可跑，Windows 安装包与 Linux 服务同一套代码 |
@@ -61,7 +62,14 @@
 
 ## 2. 已交付功能清单
 
-以远程 `v2.6.1` 为准。
+以远程 `v2.6.2` 为准。
+
+### 2.0.9 Deep-audit follow-up: atomic media, safe GC, JSON extraction (2.6.2)
+
+- Media writes: `storage.atomic_write_bytes` uses a unique `tempfile.mkstemp` sibling + `os.replace`; `card.py` (BytesIO → atomic write), `render.py` (unique temp output with original extension → atomic replace, cleanup on failure) and `LocalStorage.write_bytes` use it; concurrent readers no longer see partial PNG/MP4 files.
+- GC: `gc_media` replaces `"tmp" in path.name` with `_is_temp_file` (`.tmp-` prefix/`.tmp` suffix only); clips for a match ID containing `tmp` are kept.
+- Evaluation: `verifiers._scan_json` decodes all candidates and returns the most substantial JSON value, so a prose `[1]` marker is not mistaken for the answer.
+- Tests: new `test_deep_audit_262.py` (4 tests).
 
 ### 2.0.8 Deep-audit follow-up (2.6.1)
 

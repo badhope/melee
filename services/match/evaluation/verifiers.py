@@ -76,17 +76,27 @@ def extract_code_block(output: str, language: str = "") -> str | None:
 
 
 def _scan_json(text: str) -> Any:
+    """Pick the most substantial JSON value embedded in prose.
+
+    Preferring the first `[`/`{` misgrades answers such as
+    `"Step [1]: {\"answer\": 42}"`: ``[1]`` parses before the real object.
+    Decode every candidate and keep the largest serialized value.
+    """
     decoder = json.JSONDecoder()
     positions = sorted(
         index for index, char in enumerate(text) if char in "[{"
     )
-    for index in positions[:40]:
+    best: Any = None
+    best_size = -1
+    for index in positions[:80]:
         try:
             value, _end = decoder.raw_decode(text[index:])
         except json.JSONDecodeError:
             continue
-        return value
-    return None
+        size = len(json.dumps(value, ensure_ascii=False, sort_keys=True))
+        if size > best_size:
+            best, best_size = value, size
+    return best
 
 
 def extract_json(output: str) -> Any:

@@ -14,8 +14,10 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
+import threading
 from dataclasses import dataclass, field
 from io import BytesIO
 from pathlib import Path
@@ -91,20 +93,31 @@ def render_clip(
     repeat = max(1, int(per_event_ms / 1000 * FPS))
     total_frames = len(clip.events) * repeat
 
-    process = subprocess.Popen(_ffmpeg_cmd(binary, out_path), stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    # ffmpeg writes a unique sibling temp file; only a complete render is
+    # atomically moved into place, so concurrent readers never see a partial mp4.
+    tmp_out = out_path.with_name(f".{out_path.stem}.tmp-{os.getpid()}-{threading.get_ident()}{out_path.suffix}")
+    process = subprocess.Popen(_ffmpeg_cmd(binary, tmp_out), stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     assert process.stdin is not None
 
-    # 局面必须用全场事件算：剪辑窗口是从中间截的，
-    # 只数窗口内的动作会把"已问 3 次"算成 1 次。
-    context = build_context(all_events if all_events is not None else clip.events)
-    context["total"] = len(clip.events)
-    context["template"] = normalize_template(template)
-    _feed_frames(process.stdin, clip, context, repeat)
+    try:
+        # 局面必须用全场事件算：剪辑窗口是从中间截的，
+        # 只数窗口内的动作会把"已问 3 次"算成 1 次。
+        context = build_context(all_events if all_events is not None else clip.events)
+        context["total"] = len(clip.events)
+        context["template"] = normalize_template(template)
+        _feed_frames(process.stdin, clip, context, repeat)
 
-    stderr = process.stderr.read().decode("utf-8", "ignore") if process.stderr else ""
-    code = process.wait()
-    if code != 0:
-        raise RuntimeError(f"ffmpeg 失败（{code}）：{stderr[:500]}")
+        stderr = process.stderr.read().decode("utf-8", "ignore") if process.stderr else ""
+        code = process.wait()
+        if code != 0:
+            raise RuntimeError(f"ffmpeg 失败（{code}）：{stderr[:500]}")
+        os.replace(tmp_out, out_path)
+    except BaseException:
+        try:
+            os.unlink(tmp_out)
+        except FileNotFoundError:
+            pass
+        raise
 
     return RenderResult(
         path=out_path,

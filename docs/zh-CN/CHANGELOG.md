@@ -4,6 +4,15 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [2.6.2] — 2026-12-29
+
+### 修复 — 媒体原子写、媒体 GC 误删与更稳的 JSON 提取
+
+- **媒体原子输出**：`storage.atomic_write_bytes` 改用唯一的 `tempfile.mkstemp` 同目录临时文件 + `os.replace`；分享卡（`card.py`）、高光渲染（`render.py`）与 `LocalStorage.write_bytes` 全部走这条路径。ffmpeg 先写带原扩展名的唯一同目录临时文件（保证格式探测正常），完成后再原子替换目标；失败会清理临时文件，绝不会发布半截 mp4。
+- **媒体 GC 误删**：`gc_media` 此前把文件名里任何含 `tmp` 的普通文件都当临时垃圾，match ID 含 `tmp` 的比赛剪辑/分享卡可能被误删；现在只识别真正的 `.tmp-`/`.tmp` 约定。
+- **评测 JSON 提取**：`_scan_json` 改为解码所有嵌入 JSON 候选并返回内容最充分的值，而不是遇到第一个 `[`/`{` 就返回（例如 `Step [1]: {"answer": 42}` 以前会被解析成 `[1]`）。
+- **测试**：新增 `test_deep_audit_262.py`（4 项）覆盖原子替换/失败清理、含 `tmp` 的 match ID 的 GC、渲染失败清理与 JSON 提取偏好。全量门禁通过；未重打 Windows 二进制。
+
 ## [2.6.1] — 2026-12-28
 
 ### 修复 — 深挖审计跟进：预览隔离、生成页转义、出站重定向

@@ -63,7 +63,7 @@ MELEE_FORWARDED_ALLOW_IPS=127.0.0.1 \
 python scripts/serve.py --host 127.0.0.1 --port 8099
 ```
 
-Registration takes a username, email and password; **email verification is intentionally not sent in v2.6.1** — a valid, unique email is enough. Guests get read-only access to public pages and APIs; all write and operator endpoints answer `401 请先登录`. The session cookie is `HttpOnly` + `SameSite=Lax` (and `Secure` with `MELEE_COOKIE_SECURE=on`), so the reverse proxy must preserve `Host` and set `X-Forwarded-Proto $scheme` (Caddy does both automatically). Login and registration are rate-limited to 12/min per IP; cross-origin write requests are rejected by an `Origin` check.
+Registration takes a username, email and password; **email verification is intentionally not sent in v2.6.2** — a valid, unique email is enough. Guests get read-only access to public pages and APIs; all write and operator endpoints answer `401 请先登录`. The session cookie is `HttpOnly` + `SameSite=Lax` (and `Secure` with `MELEE_COOKIE_SECURE=on`), so the reverse proxy must preserve `Host` and set `X-Forwarded-Proto $scheme` (Caddy does both automatically). Login and registration are rate-limited to 12/min per IP; cross-origin write requests are rejected by an `Origin` check.
 
 ## C. API, workers and Redis
 

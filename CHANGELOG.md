@@ -4,6 +4,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 The full history, including the early 0.x builds, lives in the [Chinese archive](docs/zh-CN/CHANGELOG.md). This file keeps the releases a reader is most likely to care about.
 
+## [2.6.2] — 2026-12-29
+
+### Fixed — Atomic media writes, accurate media GC, robust JSON extraction
+
+- **Atomic media outputs:** `storage.atomic_write_bytes` now uses a unique `tempfile.mkstemp` sibling + `os.replace`; share cards (`card.py`), clip renders (`render.py`) and `LocalStorage.write_bytes` all use it. ffmpeg renders to a unique sibling temp with the original extension (so format probing still works), then atomically replaces the destination; failures clean the temp and never publish a partial mp4.
+- **Media GC false positive:** `gc_media` previously treated any filename containing `"tmp"` as a stray temp, so a match whose ID contained `tmp` could have its clips/cards deleted. It now checks the real `.tmp-`/`.tmp` conventions only.
+- **Evaluation JSON parsing:** `_scan_json` now decodes every embedded JSON candidate and returns the most substantial value, instead of the first `[`/`{` (e.g. `Step [1]: {"answer": 42}` previously parsed as `[1]`).
+- **Tests:** new `test_deep_audit_262.py` (4 tests) covers atomic replacement/cleanup, GC with a `tmp`-containing match ID, failed render cleanup, and JSON extraction preference. Full gates green; no Windows binary rebuilt.
+
 ## [2.6.1] — 2026-12-28
 
 ### Fixed — Deep-audit follow-up: preview isolation, generated HTML, outbound redirects

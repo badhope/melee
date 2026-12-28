@@ -10,6 +10,7 @@ the request path in this version, so no half-implemented S3 backend is kept.
 from __future__ import annotations
 
 import os
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -31,17 +32,41 @@ class LocalStorage:
         return target
 
     def write_bytes(self, relative: str, data: bytes) -> Path:
-        target = self.path_for(relative)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        tmp = target.with_name(target.name + f".tmp-{os.getpid()}")
-        tmp.write_bytes(data)
-        os.replace(tmp, target)
-        return target
+        return atomic_write_bytes(self.path_for(relative), data)
 
     def list_files(self) -> list[Path]:
         if not self.root.exists():
             return []
         return sorted(p for p in self.root.rglob("*") if p.is_file())
+
+
+def atomic_write_bytes(path: str | Path, data: bytes) -> Path:
+    """Write bytes via a unique sibling temp file and atomic replace.
+
+    A fixed `name.tmp-<pid>` temp file collides when two threads in the same
+    process write the same target and leaves readers able to see a half file;
+    mkstemp gives every write a unique file in the target directory (same
+    filesystem, so os.replace is atomic).
+    """
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{target.name}.tmp-", dir=target.parent)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
+        os.replace(tmp_name, target)
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except FileNotFoundError:
+            pass
+        raise
+    return target
+
+
+def _is_temp_file(path: Path) -> bool:
+    name = path.name
+    return ".tmp-" in name or name.endswith(".tmp")
 
 
 def media_root(db_path: str | Path) -> Path:
@@ -76,7 +101,9 @@ def gc_media(db_path: str | Path, *, apply: bool = False) -> dict[str, Any]:
             rel = path.relative_to(root).as_posix()
             parts = path.relative_to(base).parts
             match_id = parts[0] if parts else ""
-            orphan = "tmp" in path.name or not match_id or not has_match(db_path, match_id)
+            # Only our atomic-write temp convention counts as stray: a match id
+            # such as "m_tmp_keep" must never make its clips look orphaned.
+            orphan = _is_temp_file(path) or not match_id or not has_match(db_path, match_id)
             if not orphan:
                 continue
             candidates.append(path)

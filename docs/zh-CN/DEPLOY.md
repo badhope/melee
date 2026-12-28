@@ -69,7 +69,7 @@ MELEE_FORWARDED_ALLOW_IPS=127.0.0.1 \
 python scripts/serve.py --host 127.0.0.1 --port 8099
 ```
 
-注册填写用户名、邮箱、密码即可；**v2.6.1 暂不发送邮箱验证码**，邮箱格式正确且未被占用就算注册成功。访客只拥有只读权限，可浏览公开页面与只读接口；所有写/运维接口返回 `401 请先登录`。会话 cookie 为 `HttpOnly` + `SameSite=Lax`（`MELEE_COOKIE_SECURE=on` 时仅 HTTPS 发送），反代需保留 `Host` 并设置 `X-Forwarded-Proto $scheme`（Caddy 默认已处理）。登录/注册按 IP 限流 12 次/分钟；跨站写请求会被 `Origin` 校验拒绝。
+注册填写用户名、邮箱、密码即可；**v2.6.2 暂不发送邮箱验证码**，邮箱格式正确且未被占用就算注册成功。访客只拥有只读权限，可浏览公开页面与只读接口；所有写/运维接口返回 `401 请先登录`。会话 cookie 为 `HttpOnly` + `SameSite=Lax`（`MELEE_COOKIE_SECURE=on` 时仅 HTTPS 发送），反代需保留 `Host` 并设置 `X-Forwarded-Proto $scheme`（Caddy 默认已处理）。登录/注册按 IP 限流 12 次/分钟；跨站写请求会被 `Origin` 校验拒绝。
 
 ## C. API + 独立 worker + Redis
 

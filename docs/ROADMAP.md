@@ -159,6 +159,16 @@ These are decisions, not backlog. Re-adding them needs a new rationale.
 
 ## Released
 
+### 2.6.2 — 2026-12-29
+
+**Atomic media writes, safe media GC and robust JSON extraction (patch).**
+
+| Item | Why | Acceptance |
+|---|---|---|
+| Atomic media outputs | Share cards and clips wrote directly to the destination; concurrent readers could see partial files and a fixed PID temp name collided across threads | `atomic_write_bytes` with unique sibling temp + replace; card/clip/LocalStorage use it; failed ffmpeg render cleans temp and leaves no output; test covers replacement/failure cleanup |
+| Accurate media GC | `"tmp" in path.name` misclassified legitimate files when a match ID contained `tmp` | GC only matches `.tmp-`/`.tmp` temp convention; test keeps a `m_tmp_keep` clip while removing stray temp/orphan files |
+| JSON extraction | First `[`/`{` candidate could be a prose marker like `[1]` instead of the real answer object | `_scan_json` returns the largest decoded JSON value; regression covers `Step [1]: {\"answer\": 42, ...}` and fenced JSON; full gate green |
+
 ### 2.6.1 — 2026-12-28
 
 **Deep-audit follow-up: sandboxed previews, safe storage, redirect rejection (patch).**

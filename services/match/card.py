@@ -89,8 +89,13 @@ def render_card(db_path: str | Path, match_id: str, out_path: str | Path, *, dar
     draw.text((WIDTH - 96, 520), "melee · AI matches, worth watching", font=font(22), fill=tone["faint"], anchor="ra")
     draw.text((WIDTH - 96, 556), match_id, font=font(20), fill=tone["faint"], anchor="ra")
 
-    image.save(out_path, format="PNG", optimize=True)
-    return out_path
+    from io import BytesIO
+
+    from .storage import atomic_write_bytes
+
+    buffer = BytesIO()
+    image.save(buffer, format="PNG", optimize=True)
+    return atomic_write_bytes(out_path, buffer.getvalue())
 
 
 def ensure_card(db_path: str | Path, match_id: str, cache_dir: str | Path, *, dark: bool = False) -> Path:
