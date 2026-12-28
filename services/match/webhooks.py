@@ -20,7 +20,7 @@ import time
 import urllib.error
 import urllib.request
 
-from .outbound import OutboundAddressError
+from .outbound import OutboundAddressError, open_no_redirect
 from .settings import settings
 from .version import APP_VERSION
 from .webhook_log import Delivery
@@ -80,7 +80,7 @@ def _sign(secret: str, timestamp: str, body: bytes) -> str:
 
 def _post(url: str, body: bytes, headers: dict, timeout: float) -> int:
     request = urllib.request.Request(url, data=body, headers=headers, method="POST")
-    with urllib.request.urlopen(request, timeout=timeout) as response:  # nosec B310 - 目标已在 _targets() 经 check_base_url 校验
+    with open_no_redirect(request, timeout=timeout) as response:  # nosec B310 - 目标已在 _targets() 经 check_base_url 校验，且禁止重定向
         return response.status
 
 

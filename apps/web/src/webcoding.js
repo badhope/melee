@@ -1,5 +1,6 @@
 // Web Coding Arena broadcast page: same prompt, different models, live previews.
 import { api, apiBase, authHeaders, configure, gameMeta, propagateQuery, el, token } from './api.js'
+import { readStored, writeStored } from './storage.js'
 import { connectEvents } from './sse.js'
 import { createView, reduce, replayView } from './view.js'
 import { applyI18n, resolveLang, setLang, t } from './i18n.js'
@@ -151,7 +152,7 @@ function render() {
           <span class="wcMeta"></span>
           <div class="wcCardBtns">
             <button class="wcMini wcInspect" type="button">${t('wc.inspect')}</button>
-            <a class="wcMini wcOpen" target="_blank" rel="noopener">${t('wc.openTab')}</a>
+            <a class="wcMini wcOpen" target="_blank" rel="noopener noreferrer">${t('wc.openTab')}</a>
             <button class="wcMini wcFocus" type="button">${t('wc.focus')}</button>
           </div>
         </footer>`
@@ -271,7 +272,7 @@ async function attach(id) {
   closeStream?.()
   closeStream = null
   matchId = id
-  localStorage.setItem('melee.webcoding.match', id)
+  writeStored('melee.webcoding.match', id)
   history.replaceState(null, '', `?match=${encodeURIComponent(id)}`)
   try {
     const snapshot = await api.events(id, -1, 500)
@@ -325,7 +326,7 @@ el('wcStatus').textContent = t('wc.statusLoading')
 
 async function boot() {
   if (matchId) return attach(matchId)
-  const saved = localStorage.getItem('melee.webcoding.match')
+  const saved = readStored('melee.webcoding.match')
   if (saved) return attach(saved)
   try {
     const data = await api.archive({ limit: 1, game: 'web-coding' })

@@ -159,6 +159,15 @@ These are decisions, not backlog. Re-adding them needs a new rationale.
 
 ## Released
 
+### 2.6.1 — 2026-12-28
+
+**Deep-audit follow-up: sandboxed previews, safe storage, redirect rejection (patch).**
+
+| Item | Why | Acceptance |
+|---|---|---|
+| Preview isolation & generated HTML | Model-authored HTML could open top-level on the app origin; scripted demo pages had unescaped player IDs and sandbox `localStorage` throws | Preview CSP includes `sandbox allow-scripts`; generated pages escape player/brief, remove dead ternary and guard `localStorage`; preview regression asserts the header |
+| Deep-audit fixes | Privacy-mode storage, unescaped URL ids and default redirects could fail or leak tokens; duplicated DB setup and dead helpers | Safe `storage.js`; percent-encoded MCP/CLI paths; `outbound.open_no_redirect` for webhook/CLI/MCP/doctor; `db.open_schema`; dead code removed; new `test_deep_audit_261.py` + storage node tests; full gate green |
+
 ### 2.6.0 — 2026-12-28
 
 **Repository-wide quality audit: shared primitives, modern dependencies, dead-code removal (minor).**

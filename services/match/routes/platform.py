@@ -257,7 +257,9 @@ async def web_coding_preview(match_id: str, player: str, request: Request, token
         raise HTTPException(status_code=404, detail="该选手尚未提交网页")
     headers = {
         "Content-Security-Policy": (
-            "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; "
+            # `sandbox allow-scripts` also isolates direct top-level opens
+            # (`wcOpen`): model-authored HTML must never share the app origin.
+            "sandbox allow-scripts; default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; "
             "img-src data: blob:; font-src data:; media-src 'none'; connect-src 'none'; "
             "form-action 'none'; base-uri 'none'; frame-ancestors 'self'"
         ),

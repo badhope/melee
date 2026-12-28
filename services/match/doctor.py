@@ -58,7 +58,7 @@ def _check_probe(base_url: str, model: str, api_key_env: str, timeout: float) ->
         return {"name": "probe", "ok": False, "detail": "probe requires --base-url"}
     if not model:
         return {"name": "probe", "ok": False, "detail": "probe requires --model"}
-    from .outbound import OutboundAddressError, check_base_url
+    from .outbound import OutboundAddressError, check_base_url, open_no_redirect
 
     try:
         normalized = check_base_url(base_url).rstrip("/")
@@ -83,7 +83,7 @@ def _check_probe(base_url: str, model: str, api_key_env: str, timeout: float) ->
         method="POST",
     )
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:  # nosec B310 - scheme validated above
+        with open_no_redirect(request, timeout=timeout) as response:  # nosec B310 - scheme validated above
             body = json.loads(response.read().decode("utf-8", "replace"))
         choices = body.get("choices") if isinstance(body, dict) else None
         if not isinstance(choices, list) or not choices:

@@ -21,8 +21,14 @@ import urllib.request
 import webbrowser
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote, urlencode
 
 from .version import APP_VERSION
+
+
+def _qid(value: object) -> str:
+    """Percent-encode one URL path identifier (match/season ids are user input)."""
+    return quote(str(value), safe="")
 
 
 def _request(
@@ -47,7 +53,7 @@ def _request(
     # 结构门禁：拦 file:/ 自定义 scheme 与 userinfo（DNS 级校验太慢，CLI 逐次调用不划算）。
     # 校验失败要转成"干净的 CLI 错误"：直接把 OutboundAddressError 抛出去，
     # 用户看到的是 Python 栈回溯，而不是"这个地址不支持"。
-    from .outbound import OutboundAddressError, check_url_components
+    from .outbound import OutboundAddressError, check_url_components, open_no_redirect
 
     try:
         check_url_components(base)
@@ -57,7 +63,7 @@ def _request(
         base.rstrip("/") + path, data=data, headers=headers, method=method
     )
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:  # nosec B310 - scheme 已由上方 check_url_components 校验
+        with open_no_redirect(request, timeout=timeout) as response:  # nosec B310 - scheme 已由上方 check_url_components 校验
             raw = response.read()
             if "json" in (response.headers.get("content-type") or ""):
                 return response.status, json.loads(raw.decode("utf-8"))
@@ -264,7 +270,7 @@ def _cmd_match_create(args) -> int:
 
 
 def _cmd_match_get(args) -> int:
-    code, body = _fetch(args, "/matches/" + args.match_id + "/recap?lang=" + args.lang)
+    code, body = _fetch(args, f"/matches/{_qid(args.match_id)}/recap?{urlencode({'lang': args.lang})}")
     if code:
         return code
     if args.json:
@@ -293,7 +299,7 @@ def _cmd_match_events(args) -> int:
     while True:
         status, body = _request(
             args.api,
-            f"/matches/{args.match_id}/events?after={after}",
+            f"/matches/{_qid(args.match_id)}/events?{urlencode({'after': after})}",
             token=args.token,
             lang=args.lang,
         )
@@ -316,10 +322,10 @@ def _cmd_match_events(args) -> int:
 
 
 def _open_watch(api: str, match_id: str, lang: str = "") -> None:
-    query = "match=" + match_id
+    params = {"match": match_id}
     if lang:
-        query = "lang=" + lang + "&" + query
-    url = api.rstrip("/") + "/watch.html?" + query
+        params["lang"] = lang
+    url = api.rstrip("/") + "/watch.html?" + urlencode(params)
     print(url)
     webbrowser.open(url)
 
@@ -373,9 +379,10 @@ def _cmd_webhooks(args) -> int:
             print(("ok   " if item.get("delivered") else "fail ") + item.get("url", ""))
         return 0
 
-    query = f"/webhooks/deliveries?limit={args.limit}"
+    params = {"limit": args.limit}
     if args.match_id:
-        query += f"&match_id={args.match_id}"
+        params["match_id"] = args.match_id
+    query = f"/webhooks/deliveries?{urlencode(params)}"
     code, body = _fetch(args, query)
     if code:
         return code
@@ -403,7 +410,7 @@ def _cmd_webhooks(args) -> int:
 def _cmd_season_run(args) -> int:
     status, body = _request(
         args.api,
-        f"/seasons/{args.season_id}/run",
+        f"/seasons/{_qid(args.season_id)}/run",
         method="POST",
         body={},
         token=args.token,
@@ -694,7 +701,7 @@ def _cmd_doctor(args) -> int:
 
 def _cmd_diagnose(args) -> int:
     want_zip = bool(args.out) and args.out.lower().endswith(".zip")
-    path = "/matches/" + args.match_id + "/diagnostic" + ("?format=zip" if want_zip else "")
+    path = f"/matches/{_qid(args.match_id)}/diagnostic" + ("?format=zip" if want_zip else "")
     status, body = _request(args.api, path, token=args.token, timeout=60)
     if status != 200:
         return _fail(status, body)
@@ -712,7 +719,7 @@ def _cmd_diagnose(args) -> int:
 
 
 def _cmd_report(args) -> int:
-    path = "/matches/" + args.match_id + "/report?format=" + args.format
+    path = f"/matches/{_qid(args.match_id)}/report?{urlencode({'format': args.format})}"
     status, body = _request(args.api, path, token=args.token, timeout=60)
     if status != 200:
         return _fail(status, body)
@@ -774,18 +781,21 @@ def main(argv: list | None = None) -> int:
 
 
 def _cmd_match_export(args) -> int:
-    query = "?format=" + args.format + ("&reveal=1" if args.reveal else "")
+    params = {"format": args.format}
+    if args.reveal:
+        params["reveal"] = "1"
     status, body = _request(
-        args.api, "/matches/" + args.match_id + "/export" + query, token=args.token
+        args.api, f"/matches/{_qid(args.match_id)}/export?{urlencode(params)}", token=args.token
     )
     if status != 200:
         return _fail(status, body)
+    safe_name = Path(str(args.match_id)).name.replace("..", "_") or "match"
     if args.format == "pgn":
-        out = Path(args.out) if args.out else Path(args.match_id + ".pgn")
+        out = Path(args.out) if args.out else Path(safe_name + ".pgn")
         out.write_bytes(body if isinstance(body, bytes) else str(body).encode("utf-8"))
         print("exported:", out, "format: pgn")
         return 0
-    out = Path(args.out) if args.out else Path(args.match_id + ".melee.json")
+    out = Path(args.out) if args.out else Path(safe_name + ".melee.json")
     out.write_text(json.dumps(body, ensure_ascii=False, indent=2), encoding="utf-8")
     print("exported:", out, "events:", len(body.get("events", [])))
     return 0
@@ -799,7 +809,7 @@ def _cmd_match_import_episode(args) -> int:
         print(f"error: episode file exceeds {MAX_EPISODE_BYTES} bytes", file=sys.stderr)
         return 1
     document = json.loads(file.read_text(encoding="utf-8"))
-    path = f"/matches/import-episode?format={args.format}"
+    path = f"/matches/import-episode?{urlencode({'format': args.format})}"
     status, body = _request(
         args.api, path, method="POST",
         body={"format": args.format, "episode": document, "metadata": _episode_metadata(args)},

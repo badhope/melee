@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import copy
 import random
-from dataclasses import dataclass
 from typing import Any
 
 from ..language import normalize_lang
@@ -68,17 +67,11 @@ def aspects_for(lang: str = "zh") -> dict[str, list[str]]:
 
 # 中文词表：历史事件、老测试与赛季脚本选手都基于它，保持原名可用。
 CATALOG: list[dict[str, str]] = catalog_for("zh")
-ASPECTS: dict[str, list[str]] = aspects_for("zh")
 
 OPTIONS: dict[str, Any] = {
     "maxQuestions": 21,
     "catalogSize": len(CATALOG),
 }
-
-
-@dataclass
-class _Ask:
-    pass
 
 
 def _matches(row: dict[str, str], aspect: str, value: str) -> bool:
@@ -174,7 +167,7 @@ class TwentyQuestions:
             "isYourTurn": self.current_player(state) == player,
             "history": [dict(item) for item in state["history"]],
             "yourRemaining": len(_candidates(state)),
-            # 必须深拷贝：直接返回全局 ASPECTS 时，选手往列表里 append
+            # 必须深拷贝：直接返回共享的可变词表时，选手往列表里 append
             # 就能改掉整台服务器的规则表，而且跨对局持续（实测复现）。
             "aspects": copy.deepcopy(aspects_for(_lang_of(state))),
             "candidates": [

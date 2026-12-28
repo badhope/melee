@@ -2,7 +2,7 @@
 
 > 这是全团队唯一的信息锚点。基线版本以远程 `main` 已发布的提交为准；工作树里的未提交改动只能标为“进行中”，不能写成已交付。
 >
-> 远端基线：tag `v2.6.0`（全仓质量审计、共享基础原语与成熟依赖替换；发布提交以 tag 为准，精确 hash 以 `git rev-parse v2.6.0` 为准）
+> 远端基线：tag `v2.6.1`（深挖审计修复：预览隔离、安全存储、出站重定向拒绝与清理；发布提交以 tag 为准，精确 hash 以 `git rev-parse v2.6.1` 为准）
 > 基线日期：2026-12-28
 > 维护规则：每次发版同时更新本文件、`CHANGELOG.md` 与 `services/match/version.py`；三处版本必须一致。
 
@@ -11,8 +11,9 @@
 | 项 | 当前值 | 说明 |
 |---|---|---|
 | 产品定位 | AI 原生可视化对抗观赛平台 | 不做“谁更强”的排行榜，核心是“这一局发生了什么、为什么、教练能否改变” |
-| 已发布版本 | `2.6.0` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v2.6.0`（由发布流程同步，以远端 tag 为准）。在 2.5.0（本地账号、访客只读）之上：重试/SSE/HTML 判分/列宽折行/密码哈希改用 tenacity、httpx-sse、BeautifulSoup、wcwidth、argon2-cffi（Argon2id，旧 scrypt 登录自动升级）；新增 `model_wire.py`、`engine/seat_game.py`、`evaluation/models.py` 去重去环；删除死代码与未接线云存储空壳，`GET /me` 归位 `auth_routes.py`，前端 `npm run check` 递归覆盖全部 JS。未重打 Windows 二进制，安装包仍未签名 |
-| 工作树状态 | clean | 2.6.0 发布提交后工作树 clean |
+| 已发布版本 | `2.6.1` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v2.6.1`（由发布流程同步，以远端 tag 为准）。在 2.6.0 全仓审计之上：Web Coding 预览 CSP 加 `sandbox allow-scripts`；脚本演示页转义选手/brief 并兜底沙箱 `localStorage`；新增 `storage.js` 安全存储；Webhook/CLI/MCP/doctor 统一 `open_no_redirect` 拒绝重定向；MCP/CLI 标识符百分号编码、CLI 默认导出净化文件名；`db.open_schema` 复用 + 死代码清理；新增回归测试。未重打 Windows 二进制，安装包仍未签名 |
+| 工作树状态 | clean | 2.6.1 发布提交后工作树 clean |
+| 2.6.1 门禁 | 1602 passed / 1 skipped | 行覆盖率 93.19%、分支覆盖率 86.12%；UI 审计 Chromium 49/49（本机未装 Firefox/WebKit，记为 SKIP）、对比度 26/26、i18n 23/0、无障碍 10 页 0 问题、前端 gzip 体积 264.8/720 KiB（html 26.9、css 36.7、js 201.2）、外部验收 38/0（35 个赛制）、复杂场景韧性 15/0、前端单测 62/62、视觉回归 4 图零差异、安装器模板 v2.6.1；ruff/bandit/licenses/contract/CVE（1 条 moderate：Pillow GHSA-rr9w-vmjp-9cg9）/Docker/installer 全过；ALL GREEN（日志 `/tmp/melee-verify-261.log`） |
 | 2.6.0 门禁 | 1596 passed / 1 skipped | 行覆盖率 93.20%、分支覆盖率 86.15%；UI 审计 Chromium 49/49（本机未装 Firefox/WebKit，记为 SKIP）、对比度 26/26、i18n 23/0、无障碍 10 页 0 问题、前端 gzip 体积 264.5/720 KiB（html 26.9、css 36.7、js 200.9）、外部验收 38/0（35 个赛制）、复杂场景韧性 15/0、前端单测 60/60、视觉回归 4 图零差异、安装器模板 v2.6.0；ruff/bandit/licenses/contract/Docker/installer 通过；OSV 首次 503、重试通过（1 条 moderate：Pillow GHSA-rr9w-vmjp-9cg9）；ALL GREEN（`/tmp/melee-verify-260.log` + `/tmp/melee-verify-260-rest.log`） |
 | 运行时 | Python 3.12 / FastAPI / SQLite / SSE | 单进程可跑；Windows 安装包与 Linux 服务共用一套代码 |
 | 前端 | 零构建静态页 + REST/SSE | `apps/web/` 直接挂服务根路径，无 npm 运行时依赖 |
@@ -60,7 +61,15 @@
 
 ## 二、已交付功能清单
 
-以远程 `v2.6.0` 为准。
+以远程 `v2.6.1` 为准。
+
+### 2.0.8 深挖审计修复（2.6.1）
+
+- 预览安全：`routes/platform.py` 的 Web Coding 预览 CSP 加 `sandbox allow-scripts`；`webcoding.js` 的 `wcOpen` 加 `noopener noreferrer`；`scripted.py` 演示页转义 `player`、先截断原始 brief 再转义、移除 `palette[0] if False` 死分支、`localStorage` 包裹 try/catch（沙箱预览不再抛错）。
+- 前端健壮性：新增 `apps/web/src/storage.js`（`readStored`/`writeStored`），观战/3D/叠加层/Web Coding 接入；隐私模式与沙箱不再因 storage 抛错白屏。
+- 出站安全：`outbound.open_no_redirect` 拒绝 3xx；`webhooks.py`、`cli.py`、`mcp_server.py`、`doctor.py` 接入，封堵 SSRF 重定向到元数据/Token 外泄；MCP/CLI 对 ID 与参数编码，CLI 默认导出文件名净化路径。
+- 去重/死代码：`db.open_schema` 用于 lineups/stages/venues；合并 `routes/matches.py` 重复 idempotency 导入；删除 `_b64e`/`_Ask`/`ASPECTS`/`WORDS`/`SHOT_WIDE`。
+- 测试：`test_deep_audit_261.py`（5 项）与 `apps/web/test/storage.test.mjs`（2 项），并在 `test_web_coding_arena.py` 断言预览 CSP sandbox。
 
 ### 2.0.7 全仓质量审计（2.6.0）
 

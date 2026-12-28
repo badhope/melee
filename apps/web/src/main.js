@@ -18,6 +18,7 @@ import { appendToTimeline, buildTimeline, cursorAt, elapsedAt, formatClock, mark
 import { trapFocus } from './a11y.js'
 import { applyI18n, getLang, resolveLang, setLang, t } from './i18n.js'
 import { shareLink } from './ui.js'
+import { readStored, writeStored } from './storage.js'
 import { mountLangSwitch } from './nav.js'
 import { mountThemeSwitch } from './theme.js'
 import { installFatalHandlers } from './fatal.js'
@@ -354,7 +355,7 @@ function currentEventSeq() {
 async function attach(matchId) {
   // 切台可能并发：后发起的请求必须先完成才算数，否则慢的旧请求会覆盖新画面。
   const token = ++attachToken
-  localStorage.setItem(MATCH_KEY, matchId)
+  writeStored(MATCH_KEY, matchId)
   currentMatchId = matchId
   el('matchId').textContent = matchId
   el('btnRecapEnd').href = `recap.html?match=${encodeURIComponent(matchId)}`
@@ -819,7 +820,7 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden) fitStage()
 })
 
-const initial = params.get('match') || localStorage.getItem(MATCH_KEY)
+const initial = params.get('match') || readStored(MATCH_KEY)
 loadGames()
 fitStage()
 player.start()

@@ -34,12 +34,9 @@ class VenueError(ValueError):
 
 
 def _connect(db_path: str | Path) -> sqlite3.Connection:
-    from .db import connect, ensure_schema
+    from .db import open_schema
 
-    Path(db_path).parent.mkdir(parents=True, exist_ok=True)
-    conn = connect(str(db_path), timeout=10, rows=True)
-    ensure_schema(conn, db_path, SCHEMA, "venues")
-    return conn
+    return open_schema(db_path, SCHEMA, "venues")
 
 
 def save_venue(db_path: str | Path, venue_id: str, name: str, stage_id: str = "default") -> dict[str, Any]:

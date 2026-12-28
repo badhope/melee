@@ -3,6 +3,7 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { api, configure, el, gameMeta, token } from './api.js'
+import { readStored, writeStored } from './storage.js'
 import { connectEvents } from './sse.js'
 import { createView, reduce, replayView } from './view.js'
 import { appendTrace, makeTrace, traceText as formatTraceText } from './trace.js'
@@ -23,7 +24,7 @@ applyI18n()
 configure()
 
 const params = new URLSearchParams(location.search)
-const matchId = params.get('match') || localStorage.getItem('melee.currentMatch') || ''
+const matchId = params.get('match') || readStored('melee.currentMatch') || ''
 const texturesDisabled = ['0', 'off', 'false'].includes(String(params.get('textures') || '').toLowerCase())
 const stageHost = el('arenaStage')
 const WHITE_GLYPHS = new Set(['♔', '♕', '♖', '♗', '♘', '♙'])
@@ -298,7 +299,7 @@ function initialQualityMode() {
   const fromUrl = String(params.get('quality') || '').toLowerCase()
   if (QUALITY_MODES.includes(fromUrl)) return fromUrl
   try {
-    const saved = String(localStorage.getItem(QUALITY_STORAGE_KEY) || '').toLowerCase()
+    const saved = String(readStored(QUALITY_STORAGE_KEY) || '').toLowerCase()
     if (QUALITY_MODES.includes(saved)) return saved
   } catch {
     /* localStorage 不可用时退回 auto */
@@ -365,7 +366,7 @@ function applyRenderQuality(mode, { persist = true, rebuild = true } = {}) {
   }
   if (persist) {
     try {
-      localStorage.setItem(QUALITY_STORAGE_KEY, qualityMode)
+      writeStored(QUALITY_STORAGE_KEY, qualityMode)
     } catch {
       /* 隐私模式下只在本局生效 */
     }

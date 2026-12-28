@@ -108,12 +108,9 @@ def validate_stage_pack(raw: Any) -> dict[str, Any]:
 
 
 def _connect(db_path: str | Path) -> sqlite3.Connection:
-    from .db import connect, ensure_schema
+    from .db import open_schema
 
-    Path(db_path).parent.mkdir(parents=True, exist_ok=True)
-    conn = connect(str(db_path), timeout=10, rows=True)
-    ensure_schema(conn, db_path, SCHEMA, "stages")
-    return conn
+    return open_schema(db_path, SCHEMA, "stages")
 
 
 def save_stage(db_path: str | Path, raw: dict[str, Any]) -> dict[str, Any]:

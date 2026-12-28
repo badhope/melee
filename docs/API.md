@@ -250,7 +250,7 @@ Returns `matchId`, `seed`, `jobId` and `rateRemaining` (the current rate-limit w
 
 ### `POST /auth/register` / `POST /auth/login` / `POST /auth/logout`
 
-Available when `MELEE_AUTH=account`. No email verification code is required in v2.6.0 — a valid, unique email completes registration.
+Available when `MELEE_AUTH=account`. No email verification code is required in v2.6.1 — a valid, unique email completes registration.
 
 ```jsonc
 // POST /auth/register -> 201 + Set-Cookie: melee_session=...; HttpOnly; SameSite=Lax

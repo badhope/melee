@@ -25,6 +25,7 @@ import json
 import os
 import urllib.error
 import urllib.request
+from urllib.parse import quote, urlencode
 
 from mcp.server.fastmcp import FastMCP
 
@@ -46,14 +47,14 @@ def _call(path: str, *, method: str = "GET", body: dict | None = None, timeout: 
     if body is not None:
         headers["Content-Type"] = "application/json"
         data = json.dumps(body).encode("utf-8")
-    from .outbound import check_url_components
+    from .outbound import check_url_components, open_no_redirect
 
     check_url_components(_api_base())
     request = urllib.request.Request(
         _api_base() + path, data=data, headers=headers, method=method
     )
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:  # nosec B310 - scheme 已由上方 check_url_components 校验
+        with open_no_redirect(request, timeout=timeout) as response:  # nosec B310 - scheme 已由上方 check_url_components 校验
             return json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode("utf-8", errors="replace")
@@ -115,17 +116,20 @@ def build_server() -> FastMCP:
     @mcp.tool()
     def read_events(match_id: str, after: int = -1) -> dict:
         """Read the event stream from `after` (inclusive cursor). Set after=-1 for the full stream."""
-        return _call(f"/matches/{match_id}/events?after={after}")
+        safe_id = quote(str(match_id), safe="")
+        return _call(f"/matches/{safe_id}/events?{urlencode({'after': after})}")
 
     @mcp.tool()
     def match_recap(match_id: str, lang: str = "en") -> dict:
         """Audited recap: one-line result, per-player stats, highlights, fact-check problems."""
-        return _call(f"/matches/{match_id}/recap?lang={lang}")
+        safe_id = quote(str(match_id), safe="")
+        return _call(f"/matches/{safe_id}/recap?{urlencode({'lang': lang})}")
 
     @mcp.tool()
     def season_standings(season_id: str) -> dict:
         """Season standings, fixtures and rivalry records."""
-        return _call(f"/seasons/{season_id}")
+        safe_id = quote(str(season_id), safe="")
+        return _call(f"/seasons/{safe_id}")
 
     return mcp
 

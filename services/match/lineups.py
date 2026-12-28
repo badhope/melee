@@ -42,12 +42,9 @@ class LineupError(ValueError):
 
 
 def _connect(db_path: str | Path) -> sqlite3.Connection:
-    from .db import connect, ensure_schema
+    from .db import open_schema
 
-    Path(db_path).parent.mkdir(parents=True, exist_ok=True)
-    conn = connect(str(db_path), timeout=10, rows=True)
-    ensure_schema(conn, db_path, SCHEMA, "lineups")
-    return conn
+    return open_schema(db_path, SCHEMA, "lineups")
 
 
 def _normalize_specs(specs: list[dict[str, Any]]) -> list[dict[str, Any]]:

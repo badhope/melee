@@ -42,10 +42,6 @@ WORDS_ZH: list[str] = [
     "太阳", "月亮", "星星", "云朵", "彩虹", "雷雨", "晨雾", "极光", "流星", "潮汐",
     "书页", "油画", "琴弦", "陶罐", "木门", "铁锁", "玻璃", "丝绸", "铜镜", "石碑",
 ]
-# 默认词表：中文，保持既有行为（历史事件、录像、测试都基于它）。
-WORDS: list[str] = WORDS_ZH
-
-
 def word_pool(lang: str = "zh") -> list[str]:
     """按语言取词表；未知语言回退中文（与既有行为一致）。"""
     return WORDS_EN if str(lang).lower().startswith("en") else WORDS_ZH

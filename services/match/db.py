@@ -61,6 +61,26 @@ def reset_schema_cache() -> None:
         _READY.clear()
 
 
+def open_schema(
+    db_path: str | Path,
+    schema: str,
+    scope: str,
+    *,
+    timeout: float = 10.0,
+    rows: bool = True,
+) -> sqlite3.Connection:
+    """Ensure the parent dir + schema and return a ready connection.
+
+    Small feature modules (lineups, stages, venues) all repeated the same
+    mkdir → connect → ensure_schema sequence; keep the lifecycle in db.py.
+    Callers own closing the returned connection.
+    """
+    Path(db_path).parent.mkdir(parents=True, exist_ok=True)
+    conn = connect(str(db_path), timeout=timeout, rows=rows)
+    ensure_schema(conn, db_path, schema, scope)
+    return conn
+
+
 def connect(
     db_path: str | Path,
     *,

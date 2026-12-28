@@ -12,7 +12,6 @@ from typing import Any
 from .engine.base import AppliedEffect
 from .messages import format_message
 
-SHOT_WIDE = "wide"
 SHOT_CLOSE = "close"
 SHOT_THOUGHT = "thought"
 SHOT_REVEAL = "reveal"

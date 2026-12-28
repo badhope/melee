@@ -1,6 +1,7 @@
 // OBS / 直播叠加层：只读事件流，画一张给镜头看的记分牌。
 // 与观战页共用 view.js 的 reducer；不复制一套规则，避免直播和叠加层各说各话。
 import { api, configure, gameMeta } from './api.js'
+import { readStored } from './storage.js'
 import { connectEvents } from './sse.js'
 import { createView, reduce, replayView } from './view.js'
 import { getLang, resolveLang, setLang, t } from './i18n.js'
@@ -11,7 +12,7 @@ setLang(resolveLang())
 configure()
 
 const root = document.getElementById('overlay')
-const matchId = params.get('match') || localStorage.getItem('melee.currentMatch') || ''
+const matchId = params.get('match') || readStored('melee.currentMatch') || ''
 let view = createView()
 let events = []
 let closeStream = null

@@ -28,7 +28,7 @@ class SandboxError(ValueError):
     """A submitted query violated the read-only evaluation sandbox."""
 
 
-def _authorizer(action, arg1, arg2, _db_name, _trigger):  # noqa: ANN001
+def _authorizer(action, _arg1, _arg2, _db_name, _trigger):  # noqa: ANN001
     return sqlite3.SQLITE_OK if action in _ALLOWED_ACTIONS else sqlite3.SQLITE_DENY
 
 

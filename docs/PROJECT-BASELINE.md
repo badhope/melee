@@ -2,7 +2,7 @@
 
 > 这是全团队唯一的信息锚点。基线版本以远程 `main` 已发布的提交为准；工作树里的未提交改动只能标为“进行中”，不能写成已交付。
 >
-> 远端基线：tag `v2.6.0`（全仓质量审计、共享基础原语与成熟依赖替换；发布提交以 tag 为准，精确 hash 以 `git rev-parse v2.6.0` 为准）
+> 远端基线：tag `v2.6.1`（deep-audit fixes: preview isolation, safe storage, outbound redirect rejection and cleanup; release commit follows the tag, exact hash via `git rev-parse v2.6.1`）
 > 基线日期：2026-12-28
 > 维护规则：每次发版同时更新本文件、`CHANGELOG.md` 与 `services/match/version.py`；三处版本必须一致。
 
@@ -11,8 +11,9 @@
 | 项 | 当前值 | 说明 |
 |---|---|---|
 | 产品定位 | AI 原生可视化对抗观赛平台 | 不是模型排行榜，也不是通用评测集；核心是“一场对抗如何发生、为什么发生、教练能否改变它” |
-| 已发布版本 | `2.6.0` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v2.6.0`（由发布流程同步，以远端 tag 为准）。在 2.5.0（本地账号、访客只读）之上：重试/SSE/HTML 判分/列宽折行/密码哈希改用 tenacity、httpx-sse、BeautifulSoup、wcwidth、argon2-cffi（Argon2id，旧 scrypt 登录自动升级）；新增 `model_wire.py`、`engine/seat_game.py`、`evaluation/models.py` 去重去环；删除死代码与未接线云存储空壳，`GET /me` 归位 `auth_routes.py`，前端 `npm run check` 递归覆盖全部 JS。未重打 Windows 二进制，安装包仍未签名 |
-| 工作树状态 | clean | 2.6.0 发布提交后工作树 clean |
+| 已发布版本 | `2.6.1` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v2.6.1`（由发布流程同步，以远端 tag 为准）。在 2.6.0 全仓审计之上：Web Coding 预览 CSP 加 `sandbox allow-scripts`；脚本演示页转义选手/brief 并兜底沙箱 `localStorage`；新增 `storage.js` 安全存储；Webhook/CLI/MCP/doctor 统一 `open_no_redirect` 拒绝重定向；MCP/CLI 标识符百分号编码、CLI 默认导出净化文件名；`db.open_schema` 复用 + 死代码清理；新增回归测试。未重打 Windows 二进制，安装包仍未签名 |
+| 工作树状态 | clean | 2.6.1 发布提交后工作树 clean |
+| 2.6.1 gate | 1602 passed / 1 skipped | Lines 93.19%, branches 86.12%; UI audit Chromium 49/49 (Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 23/0, accessibility 0 problems across 10 pages, web gzip budget 264.8/720 KiB (html 26.9, css 36.7, js 201.2), acceptance 38/0 (35 games), resilience 15/0, frontend 62/62, visual regression 4 shots zero diff, installer template v2.6.1; ruff/bandit/licenses/contract/CVE(1 moderate Pillow GHSA-rr9w-vmjp-9cg9)/Docker/installer passed; ALL GREEN (`/tmp/melee-verify-261.log`) |
 | 2.6.0 gate | 1596 passed / 1 skipped | Lines 93.20%, branches 86.15%; UI audit Chromium 49/49 (Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 23/0, accessibility 0 problems across 10 pages, web gzip budget 264.5/720 KiB (html 26.9, css 36.7, js 200.9), acceptance 38/0 (35 games), resilience 15/0, frontend 60/60, visual regression 4 shots zero diff, installer template v2.6.0; ruff/bandit/licenses/contract/Docker/installer passed; OSV passed on retry (initial 503; 1 moderate Pillow GHSA-rr9w-vmjp-9cg9); ALL GREEN (`/tmp/melee-verify-260.log` + `/tmp/melee-verify-260-rest.log`) |
 | 运行时 | Python 3.12 / FastAPI / SQLite / SSE | 单进程可跑，Windows 安装包与 Linux 服务同一套代码 |
 | 前端 | 零构建静态页 + REST/SSE | `apps/web/` 直接挂服务根路径，无 npm 运行时依赖 |
@@ -60,7 +61,15 @@
 
 ## 2. 已交付功能清单
 
-以远程 `v2.6.0` 为准。
+以远程 `v2.6.1` 为准。
+
+### 2.0.8 Deep-audit follow-up (2.6.1)
+
+- Preview security: Web Coding preview CSP adds `sandbox allow-scripts` in `routes/platform.py`; `wcOpen` adds `noopener noreferrer`; scripted demo pages escape `player`, truncate the raw brief before escaping, remove the dead `palette[0] if False` branch and guard `localStorage` with try/catch.
+- Frontend robustness: new `apps/web/src/storage.js` (`readStored` / `writeStored`) is used by watch, 3D, overlay and Web Coding pages so privacy modes and sandboxed frames fail soft.
+- Outbound security: `outbound.open_no_redirect` rejects 3xx responses; `webhooks.py`, `cli.py`, `mcp_server.py` and `doctor.py` use it to block SSRF redirects to metadata / bearer-token leaks; MCP/CLI percent-encode IDs and query values; CLI default export filenames are sanitized.
+- Dedup/dead code: `db.open_schema` reused in lineups/stages/venues; duplicate idempotency imports consolidated in `routes/matches.py`; removed `_b64e`/`_Ask`/`ASPECTS`/`WORDS`/`SHOT_WIDE`.
+- Tests: `test_deep_audit_261.py` (5 tests) and `apps/web/test/storage.test.mjs` (2 tests); `test_web_coding_arena.py` asserts the preview sandbox CSP.
 
 ### 2.0.7 Repository-wide quality audit (2.6.0)
 

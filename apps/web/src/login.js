@@ -1,4 +1,4 @@
-// Login / register page logic. No email verification is required by design (v2.6.0).
+// Login / register page logic. No email verification is required by design (v2.6.1).
 import { el, request } from './api.js'
 import { safeNext } from './auth.js'
 import { t } from './i18n.js'

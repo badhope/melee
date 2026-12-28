@@ -4,6 +4,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 The full history, including the early 0.x builds, lives in the [Chinese archive](docs/zh-CN/CHANGELOG.md). This file keeps the releases a reader is most likely to care about.
 
+## [2.6.1] — 2026-12-28
+
+### Fixed — Deep-audit follow-up: preview isolation, generated HTML, outbound redirects
+
+- **Web Coding preview isolation:** preview responses now send `Content-Security-Policy: sandbox allow-scripts`, so opening a model-authored page directly in a new tab (`Open in new tab`) cannot run it on the app origin; `wcOpen` also carries `rel="noopener noreferrer"`. Generated scripted demo pages escape player IDs in the title/footer, truncate the raw brief before escaping, remove a dead palette ternary, and guard `localStorage` so adding notes works inside sandboxed previews (where storage access throws).
+- **Safe frontend storage:** new `apps/web/src/storage.js` (`readStored` / `writeStored`) makes localStorage access fail soft in privacy modes, sandboxed frames and missing-storage environments; watch, 3D arena, overlay and Web Coding pages use it.
+- **Outbound redirect hardening:** `outbound.open_no_redirect` rejects 3xx responses; webhooks, CLI requests, MCP server requests and doctor probes use it, so an SSRF-approved endpoint cannot redirect to cloud metadata or leak bearer tokens. MCP and CLI percent-encode match/season IDs and query values; CLI default export filenames sanitize path separators.
+- **Cleanup & deduplication:** added `db.open_schema` and reused it in `lineups`, `stages`, `venues`; consolidated duplicate idempotency imports in `routes/matches.py`; removed dead `_b64e`, `_Ask`, `ASPECTS`, `WORDS`, `SHOT_WIDE`.
+- **Tests:** new `test_deep_audit_261.py` (5 tests) and `apps/web/test/storage.test.mjs` (2 tests); Web Coding preview test asserts the sandbox CSP. Full gates green. No Windows binary was rebuilt.
+
 ## [2.6.0] — 2026-12-28
 
 ### Changed — Repository-wide quality audit, shared primitives and modern dependencies

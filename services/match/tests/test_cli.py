@@ -252,13 +252,15 @@ def test_cli_token_is_sent_as_bearer(live_server, capsys):
         captured["lang"] = request.headers.get("Accept-language")
         return FakeResponse()
 
-    original = cli_module.urllib.request.urlopen
-    cli_module.urllib.request.urlopen = fake_urlopen
+    from services.match import outbound as outbound_mod
+
+    original = outbound_mod.open_no_redirect
+    outbound_mod.open_no_redirect = fake_urlopen
     try:
         status, body = cli_module._request(
             live_server, "/quota", token="secret-token", lang="zh")
     finally:
-        cli_module.urllib.request.urlopen = original
+        outbound_mod.open_no_redirect = original
     assert status == 200 and body == {"ok": True}
     assert captured["auth"] == "Bearer secret-token"
     assert captured["lang"] == "zh"

@@ -4,6 +4,16 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [2.6.1] — 2026-12-28
+
+### 修复 — 深挖审计跟进：预览隔离、生成页转义、出站重定向
+
+- **Web Coding 预览隔离**：预览响应新增 `Content-Security-Policy: sandbox allow-scripts`，即使在新标签页直接打开模型生成的页面（「Open in tab」）也不能以应用同源身份运行；`wcOpen` 同时加上 `rel="noopener noreferrer"`。脚本演示页对标题/页脚的选手 ID 做转义、先截断原始 brief 再做 HTML 转义、移除无效的调色板三元表达式，并给 `localStorage` 加 try/catch，避免沙箱预览中点击 Add/Enter 因存储被禁而中断渲染。
+- **前端安全存储**：新增 `apps/web/src/storage.js`（`readStored` / `writeStored`），在隐私模式、沙箱 iframe 或 storage 不可用时静默降级；观战、3D 赛场、叠加层与 Web Coding 页接入。
+- **出站重定向加固**：`outbound.open_no_redirect` 拒绝 3xx 响应；Webhook、CLI 请求、MCP 服务与 doctor 探测统一使用，避免通过 SSRF 校验的地址重定向到云元数据或把 Bearer Token 带到其它主机。MCP 与 CLI 对比赛/赛季 ID 和查询参数做百分号编码，CLI 默认导出文件名净化路径分隔符。
+- **清理与去重**：新增 `db.open_schema` 并在 `lineups`、`stages`、`venues` 复用；合并 `routes/matches.py` 重复的 idempotency 导入；删除死代码 `_b64e`、`_Ask`、`ASPECTS`、`WORDS`、`SHOT_WIDE`。
+- **测试**：新增 `test_deep_audit_261.py`（5 项）与 `apps/web/test/storage.test.mjs`（2 项）；Web Coding 预览测试断言 sandbox CSP。全量门禁通过。未重打 Windows 二进制。
+
 ## [2.6.0] — 2026-12-28
 
 ### 变更 — 全仓质量审计、共享基础原语与成熟依赖替换

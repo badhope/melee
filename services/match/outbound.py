@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import ipaddress
 import socket
+import urllib.error
+import urllib.request
 from urllib.parse import urlsplit
 
 # 云厂商元数据地址：即使放开私有网段也必须拒绝
@@ -40,6 +42,26 @@ _ULA = ipaddress.ip_network("fc00::/7")
 
 class OutboundAddressError(ValueError):
     """Base URL 指向了不允许的地址。"""
+
+
+class _RejectRedirects(urllib.request.HTTPRedirectHandler):
+    """Never follow an outbound redirect.
+
+    urllib follows 3xx by default, so a URL that passed the initial SSRF check
+    could bounce to a metadata/internal address (or leak a bearer token to
+    another host). Webhooks, CLI, MCP and probes all fail closed instead.
+    """
+
+    def redirect_request(self, req, fp, code, _msg, headers, _newurl):  # noqa: ANN001
+        raise urllib.error.HTTPError(req.full_url, code, "redirects are disabled", headers, fp)
+
+
+_NO_REDIRECT_OPENER = urllib.request.build_opener(_RejectRedirects)
+
+
+def open_no_redirect(request: urllib.request.Request, *, timeout: float):
+    """urlopen-compatible helper that rejects 3xx responses instead of following them."""
+    return _NO_REDIRECT_OPENER.open(request, timeout=timeout)
 
 
 def _allow_private() -> bool:

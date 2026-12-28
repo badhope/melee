@@ -94,6 +94,7 @@ def test_live_web_coding_match_replays_previews_and_report(client):
     assert preview.status_code == 200
     assert preview.text.lstrip().lower().startswith("<!doctype html>")
     csp = preview.headers["content-security-policy"]
+    assert "sandbox allow-scripts" in csp
     assert "default-src 'none'" in csp and "connect-src 'none'" in csp and "script-src 'unsafe-inline'" in csp
     assert preview.headers["x-frame-options"] == "SAMEORIGIN"
     missing = client.get(f"/matches/{match_id}/preview/Model Z")

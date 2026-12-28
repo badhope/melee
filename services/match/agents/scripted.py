@@ -635,7 +635,10 @@ def _wc_escape(text: Any) -> str:
 def _web_coding_document(prompt: dict[str, Any], player: str, variant: int) -> str:
     """Deterministic self-contained demo page for offline Web Coding Arena matches."""
     title = _wc_escape(prompt.get("title") or "Web Coding Arena")
-    brief = _wc_escape(prompt.get("brief") or "")
+    brief_raw = str(prompt.get("brief") or "")
+    brief = _wc_escape(brief_raw)
+    brief_short = _wc_escape(brief_raw[:70])
+    player_html = _wc_escape(player)
     requirements = list(prompt.get("requirements") or [])
     keywords = [str(word) for word in (prompt.get("keywords") or [])][:8]
     lang = "en" if prompt.get("lang") == "en" else "zh"
@@ -647,7 +650,7 @@ def _web_coding_document(prompt: dict[str, Any], player: str, variant: int) -> s
     bg, accent, accent2, style_name = palette
     cards = "".join(
         f'<article class="card" data-index="{index}"><span class="num">0{index + 1}</span>'
-        f"<h3>{_wc_escape(item)}</h3><p>{brief[:70]}</p></article>"
+        f"<h3>{_wc_escape(item)}</h3><p>{brief_short}</p></article>"
         for index, item in enumerate(requirements[:4])
     ) or '<article class="card"><h3>Deliverable</h3><p>Single-file experience.</p></article>'
     tags = "".join(f'<span class="tag">{_wc_escape(word)}</span>' for word in keywords)
@@ -661,9 +664,9 @@ def _web_coding_document(prompt: dict[str, Any], player: str, variant: int) -> s
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>{title} · {player}</title>
+<title>{title} · {player_html}</title>
 <style>
-:root{{--bg:{bg};--ink:{palette[0] if False else ("#f4f7fb" if variant % 3 == 0 else "#141414")};--dim:{"#9fb3c8" if variant % 3 == 0 else "#555555"};--accent:{accent};--accent2:{accent2};--panel:{"rgba(255,255,255,.08)" if variant % 3 == 0 else "#ffffff"};--line:{"rgba(255,255,255,.16)" if variant % 3 == 0 else "#d8d2c4"};--radius:20px}}
+:root{{--bg:{bg};--ink:{"#f4f7fb" if variant % 3 == 0 else "#141414"};--dim:{"#9fb3c8" if variant % 3 == 0 else "#555555"};--accent:{accent};--accent2:{accent2};--panel:{"rgba(255,255,255,.08)" if variant % 3 == 0 else "#ffffff"};--line:{"rgba(255,255,255,.16)" if variant % 3 == 0 else "#d8d2c4"};--radius:20px}}
 *{{box-sizing:border-box}} html{{scroll-behavior:smooth}}
 body{{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"PingFang SC",sans-serif;line-height:1.6}}
 {style_extra}
@@ -697,7 +700,7 @@ footer{{border-top:1px solid var(--line);padding:22px 24px;color:var(--dim);font
 <section class="panel" id="lab" aria-label="Quick input"><label for="noteInput">Note</label><input id="noteInput" placeholder="Type and press Enter" autocomplete="off"><button class="btn" id="addBtn" type="button">Add</button><button class="btn" id="filterBtn" type="button" aria-pressed="false">Filter</button><p class="status" id="statusText" aria-live="polite">Ready</p><ul id="noteList"></ul></section>
 <div class="tags" aria-label="Keywords">{tags}</div>
 </main>
-<footer id="footer"><span>{player} · Web Coding Arena</span><span>Single-file · responsive · accessible</span></footer>
+<footer id="footer"><span>{player_html} · Web Coding Arena</span><span>Single-file · responsive · accessible</span></footer>
 <script>
 (() => {{
   const root = document.documentElement;
@@ -713,7 +716,7 @@ footer{{border-top:1px solid var(--line);padding:22px 24px;color:var(--dim);font
   function addNote() {{
     const value = input.value.trim();
     if (!value) return;
-    notes.push(value); input.value = ''; localStorage.setItem('webcoding-note', value); render();
+    notes.push(value); input.value = ''; try {{ localStorage.setItem('webcoding-note', value); }} catch (error) {{ /* sandboxed previews have no storage */ }} render();
   }}
   document.getElementById('addBtn').addEventListener('click', addNote);
   input.addEventListener('keydown', (event) => {{ if (event.key === 'Enter') addNote(); }});
