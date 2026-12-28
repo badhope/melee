@@ -62,7 +62,7 @@ def normalize(license_text: str) -> str:
         return "MIT" if upper != "MIT-CMU" else "MIT-CMU"
     if upper in {"BSD", "BSD LICENSE", "BSD-3-CLAUSE", "BSD 3-CLAUSE"}:
         return "BSD-3-Clause"
-    if upper in {"APACHE 2", "APACHE-2.0", "APACHE SOFTWARE LICENSE"}:
+    if upper in {"APACHE 2", "APACHE 2.0", "APACHE-2.0", "APACHE SOFTWARE LICENSE"}:
         return "Apache-2.0"
     if upper.startswith("APACHE LICENSE") or upper.startswith("APACHE SOFTWARE LICENSE"):
         return "Apache-2.0"

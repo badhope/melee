@@ -10,21 +10,34 @@ The engine produces facts, the event log keeps them, and every surface recompute
 
 ```
 apps/web                 zero-build ES modules
-  index / watch / season / recap / director / admin
+  index / watch / arena3d / eval / season / recap / director / admin / login
   view.js: reduce(event) → view, shared by live and replay
+  arena3d*.js: scene/physics/textures/quality · eval.js: studio + board
         │ SSE / REST                     │ PNG
-api.py + routes/          matches · season · media · director · share · system
-                          auth · quota · rate limit · CORS/CSP · metrics
+api.py + routes/          matches · season · media · director · share · eval · platform
+                          auth_routes · system · quota · rate limit · CORS/CSP · metrics
         │
-runner / worker / season / control          narrator · director · recap · render · card
-        │                                   (derived layer: never writes facts)
-services/match/engine/    twenty_questions · codenames · textarena_adapter · connect_four
-                          Game: init / observe / public_state / current_player / legal_moves / apply
+runner / worker / season / control          narrator · director · recap · render · card · archive
+live_episode / portable                     (derived layer: never writes facts)
+        │
+services/match/engine/    35 games behind one Game protocol
+                          built-in: twenty_questions · codenames · connect_four · dots_and_boxes
+                          five_in_a_row · nine_mens_morris · tak · clobber · coup · web_coding
+                          plus the TextArena-backed benchmark arenas; seat_game.py shares
+                          seat lookup / forfeit / terminal-state helpers across engines
+agents/llm · evaluation/  model_wire.py (OpenAI / Anthropic / Gemini wire format)
+                          evaluation/models.py · catalog.py · tasks_v2.py · environments.py · client.py · store.py
         │
 eventlog.py (SQLite append-only) · workqueue.py (leases) · broadcast.py (memory/Redis)
 db.py (one SQLite factory) · language.py · clock.py · teams.py · font.py
-auth.py · secrets.py · outbound.py · ratelimit.py
+accounts.py (argon2id + sessions) · auth.py · secrets.py · outbound.py · ratelimit.py
+storage.py (local/shared-volume atomic media; no cloud SDK required)
 ```
+
+`agents/llm.py` (live players) and `evaluation/client.py` (benchmark runner) both use
+`model_wire.py` for protocol request/response translation, while keeping their own
+business rules (streaming, budgets, scoring). `bounded retries` use `tenacity`; SSE parsing
+uses `httpx-sse`; HTML scoring uses BeautifulSoup; display-width wrapping uses `wcwidth`.
 
 Dependencies point downward only. The engine does not import the log; the domain layer does not import HTTP. `api.py` is a composition root: middleware, lifespan, mounting. Endpoints live in `routes/*.py`, and `test_architecture.py` freezes the public route list so a refactor cannot silently change the API.
 
@@ -42,9 +55,26 @@ Dependencies point downward only. The engine does not import the log; the domain
 
 ## Key mechanisms
 
+**Media writes are atomic and local-first.** `storage.py` writes to a local directory or a
+shared volume (`MELEE_SHARED_MEDIA_DIR`) via temp-file + atomic replace. Object-storage SDKs
+are intentional non-goals for the self-hosted core (`scripts/verify_dockerfile.py` does not
+require boto3); deployments that need object storage can mount a shared volume.
+
 **Writes go through a queue.** `POST /matches` validates and enqueues. A worker takes a lease with a conditional `UPDATE` and renews it every `lease/3`. Single-node runs default to an inline worker: the API process consumes its own queue, so it works out of the box. If a lease is not renewed, a second replica may rerun a five-minute match and emit a second `match.ended`; the regression is covered by `test_workqueue.py`.
 
 **Tracing follows the job, not the process.** With `MELEE_TRACING=otlp`, FastAPI creates a server span and the queue stores its W3C `traceparent` in `jobs.trace_parent` (migration 6), not in the task payload. Any worker that claims the job — in-process or a separate process — restores that parent context, emits `melee.job.process`, then `melee.match.play`, one `melee.match.turn` per turn and `melee.agent.act` per model call. The HTTP response exposes `X-Trace-Id`; `/jobs/{jobId}` exposes the same id. With tracing off, every span helper is a no-op and the column stays `NULL`.
+
+**Accounts are local and least-privilege.** In `MELEE_AUTH=account` mode, passwords are
+hashed with Argon2id; legacy v2.5.0 scrypt hashes still verify once and are upgraded on
+successful login. Sessions are random 256-bit tokens stored only as SHA-256 digests in SQLite
+and delivered in an `HttpOnly`, `SameSite=Lax` cookie. Guests get the `anonymous` role with
+`read` only; every write/operator route requires a signed-in account or an API token.
+
+**Evaluation is a separate, auditable subsystem.** `eval-v2` tasks live in
+`evaluation/tasks_v2.py` with per-model BYOK encrypted keys (`eval_models`), queued runs
+(`eval_runs`) and per-task results (`eval_results`). Scoring is deterministic and runs in the
+worker; public leaderboard aggregation includes repeat-run mean, sample σ, 95% t-interval and
+pass rate. Model calls share `model_wire.py` with live agents but never write match facts.
 
 **Crash recovery replays first.** On retry the worker calls `rehydrate()`: unfinished state resumes; finished state missing `match.ended` gets `ensure_terminal()` and an `ended_at`. The old implementation skipped `finished` matches and left them “live” forever.
 
@@ -70,8 +100,9 @@ Dependencies point downward only. The engine does not import the log; the domain
 | SQLite, not Postgres | Zero-dependency self-hosting; WAL handles API + worker + director writes | Multi-replica needs shared storage |
 | Zero-build frontend | Player state is events plus a cursor; a reducer is enough. Looks come from typography and pacing, not a component tree | Complex forms get wordy |
 | lit-html, not React | 8 KB, auto-escaping templates, no build | Smaller ecosystem |
-| Built-in Twenty Questions and Codenames | Rules are the product; TextArena's Codenames needs NLTK corpora and is not offline | Only two built-in games |
+| Built-in rules + benchmark arenas | Rules are the product; classic puzzles, hidden-role games and Web Coding Arena ship offline, while TextArena covers mature benchmark rules | Built-in engines need maintenance; TextArena is an optional dependency |
 | TextArena adapter | Mature deterministic rules; no need to rebuild them | Bound to upstream observation format |
+| Shared `model_wire` + `tenacity` + `httpx-sse` + `beautifulsoup4` + `wcwidth` + `argon2-cffi` | One protocol implementation, proven retry/SSE/HTML/width primitives, modern password hashing | More pinned dependencies (all recorded in `NOTICE`) |
 | No Kafka | Append-only plus `seq` is the product contract; SQLite is the most controllable writer | Single-node ceiling |
 
 ## Frontend
@@ -79,17 +110,26 @@ Dependencies point downward only. The engine does not import the log; the domain
 ```
 index.html      hero, live strip, archive, game catalogue, stats
 watch.html      1600×900 stage, side panels, timeline, controls, theater mode
+arena3d.html    3D arena scenes, textures, physics, quality presets
+eval.html       BYOK eval studio and public leaderboard
+login.html      sign-in / register
 season.html     standings, fixtures, rivalries, create/advance
 recap.html      one-liner, numbers, moments, player stats, highlights
 director.html   match picker, shots, cuts, live events
 src/
   api.js        REST client, formatting, game metadata
-  nav.js        shared top bar and footer
+  nav.js        shared top bar, account menu, footer
   paint.js      clears static placeholders before first paint, then lit-html
   view.js       events → view, shared by live and replay
   sse.js        EventSource wrapper with ticket exchange and cursor resume
+  auth.js       signed-in identity, guest read-only gating, login redirects
+  eval.js       eval studio, run polling, leaderboard comparison/sorting
+  arena3d*.js   scene models, textures, physics, quality and renderer
   watch/        player.js (state machine), render.js (state → DOM), timeline.js (pure functions)
 ```
+
+`npm run check` syntax-checks every `.js` under `apps/web/src` recursively (including
+subdirectories), matching the gate in `scripts/verify_all.sh`.
 
 `main.js` only wires the page: data through `api.js`, stream through `sse.js`, “which event” through `player.js`, “what it looks like” through `render.js`, “where the cursor lands” through `timeline.js`.
 
@@ -98,7 +138,8 @@ The timeline maps events to real time (`at`), not to sequence numbers. In Twenty
 ## Data model
 
 ```sql
-matches(match_id PK, game, seed, players JSON, created_at, ended_at)
+matches(match_id PK, game, seed, players JSON, created_at, ended_at,
+        source, source_id, played_at)   -- source/source_id identify live/imported matches
 events(match_id, seq, type, player, at, payload JSON, PK(match_id, seq))
 jobs(job_id PK, kind, payload JSON, status, attempts, max_attempts,
      lease_owner, lease_until, last_error, created_at, updated_at)
@@ -108,6 +149,16 @@ fixtures(season_id, round, match_id, player_a, player_b, scheduled_at,
          PK(season_id, round, player_a, player_b))
 results(season_id, match_id PK, player_a, player_b, winner, reason)
 quotas(token_name, day, matches, renders, PK(token_name, day))
+users(user_id PK, username, username_norm UNIQUE, email, email_norm UNIQUE,
+      password_hash, role, created_at, updated_at)
+sessions(session_id PK, user_id, token_hash UNIQUE, created_at, expires_at,
+         last_seen_at, revoked_at)
+eval_models(model_id PK, owner, name, base_url, provider, model, protocol,
+            api_key_enc, key_fingerprint, ...)
+eval_runs(run_id PK, owner, model_id, tracks, profile, seed, suite_version, status, ...)
+eval_results(run_id, task_id, track, status, score, passed, ...)
+lineups / lineup_heads / match_lineups / stage_packs / venues / venue_tables
+coach_messages / webhook_deliveries / idempotency / season_locks
 ```
 
 `seasons.game` and `seasons.status` were added later; `season.py::_migrate()` checks `PRAGMA table_info` and runs `ALTER TABLE`, so an old database upgrades without breaking.

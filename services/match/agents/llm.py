@@ -12,25 +12,23 @@ import json
 import re
 import time
 from dataclasses import dataclass, field
-from typing import Any, Iterable
+from typing import Any
 
 import httpx
+from httpx_sse import connect_sse
 
 from ..engine.base import Move
+from ..model_wire import (
+    WireReply,
+    anthropic_request,
+    decode_anthropic,
+    decode_gemini,
+    gemini_request,
+    openai_request,
+)
 from .base import AgentOutput, ThoughtSink, redact_sensitive_text
 from .errors import stream_failure
 from .retry import retry_for
-
-ACTION_SCHEMA: dict[str, Any] = {
-    "type": "object",
-    "required": ["kind", "value"],
-    "additionalProperties": False,
-    "properties": {
-        "kind": {"type": "string", "enum": ["ask", "guess"]},
-        "value": {"type": "string"},
-        "thought": {"type": "string"},
-    },
-}
 
 
 @dataclass
@@ -226,12 +224,12 @@ class LLMAgent:
         on_thought: ThoughtSink | None = None,
     ) -> AgentOutput:
         messages = self.build_messages(observation, legal)
-        payload: dict[str, Any] = {
-            "model": self.config.model,
-            "messages": messages,
-            "temperature": self.config.temperature,
-            "max_tokens": self.config.max_tokens,
-        }
+        payload: dict[str, Any] = openai_request(
+            model=self.config.model,
+            messages=messages,
+            max_tokens=self.config.max_tokens,
+            temperature=self.config.temperature,
+        )
         # 可选采样参数：不填不下发，端点走它自己的默认值。
         if self.config.top_p is not None:
             payload["top_p"] = self.config.top_p
@@ -415,18 +413,22 @@ class LLMAgent:
         def send() -> tuple[str | None, str | None]:
             content.clear()
             try:
-                with self._client.stream(
+                # httpx-sse 负责完整 SSE 语义（多行 data、注释、CRLF、空行分帧），
+                # 不再用 startswith("data: ") 的逐行手写解析器。
+                with connect_sse(
+                    self._client,
                     "POST",
                     f"{self.config.base_url.rstrip('/')}/chat/completions",
                     headers={"Authorization": f"Bearer {self.config.api_key}"},
                     json=payload,
-                ) as response:
+                ) as event_source:
+                    response = event_source.response
                     if response.is_error:
                         # 流式响应默认未读正文；不先 read()，http_failure 访问
                         # response.text 会抛 ResponseNotRead，盖掉真正的状态码。
                         response.read()
                     response.raise_for_status()
-                    buffer = self._consume_stream(response.iter_lines(), content, on_thought)
+                    buffer = self._consume_stream(event_source, content, on_thought)
             except httpx.HTTPStatusError:
                 # 交给 with_retry 判定 429/5xx 是否可重试，前缀 `[http-...]`。
                 raise
@@ -462,13 +464,13 @@ class LLMAgent:
             usage={"requests": 1, "tokensUsedTotal": self.tokens_used},
         )
 
-    def _consume_stream(self, lines: Iterable[str], content: list[str], on_thought: ThoughtSink) -> str:
-        """消费 SSE 行，返回还没凑够一块的思考尾巴。"""
+    def _consume_stream(self, event_source: Any, content: list[str], on_thought: ThoughtSink) -> str:
+        """消费 SSE 事件流，返回还没凑够一块的思考尾巴。"""
         buffer = ""
-        for line in lines:
-            if not line or not line.startswith("data: "):
+        for sse in event_source.iter_sse():
+            data = (sse.data or "").strip()
+            if not data:
                 continue
-            data = line[6:].strip()
             if data == "[DONE]":
                 break
             reasoning, text = _delta_of(data)
@@ -520,87 +522,40 @@ def _int_or_none(value: Any) -> int:
 
 
 def _anthropic_request(config: "LLMConfig", messages: list[dict[str, str]]) -> dict[str, Any]:
-    """OpenAI messages → Anthropic /v1/messages 请求体。"""
-    system_parts = [m["content"] for m in messages if m["role"] == "system"]
-    turns = [
-        {"role": m["role"], "content": m["content"]}
-        for m in messages
-        if m["role"] in ("user", "assistant")
-    ]
-    body: dict[str, Any] = {
-        "model": config.model,
-        "max_tokens": config.max_tokens,
-        "messages": turns or [{"role": "user", "content": ""}],
-    }
-    if system_parts:
-        body["system"] = "\n\n".join(system_parts)
-    body["temperature"] = config.temperature
-    if config.top_p is not None:
-        body["top_p"] = config.top_p
-    if config.stop:
-        body["stop_sequences"] = list(config.stop)
-    return body
+    """OpenAI messages → Anthropic /v1/messages 请求体（委托共享协议层）。"""
+    return anthropic_request(
+        model=config.model,
+        messages=messages,
+        max_tokens=config.max_tokens,
+        temperature=config.temperature,
+        top_p=config.top_p,
+        stop=config.stop or None,
+    )
 
 
 def _gemini_request(config: "LLMConfig", messages: list[dict[str, str]]) -> dict[str, Any]:
-    """OpenAI messages → Gemini :generateContent 请求体。"""
-    system_parts = [m["content"] for m in messages if m["role"] == "system"]
-    contents = [
-        {"role": "model" if m["role"] == "assistant" else "user", "parts": [{"text": m["content"]}]}
-        for m in messages
-        if m["role"] in ("user", "assistant")
-    ]
-    generation: dict[str, Any] = {
-        "temperature": config.temperature,
-        "maxOutputTokens": config.max_tokens,
-    }
-    if config.top_p is not None:
-        generation["topP"] = config.top_p
-    if config.stop:
-        generation["stopSequences"] = list(config.stop)
-    body: dict[str, Any] = {"contents": contents or [{"role": "user", "parts": [{"text": ""}]}]}
-    if system_parts:
-        body["systemInstruction"] = {"parts": [{"text": "\n\n".join(system_parts)}]}
-    body["generationConfig"] = generation
-    return body
+    """OpenAI messages → Gemini :generateContent 请求体（委托共享协议层）。"""
+    return gemini_request(
+        model=config.model,
+        messages=messages,
+        max_tokens=config.max_tokens,
+        temperature=config.temperature,
+        top_p=config.top_p,
+        stop=config.stop or None,
+    )
 
 
 def _native_content(protocol: str, body: dict[str, Any]) -> tuple[str, str, dict[str, Any]]:
-    """从原生协议响应里取（正文, 思考, 用量快照）。解析不出来就返回空。"""
+    """从原生协议响应里取（正文, 思考, 用量快照）；解析不出来就返回空。"""
+    reply: WireReply = decode_anthropic(body) if protocol == "anthropic" else decode_gemini(body)
     usage: dict[str, Any] = {"requests": 1}
-    if protocol == "anthropic":
-        blocks = body.get("content") or []
-        text = "".join(
-            block.get("text", "") for block in blocks if isinstance(block, dict) and block.get("type") == "text"
-        )
-        thinking = "".join(
-            block.get("thinking", "")
-            for block in blocks
-            if isinstance(block, dict) and block.get("type") == "thinking"
-        )
-        block_usage = body.get("usage") or {}
-        for key, source in (("prompt_tokens", "input_tokens"), ("completion_tokens", "output_tokens")):
-            value = block_usage.get(source)
-            if isinstance(value, (int, float)) and value >= 0:
-                usage[key] = int(value)
-        if usage.get("prompt_tokens") is not None and usage.get("completion_tokens") is not None:
-            usage["total_tokens"] = usage["prompt_tokens"] + usage["completion_tokens"]
-        return text, thinking.strip(), usage
-    # gemini
-    candidates = body.get("candidates") or [{}]
-    parts = (candidates[0].get("content") or {}).get("parts") or []
-    text = "".join(part.get("text", "") for part in parts if isinstance(part, dict))
-    thought = "".join(
-        part.get("text", "") for part in parts if isinstance(part, dict) and part.get("thought")
-    )
-    meta = body.get("usageMetadata") or {}
-    for key, source in (("prompt_tokens", "promptTokenCount"), ("completion_tokens", "candidatesTokenCount")):
-        value = meta.get(source)
-        if isinstance(value, (int, float)) and value >= 0:
-            usage[key] = int(value)
-    if usage.get("prompt_tokens") is not None and usage.get("completion_tokens") is not None:
-        usage["total_tokens"] = usage["prompt_tokens"] + usage["completion_tokens"]
-    return text, thought.strip(), usage
+    if reply.input_tokens is not None:
+        usage["prompt_tokens"] = reply.input_tokens
+    if reply.output_tokens is not None:
+        usage["completion_tokens"] = reply.output_tokens
+    if reply.total_tokens is not None:
+        usage["total_tokens"] = reply.total_tokens
+    return reply.text, reply.thinking, usage
 
 
 def _apply_system_prompt(default_system: str, custom: str) -> str:

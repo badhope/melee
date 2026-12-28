@@ -244,8 +244,3 @@ def build_agents(
         if spec.delayMs:
             agents[spec.id] = PacedAgent(agents[spec.id], spec.delayMs)
     return agents
-
-
-def build_agents_from_specs(specs: list[PlayerSpec]) -> dict[str, Any]:
-    """别名，供 worker 使用；语义与 build_agents 完全一致。"""
-    return build_agents(specs)

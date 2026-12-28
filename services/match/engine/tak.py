@@ -23,6 +23,8 @@ import copy
 from typing import Any
 
 from .base import AppliedEffect, Move, MoveResult, PlayerId, ensure_turn, legal_result
+from .seat_game import SeatGameMixin
+from .seat_game import opponent_name as _opponent_name
 
 BOARD_SIZE = 4
 STONES = 15
@@ -55,12 +57,8 @@ def _compositions(total: int, parts: int) -> list[tuple[int, ...]]:
     return out
 
 
-def _seat_player(state: dict[str, Any], seat: int) -> str:
-    return state["seats"][seat]
 
 
-def _opponent_name(state: dict[str, Any], player: PlayerId) -> str:
-    return next((p for p in state["players"] if p != player), player)
 
 
 def _top_owner(piece: str) -> int:
@@ -256,7 +254,7 @@ def _canonical(kind: str, args: tuple[Any, ...]) -> str:
     return f"[move {sr} {sc} {direction} {' '.join(str(n) for n in counts)}]"
 
 
-class Tak:
+class Tak(SeatGameMixin):
     game_id = "tak"
     player_range = (2, 2)
     max_turns = MAX_PLIES
@@ -291,18 +289,12 @@ class Tak:
 
     # ---- 查询 ----
 
-    def current_player(self, state: dict[str, Any]) -> PlayerId | None:
-        if state["finished"]:
-            return None
-        return _seat_player(state, state["currentSeat"])
 
     def legal_moves(self, state: dict[str, Any], player: PlayerId) -> list[str]:
         if state["finished"] or player != self.current_player(state):
             return []
         return _legal_for_state(state)
 
-    def _seat_of(self, state: dict[str, Any], player: PlayerId) -> int:
-        return state["seats"].index(player)
 
     def observe(self, state: dict[str, Any], player: PlayerId) -> dict[str, Any]:
         if player not in state["players"]:
@@ -354,22 +346,9 @@ class Tak:
 
     # ---- 动作 ----
 
-    def _forfeit(self, state: dict[str, Any], player: PlayerId) -> MoveResult:
-        next_state = copy.deepcopy(state)
-        seat = self._seat_of(state, player)
-        next_state["finished"] = True
-        next_state["winnerSeat"] = 1 - seat
-        next_state["winner"] = _seat_player(state, 1 - seat)
-        next_state["endReason"] = "弃权"
-        return legal_result(
-            self.public_state, next_state, [AppliedEffect(kind="forfeit", detail={"by": player})]
-        )
 
     def _finish_winner(self, state: dict[str, Any], winner_seat: int, reason: str, road: list[list[int]] | None = None) -> None:
-        state["finished"] = True
-        state["winnerSeat"] = winner_seat
-        state["winner"] = _seat_player(state, winner_seat)
-        state["endReason"] = reason
+        super()._finish_winner(state, winner_seat, reason)
         if road is not None:
             state["winningRoad"] = [list(cell) for cell in road]
 

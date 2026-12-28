@@ -18,7 +18,6 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from .db import connect
 from .episode import Episode, build_export, parse_episode
 from .eventlog import EventLog, read_match
 from .portable import import_match
@@ -39,29 +38,10 @@ def _lock_for(match_id: str) -> threading.Lock:
 
 
 def find_live_match(db_path: str | Path, source: str, source_id: str) -> str | None:
-    if not source_id:
-        return None
-    from .archive import SCHEMA as ARCHIVE_SCHEMA
-    from .db import ensure_schema
-    from .eventlog import SCHEMA as EVENT_SCHEMA
-    from .migrations import migrate
+    """按 (source, source_id) 查实时桥建出的场次（委托 archive 统一查询）。"""
+    from .archive import find_by_source
 
-    conn = connect(str(db_path), timeout=30.0)
-    try:
-        ensure_schema(conn, str(db_path), EVENT_SCHEMA, "eventlog")
-        ensure_schema(conn, str(db_path), ARCHIVE_SCHEMA, "archive")
-        migrate(conn)
-        row = conn.execute(
-            "SELECT match_id FROM matches WHERE source = ? AND source_id = ? LIMIT 1",
-            (source, source_id),
-        ).fetchone()
-        return str(row[0]) if row else None
-    finally:
-        conn.close()
-
-
-def _event_count(db_path: str | Path, match_id: str) -> int:
-    return len(read_match(db_path, match_id))
+    return find_by_source(db_path, source, source_id)
 
 
 def ingest_live_episode(

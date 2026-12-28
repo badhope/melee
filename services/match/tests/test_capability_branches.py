@@ -211,11 +211,15 @@ class TestNativeProtocolBodies:
 
     def test_native_content_gemini_usage(self):
         text, thought, usage = _native_content("gemini", {
-            "candidates": [{"content": {"parts": [{"text": "答案", "thought": True}]}}],
+            "candidates": [{"content": {"parts": [
+                {"text": "推理", "thought": True},
+                {"text": "答案"},
+            ]}}],
             "usageMetadata": {"promptTokenCount": 7, "candidatesTokenCount": 3},
         })
+        # Gemini thought=True 的分片只进思考，不能混进最终正文。
         assert text == "答案"
-        assert thought == "答案"
+        assert thought == "推理"
         assert usage["total_tokens"] == 10
 
     def test_native_content_missing_usage_fields(self):

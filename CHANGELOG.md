@@ -4,6 +4,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 The full history, including the early 0.x builds, lives in the [Chinese archive](docs/zh-CN/CHANGELOG.md). This file keeps the releases a reader is most likely to care about.
 
+## [2.6.0] — 2026-12-28
+
+### Changed — Repository-wide quality audit, shared primitives and modern dependencies
+
+- **Mature libraries replace hand-rolled code:** bounded retries in live agents and the evaluation client now use `tenacity`; SSE parsing uses `httpx-sse`; HTML title extraction and DOM scoring use BeautifulSoup; display-width folding uses `wcwidth`; passwords use Argon2id (`argon2-cffi`) with one-time verification and automatic upgrade for legacy v2.5.0 `scrypt` hashes on successful login. All new packages are pinned in `requirements.txt` and recorded in `NOTICE`.
+- **Shared internals / less duplication:** new `model_wire.py` unifies OpenAI/Anthropic/Gemini request/response decoding and fixes Gemini `thought` fragments leaking into final text; new `engine/seat_game.py` centralises seat lookup, forfeit and terminal-state handling for six seat-based engines; new `evaluation/models.py` breaks the `catalog ↔ tasks_v2` import cycle; `_FlagEnv` shares flag evaluation in crypto challenge environments; `archive.find_by_source` is the single source-id lookup used by the live bridge and import paths; `routes/auth_routes.py` now owns `GET /me`; dead helpers and the unused cloud-storage stub were removed (`storage.py` is documented local/shared-volume atomic media only).
+- **Frontend & tooling:** `npm run check` now syntax-checks every `.js` under `apps/web/src` recursively; docs and comments updated for 2.6.0.
+- **Tests & docs:** new `test_audit_v260.py` (7 tests) covers legacy hash upgrade, all three wire protocols, DOM title parsing, `wcwidth` combining marks, `find_by_source` delegates and shared forfeit behavior. Architecture docs (EN/ZH), project baseline, roadmap, status and changelogs updated. Full gates green. No Windows binary was rebuilt; the installer remains unsigned.
+
 ## [2.5.0] — 2026-12-28
 
 ### Added — Local accounts: register / sign in, guests read-only

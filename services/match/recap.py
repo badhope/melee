@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from .messages import format_message
-from .teams import is_known_team, team_label_zh, team_reference
+from .teams import is_known_team, team_reference
 
 
 @dataclass
@@ -376,13 +376,6 @@ def _winner_reference(winner: str | None) -> str:
     落成当前语言，战报一句话才不会写死某一种语言。
     """
     return team_reference(winner)
-
-
-def _winner_label(winner: str | None) -> str:
-    """代号/团队赛的胜者是队伍名，战报要翻成人话。
-
-    队伍名统一走 teams.team_label_zh：多队编队的 team3 会显示成「第 3 队」。"""
-    return team_label_zh(winner)
 
 
 @dataclass

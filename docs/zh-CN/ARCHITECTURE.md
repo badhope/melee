@@ -12,13 +12,16 @@
 ```
 ┌──────────────────────────────────────────────────────────────┐
 │ 表现层  apps/web（零构建 ES module）                          │
-│   index / watch / season / recap / director                  │
+│   index / watch / arena3d / eval / season / recap / director │
+│   login / admin                                               │
 │   reducer: view.js（事件 → 视图，直播与回放共用）              │
+│   arena3d*.js（场景/物理/贴图/画质）· eval.js（工作台/榜单）    │
 └───────────────▲──────────────────────────────▲───────────────┘
                 │ SSE / REST                   │ PNG / mp4
 ┌───────────────┴──────────────────────────────┴───────────────┐
 │ 接入层  api.py（组合根）+ routes/                            │
-│   matches / season / media / director / share / system       │
+│   matches / season_routes / media / director / share / eval   │
+│   platform / auth_routes / system                            │
 │   鉴权 · 配额 · 限流 · CORS/CSP · 静态前端 · 指标            │
 └───────────────▲──────────────────────────────▲───────────────┘
                 │                              │
@@ -28,27 +31,39 @@
 │  worker.py  队列执行      │   │  director.py  自动导播         │
 │  schedule.py 赛季推进     │   │  recap.py     战报/高光        │
 │  control.py  人工切镜     │   │  render.py    视频             │
-│                           │   │  card.py      分享卡           │
-│                           │   │  archive.py   赛事库/统计      │
+│  live_episode.py 实时桥   │   │  card.py      分享卡           │
+│  portable.py 导入导出     │   │  archive.py   赛事库/统计      │
 └───────────────▲──────────┘   └───────────────────────────────┘
                 │
 ┌───────────────┴──────────────────────────────────────────────┐
-│ 领域层  services/match/engine/                                │
-│   twenty_questions（自研）· codenames（自研）                  │
-│   textarena_adapter（井字棋/四子棋/黑白棋/取石子）              │
-│   connect_four（可落子列解析，适配器与脚本选手共用）            │
-│   统一 Game 协议：init / observe / public_state /              │
-│                   current_player / legal_moves / apply         │
+│ 领域层  services/match/engine/（35 个赛制，统一 Game 协议）      │
+│   自研内置：twenty_questions · codenames · connect_four         │
+│   dots_and_boxes · five_in_a_row · nine_mens_morris · tak       │
+│   clobber · coup · web_coding                                  │
+│   TextArena 适配：井字棋/四子棋/黑白棋/取石子等成熟 benchmark   │
+│   seat_game.py：多款座位制引擎共用座位映射、弃权与终局字段       │
+│   统一协议：init / observe / public_state /                     │
+│             current_player / legal_moves / apply               │
 └───────────────▲──────────────────────────────────────────────┘
                 │
 ┌───────────────┴──────────────────────────────────────────────┐
 │ 基础设施  eventlog.py（SQLite append-only）                    │
 │           workqueue.py（租约队列）                             │
 │           broadcast.py（内存/Redis）                           │
-│           auth.py / secrets.py / outbound.py / ratelimit.py    │
+│           accounts.py（Argon2id + 会话）· auth.py              │
+│           model_wire.py（OpenAI/Anthropic/Gemini 协议）        │
+│           evaluation/（models / catalog / tasks_v2 / env）      │
+│           secrets.py / outbound.py / ratelimit.py              │
 │           db.py（唯一连接工厂）· language · clock · teams · font │
+│           storage.py（本地/共享卷原子写媒体，无云 SDK 硬依赖）   │
 └──────────────────────────────────────────────────────────────┘
 ```
+
+`agents/llm.py`（实时对局选手）与 `evaluation/client.py`（评测 runner）共用
+`model_wire.py` 做三种模型协议的请求/响应转换，各自保留业务规则（流式、预算、评分）。
+有界重试交给 `tenacity`，SSE 解析交给 `httpx-sse`，HTML 判分解析交给 BeautifulSoup，
+显示列宽折行交给 `wcwidth`。评估模块拆出 `evaluation/models.py` 消除
+`catalog ↔ tasks_v2` 导入环；`engine/seat_game.py` 收拢六款座位制引擎重复的弃权/终局逻辑。
 
 依赖方向只有自上而下。领域层不 import 接入层，引擎不 import 日志。
 
@@ -97,6 +112,27 @@ TextArena 的 `env.step` 是就地修改的可变对象，适配器每次 `deepc
 - 首页的 14 天柱状图是真实的每日计数，没有数据的日子高度为 0。
 
 ## 4. 关键机制
+
+### 4.0 账号与权限（v2.5 起）
+
+`MELEE_AUTH=account` 时支持本地用户名/邮箱/密码注册登录，暂不发送邮箱验证码。密码使用
+Argon2id 保存；v2.5.0 遗留的 `scrypt$...` 哈希仍可校验一次，成功登录后自动升级。会话是
+256 位随机 token，数据库只存 SHA-256 摘要，通过 `HttpOnly`、`SameSite=Lax` cookie 下发。
+访客拥有 `anonymous` 角色（仅 `read`）：可浏览首页/观战/回放/3D 赛场/赛季/战报/评测榜，
+所有写与运维接口需要登录账号或 API token。
+
+### 4.0b 评测子系统
+
+`eval-v2` 题目位于 `evaluation/tasks_v2.py`；BYOK 密钥加密存入 `eval_models`，运行记录在
+`eval_runs`、逐题结果在 `eval_results`。评分由 worker 确定性执行，公开榜单聚合重复运行的
+最佳分、均值、样本 σ、95% t 区间与通过率。评测调用与实时选手共用 `model_wire.py`，但绝不
+写对局事实事件。
+
+### 4.0c 媒体存储
+
+`storage.py` 只做本地目录或共享卷（`MELEE_SHARED_MEDIA_DIR`）的临时文件 + 原子替换写。
+自托管核心不引入对象存储 SDK（`scripts/verify_dockerfile.py` 不依赖 boto3）；需要对象存储
+的部署自行挂载共享卷。
 
 ### 4.1 写路径走队列
 
@@ -169,31 +205,41 @@ worker 重试时先用 `rehydrate()` 从日志重放，拿到"跑到哪了"：
 | SQLite 而不是 Postgres | 单机自托管零依赖，WAL 足够撑"API + worker + 导播台"三写者 | 多副本需要共享存储 |
 | 零构建前端 | 播放器状态 = 事件 + 游标，纯 reducer 足够；好看来自排版与节奏，不是组件树 | 复杂表单会啰嗦 |
 | lit-html 而非 React | 8KB、模板自动转义、无构建 | 生态小 |
-| 自研二十问与代号 | 规则即产品；TextArena 的 Codenames 环境依赖 NLTK 语料，离线不可用 | 自研赛制只有两种 |
-| 接 TextArena（现 7 种） | 规则成熟、判定确定，不重复造 | 受上游观察格式约束（已踩过一次性队列的坑） |
+| 自研规则 + benchmark 赛场 | 规则即产品；经典棋类、隐藏身份与 Web Coding Arena 离线可玩，TextArena 补齐成熟 benchmark 规则 | 自研引擎需要维护；TextArena 是可选依赖 |
+| 接 TextArena | 规则成熟、判定确定，不重复造 | 受上游观察格式约束（已踩过一次性队列的坑） |
+| 共用 `model_wire` + `tenacity` + `httpx-sse` + `beautifulsoup4` + `wcwidth` + `argon2-cffi` | 一份协议实现，成熟的流式/重试/HTML/列宽/密码哈希基础 | 固定依赖更多（全部登记在 `NOTICE`） |
 | 事件日志不换 Kafka | append-only + seq 是产品契约，SQLite 直接写最可控 | 单机上限 |
 
 ## 6. 前端结构
 
 ```
-index.html   首页：hero、直播条、赛事库、赛制入口、统计
-watch.html   观战：1600×900 舞台 + 侧栏 + 时间轴 + 控制条 + 剧场模式
-season.html  赛季：积分榜、赛程、宿敌、新建/推进
-recap.html   战报：一句话、数字、瞬间、选手数据、高光
+index.html    首页：hero、直播条、赛事库、赛制入口、统计
+watch.html    观战：1600×900 舞台 + 侧栏 + 时间轴 + 控制条 + 剧场模式
+arena3d.html  3D 赛场：专属桌台、高清贴图、物理反馈、画质档位
+eval.html     评测工作台与公开榜单（BYOK、重复运行、对比/排序/搜索）
+login.html    登录 / 注册
+season.html   赛季：积分榜、赛程、宿敌、新建/推进
+recap.html    战报：一句话、数字、瞬间、选手数据、高光
 director.html 导播：选台、镜头、切镜、实时事件
 src/
-  api.js     统一 REST 客户端、格式化、游戏元数据
-  nav.js     顶栏与页脚（五个页面共用）
-  paint.js   首次绘制前清空静态占位，之后走 lit-html 增量
-  view.js    事件 → 视图（直播与回放共用）
-  sse.js     EventSource 封装（含 token → ticket 交换）
-  watch.css  观战页专属样式（舞台缩放、选手卡、棋盘、时间轴）
+  api.js      统一 REST 客户端、格式化、游戏元数据
+  nav.js      顶栏、账号菜单与页脚（所有页面共用）
+  paint.js    首次绘制前清空静态占位，之后走 lit-html 增量
+  view.js     事件 → 视图（直播与回放共用）
+  sse.js      EventSource 封装（含 token → ticket 交换）
+  auth.js     登录态、访客只读禁用、过期跳转登录
+  eval.js     评测工作台、轮询、榜单对比与排序
+  arena3d*.js 场景模型、贴图、物理、画质与渲染器
+  watch.css   观战页专属样式（舞台缩放、选手卡、棋盘、时间轴）
   watch/
     player.js   播放状态机：直播/回放/倍速/游标，不碰 DOM
     render.js   视图状态 → DOM，不持有连接与定时器
     timeline.js 事件序 ↔ 真实时间映射、切镜点去重（纯函数，node --test 覆盖）
   home.js / main.js / season.js / recap.js / director.js
 ```
+
+`npm run check` 递归检查 `apps/web/src` 下全部 `.js`（包含子目录），与
+`scripts/verify_all.sh` 的语法门禁一致。
 
 `main.js` 只做页面级接线：取数走 `api.js`，事件流走 `sse.js`，
 "看到第几条"交给 `watch/player.js`，"长什么样"交给 `watch/render.js`，
@@ -208,7 +254,8 @@ src/
 ## 7. 数据模型
 
 ```sql
-matches(match_id PK, game, seed, players JSON, created_at, ended_at)
+matches(match_id PK, game, seed, players JSON, created_at, ended_at,
+        source, source_id, played_at)   -- source/source_id 标记实时桥/导入场次
 events(match_id, seq, type, player, at, payload JSON, PK(match_id, seq))
 jobs(job_id PK, kind, payload JSON, status, attempts, max_attempts,
      lease_owner, lease_until, last_error, created_at, updated_at)
@@ -218,6 +265,16 @@ fixtures(season_id, round, match_id, player_a, player_b, scheduled_at,
          PK(season_id, round, player_a, player_b))
 results(season_id, match_id PK, player_a, player_b, winner, reason)
 quotas(token_name, day, matches, renders, PK(token_name, day))
+users(user_id PK, username, username_norm UNIQUE, email, email_norm UNIQUE,
+      password_hash, role, created_at, updated_at)
+sessions(session_id PK, user_id, token_hash UNIQUE, created_at, expires_at,
+         last_seen_at, revoked_at)
+eval_models(model_id PK, owner, name, base_url, provider, model, protocol,
+            api_key_enc, key_fingerprint, ...)
+eval_runs(run_id PK, owner, model_id, tracks, profile, seed, suite_version, status, ...)
+eval_results(run_id, task_id, track, status, score, passed, ...)
+lineups / lineup_heads / match_lineups / stage_packs / venues / venue_tables
+coach_messages / webhook_deliveries / idempotency / season_locks
 ```
 
 `seasons.game` / `seasons.status` 是后加的列，`season.py::_migrate()` 用

@@ -58,6 +58,22 @@ def _ensure(db_path: str | Path) -> None:
         conn.close()
 
 
+def find_by_source(db_path: str | Path, source: str, source_id: str) -> str | None:
+    """按 (source, source_id) 查已入库场次；实时桥与导入路径共用的唯一实现。"""
+    if not source_id:
+        return None
+    _ensure(db_path)
+    conn = _connect(db_path)
+    try:
+        row = conn.execute(
+            "SELECT match_id FROM matches WHERE source = ? AND source_id = ? LIMIT 1",
+            (source, source_id),
+        ).fetchone()
+        return str(row[0]) if row else None
+    finally:
+        conn.close()
+
+
 def _label_of(game_id: str, lang: str = "en") -> str:
     """赛制展示名：按请求语言取，未登记的新赛制回退注册表。"""
     from .messages import game_label

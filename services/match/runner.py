@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 
 from . import tracing
+from .coach import log_delivered
 from .engine.base import Game, Move, PlayerId
 
 try:  # 避免 runner 反向依赖具体选手实现：测试里的轻量日志/选手不需要 llm 模块
@@ -328,16 +329,7 @@ class Runner:
                 observation = dict(observation)
                 observation["coachInstruction"] = text
                 for command in commands:
-                    self.log.append(
-                        "coach.message",
-                        {
-                            "commandId": command.command_id,
-                            "target": command.target,
-                            "instruction": command.instruction,
-                            "status": "delivered",
-                        },
-                        player=player,
-                    )
+                    log_delivered(self.log, command)
 
         result = None
         move: Move | None = None

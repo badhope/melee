@@ -28,6 +28,7 @@ from collections import Counter
 from typing import Any
 
 from .base import AppliedEffect, Move, MoveResult, PlayerId, ensure_turn, legal_result
+from .seat_game import SeatGameMixin
 
 ROLES = ("duke", "assassin", "captain", "ambassador", "contessa")
 ROLE_COPIES = 3
@@ -202,7 +203,7 @@ def _render_observation(state: dict[str, Any], seat: int) -> str:
     return "\n".join(lines)
 
 
-class Coup:
+class Coup(SeatGameMixin):
     game_id = "coup"
     player_range = (3, 6)
     max_turns = MAX_PLIES
@@ -281,9 +282,6 @@ class Coup:
         if self.current_player(state) != player:
             return []
         return _legal_moves_for_phase(state, seat)
-
-    def _seat_of(self, state: dict[str, Any], player: PlayerId) -> int:
-        return state["seats"].index(player)
 
     def observe(self, state: dict[str, Any], player: PlayerId) -> dict[str, Any]:
         if player not in state["players"]:

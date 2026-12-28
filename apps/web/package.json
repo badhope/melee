@@ -1,10 +1,10 @@
 {
   "name": "melee-web",
   "private": true,
-  "version": "2.5.0",
+  "version": "2.6.0",
   "type": "module",
   "scripts": {
     "start": "python -m http.server 8088",
-    "check": "node --check src/main.js && node --check src/view.js && node --check src/sse.js"
+    "check": "find src -type f -name '*.js' -print0 | xargs -0 -n1 node --check"
   }
 }

@@ -15,6 +15,8 @@ import copy
 from typing import Any
 
 from .base import AppliedEffect, Move, MoveResult, PlayerId, ensure_turn, legal_result
+from .seat_game import SeatGameMixin
+from .seat_game import opponent_name as _opponent_name
 
 ROWS = 10
 COLS = 9
@@ -25,14 +27,6 @@ _DIRS = ((0, 1), (1, 0), (1, 1), (1, -1))
 
 def _mark(seat: int) -> str:
     return "X" if seat == 0 else "O"
-
-
-def _seat_player(state: dict[str, Any], seat: int) -> str:
-    return state["seats"][seat]
-
-
-def _opponent_name(state: dict[str, Any], player: PlayerId) -> str:
-    return next((p for p in state["players"] if p != player), player)
 
 
 def _empty_board() -> list[list[str]]:
@@ -84,7 +78,7 @@ def _render_board(board: list[list[str]]) -> str:
     return "\n".join(lines)
 
 
-class FiveInARow:
+class FiveInARow(SeatGameMixin):
     game_id = "five-in-a-row"
     player_range = (2, 2)
     max_turns = MAX_PLIES
@@ -113,18 +107,10 @@ class FiveInARow:
 
     # ---- 查询 ----
 
-    def current_player(self, state: dict[str, Any]) -> PlayerId | None:
-        if state["finished"]:
-            return None
-        return _seat_player(state, state["currentSeat"])
-
     def legal_moves(self, state: dict[str, Any], player: PlayerId) -> list[str]:
         if state["finished"] or player != self.current_player(state):
             return []
         return [f"[{r} {c}]" for r in range(ROWS) for c in range(COLS) if not state["board"][r][c]]
-
-    def _seat_of(self, state: dict[str, Any], player: PlayerId) -> int:
-        return state["seats"].index(player)
 
     def observe(self, state: dict[str, Any], player: PlayerId) -> dict[str, Any]:
         if player not in state["players"]:
@@ -171,23 +157,6 @@ class FiveInARow:
         }
 
     # ---- 动作 ----
-
-    def _forfeit(self, state: dict[str, Any], player: PlayerId) -> MoveResult:
-        next_state = copy.deepcopy(state)
-        seat = self._seat_of(state, player)
-        next_state["finished"] = True
-        next_state["winnerSeat"] = 1 - seat
-        next_state["winner"] = _seat_player(state, 1 - seat)
-        next_state["endReason"] = "弃权"
-        return legal_result(
-            self.public_state, next_state, [AppliedEffect(kind="forfeit", detail={"by": player})]
-        )
-
-    def _finish_winner(self, state: dict[str, Any], winner_seat: int, reason: str) -> None:
-        state["finished"] = True
-        state["winnerSeat"] = winner_seat
-        state["winner"] = _seat_player(state, winner_seat)
-        state["endReason"] = reason
 
     def apply(self, state: dict[str, Any], player: PlayerId, move: Move) -> MoveResult:
         guard = ensure_turn(state, player, self.current_player(state))

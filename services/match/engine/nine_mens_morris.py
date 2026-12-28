@@ -18,6 +18,8 @@ import copy
 from typing import Any
 
 from .base import AppliedEffect, Move, MoveResult, PlayerId, ensure_turn, legal_result
+from .seat_game import SeatGameMixin
+from .seat_game import opponent_name as _opponent_name
 
 # 7×7 网里的 24 个合法点位（行 0 在最上方，列 0 在最左侧）。
 _POINTS: list[tuple[str, int, int]] = [
@@ -74,16 +76,12 @@ QUIET_DRAW_PLIES = 60
 MAX_PLIES = 240
 
 
-def _seat_player(state: dict[str, Any], seat: int) -> str:
-    return state["seats"][seat]
 
 
 def _on_board(board: dict[str, Any], seat: int) -> int:
     return sum(1 for value in board.values() if value == seat)
 
 
-def _opponent_name(state: dict[str, Any], player: PlayerId) -> str:
-    return next((p for p in state["players"] if p != player), player)
 
 
 def _parse_move(value: str, board: dict[str, Any], pending: bool) -> tuple[str, tuple[str, ...]] | None:
@@ -159,7 +157,7 @@ def _render_board(board: dict[str, Any], stock: list[int], seats: list[str]) -> 
     return "\n".join(lines)
 
 
-class NineMensMorris:
+class NineMensMorris(SeatGameMixin):
     game_id = "nine-mens-morris"
     player_range = (2, 2)
     max_turns = MAX_PLIES
@@ -191,10 +189,6 @@ class NineMensMorris:
 
     # ---- 查询 ----
 
-    def current_player(self, state: dict[str, Any]) -> PlayerId | None:
-        if state["finished"]:
-            return None
-        return _seat_player(state, state["currentSeat"])
 
     def _legal(self, state: dict[str, Any]) -> list[str]:
         if state["finished"]:
@@ -208,8 +202,6 @@ class NineMensMorris:
             return []
         return self._legal(state)
 
-    def _seat_of(self, state: dict[str, Any], player: PlayerId) -> int:
-        return state["seats"].index(player)
 
     def observe(self, state: dict[str, Any], player: PlayerId) -> dict[str, Any]:
         if player not in state["players"]:
@@ -270,25 +262,11 @@ class NineMensMorris:
 
     # ---- 动作 ----
 
-    def _forfeit(self, state: dict[str, Any], player: PlayerId) -> MoveResult:
-        next_state = copy.deepcopy(state)
-        seat = self._seat_of(state, player)
-        next_state["finished"] = True
-        next_state["phase"] = "over"
-        next_state["winnerSeat"] = 1 - seat
-        next_state["winner"] = _seat_player(state, 1 - seat)
-        next_state["endReason"] = "弃权"
-        return legal_result(
-            self.public_state, next_state, [AppliedEffect(kind="forfeit", detail={"by": player})]
-        )
 
     def _finish_winner(self, state: dict[str, Any], winner_seat: int, reason: str) -> None:
-        state["finished"] = True
         state["phase"] = "over"
         state["pendingCapture"] = False
-        state["winnerSeat"] = winner_seat
-        state["winner"] = _seat_player(state, winner_seat)
-        state["endReason"] = reason
+        super()._finish_winner(state, winner_seat, reason)
 
     def _finish_draw(self, state: dict[str, Any], reason: str) -> None:
         state["finished"] = True

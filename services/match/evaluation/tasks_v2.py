@@ -13,7 +13,6 @@ import base64
 import json
 from typing import Any
 
-from .catalog import SUITE_VERSION, EvaluationTask
 from .environments import (
     calendar_spec,
     config_incident_spec,
@@ -23,6 +22,7 @@ from .environments import (
     tool_docs_for,
     web_chain_spec,
 )
+from .models import SUITE_VERSION, EvaluationTask
 
 
 def _task(

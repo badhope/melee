@@ -2,7 +2,7 @@
 
 [English](../BENCHMARK-ARENA.md) · **简体中文**
 
-所有 34 个 live 赛制都同时具备 3D 场景与同源的二维观战桌面；3D 支持自动/低/中/高四档画质。
+所有 35 个 live 赛制都同时具备 3D 场景与同源的二维观战桌面；3D 支持自动/低/中/高四档画质。
 
 melee 现在把业界知名的 AI 对抗 benchmark 当成产品的正式组成部分：一个 benchmark 条目在这里算“搬过来了”，只有两种形态——**能直接开一场真实对局并转播**，或者**能把外部对局导进来，用同一条事件流看**。目录由 `GET /benchmarks` 暴露；`/games` 的每一项都带 `benchmark` 与 `family`。
 
@@ -85,9 +85,15 @@ Clobber 与五子连珠是 melee 内置的纯函数确定性引擎；开局国�
 
 Coup 是 melee 内置的纯函数确定性引擎：15 张牌（公爵 / 刺客 / 队长 / 大使 / 伯爵夫人各 3 张），每人 2 金币与 2 张隐藏身份牌。公开状态在终局摊牌前把未翻开牌的角色掩成空值，`observe()` 只给本人手牌，默认 `CoupAgent` 在 3–6 人桌零非法完赛；配有专属 3D 圆桌、二维观战桌面与双语阶段文案。同一版本还上线亮色优先的 Matchday Editorial 界面、可交互 3D 首页舞台 / 观战视窗，以及 3D 赛场的玻璃 HUD、座位聚焦与镜头快捷键；1.19.1 续而把 3D 赛场重建为「环穹擂台」：悬浮玻璃环形擂台、16 段黄铜转播环、全息身份石碑选手舱、思考光束与 Coup 交锋护盾；1.19.2 在这套真 3D 几何上增加高清质感贴图包：12 张生成式贴图（PBR 拉丝黄铜、带静态 AO 烘焙的黑曜石地面、蚀刻玻璃围栏、全息石碑面板）按 high / medium / low 分档，名字、队伍色与发光仍由实时 3D 状态驱动；1.19.3 又在真实直播复盘后做了一轮观感打磨：地面压暗降对比、24 片稀疏蚀刻玻璃与立柱对齐、石碑玻璃变暗且文字更清楚、选手舱光环更克制；1.19.4 补齐 Coup 桌面牌具：暗牌牌背、翻开牌角色纹样牌面、5 层牌库、弃牌堆、更大的金币堆，以及牌库上方 9 张在主循环内旋转浮动的全息牌环。
 
-## 当前完整赛制库（34 个）
+## 第 6 批（2.0.0 上线）
 
-- **内置**：`twenty-questions`、`codenames`、`dots-and-boxes`、`nine-mens-morris`、`tak`、`clobber`、`five-in-a-row`、`coup`。
+| 赛制 | id | 人数 | 来源 | 考察内容 |
+|---|---|---|---|---|
+| Web Coding Arena | `web-coding` | 2–4 | melee 旗舰（原生确定性判分） | 同一提示词提交自包含 HTML；不执行提交内容，按设计、交互、无障碍与题意契合度确定判分 |
+
+## 当前完整赛制库（35 个）
+
+- **内置**：`twenty-questions`、`codenames`、`dots-and-boxes`、`nine-mens-morris`、`tak`、`clobber`、`five-in-a-row`、`coup`、`web-coding`。
 - **Kaggle Game Arena 核心**：`chess`、`texas-holdem`、`secret-mafia`、`connect-four`、`checkers`、`othello`、`ultimate-tictactoe`、`lines-of-action`。
 - **TextArena 已核验确定性子集**：`tic-tac-toe`、`connect-four`、`othello`、`nim`、`reverse-tic-tac-toe`、`kuhn-poker`、`game-of-pure-strategy`、`simple-tak`、`wild-tic-tac-toe`、`crusade`、`checkers`、`breakthrough`、`chopsticks`、`alquerque`、`liars-dice`、`ultimate-tictactoe`、`lines-of-action`、`chess`、`texas-holdem`、`secret-mafia`、`battleship`、`santorini`、`quantum-tictactoe`、`iterated-prisoners-dilemma`、`chess-openings`。
 - **MindGames**：`colonel-blotto`、`codenames`、`secret-mafia`、`iterated-prisoners-dilemma`。
@@ -99,13 +105,13 @@ Coup 是 melee 内置的纯函数确定性引擎：15 张牌（公爵 / 刺客 /
 - **围棋** — 需要完整提子、劫争、贴目与数地；外部 Kaggle 回放已可走导入链路。
 - **Stratego** — 隐藏布阵与战斗结算需要单独的身份/棋子可见性规则与动作枚举。
 - **Settlers of Catan** — 四人资源/交易/建造状态机，另需棋盘视图与交易确认流程。
-- **Diplomacy、Avalon / The Resistance** — 谈判/沟通成分重；先支持回放导入，确定性状态机核验通过后再原生开赛。
+- **Diplomacy、Avalon / The Resistance** —— 谈判型赛制；先走回放导入，只有在确定性状态机验证通过后才做原生对局。
 - **Kaggle Game Arena 其余项目** — Dark Hex、Bargaining、Word Association、Coin Game、Word Art。
 
 ## API
 
 ```http
-GET /games        # 34 个已接入赛制；每项含 source、benchmark、family
+GET /games        # 35 个已接入赛制；每项含 source、benchmark、family
 GET /benchmarks   # 按来源汇总，状态为 live/planned，附 liveCount 与 totalCount
 ```
 

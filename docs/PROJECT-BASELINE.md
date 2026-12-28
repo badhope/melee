@@ -2,7 +2,7 @@
 
 > 这是全团队唯一的信息锚点。基线版本以远程 `main` 已发布的提交为准；工作树里的未提交改动只能标为“进行中”，不能写成已交付。
 >
-> 远端基线：tag `v2.5.0`（本地账号注册登录、访客只读；发布提交以 tag 为准，精确 hash 以 `git rev-parse v2.5.0` 为准）
+> 远端基线：tag `v2.6.0`（全仓质量审计、共享基础原语与成熟依赖替换；发布提交以 tag 为准，精确 hash 以 `git rev-parse v2.6.0` 为准）
 > 基线日期：2026-12-28
 > 维护规则：每次发版同时更新本文件、`CHANGELOG.md` 与 `services/match/version.py`；三处版本必须一致。
 
@@ -11,8 +11,9 @@
 | 项 | 当前值 | 说明 |
 |---|---|---|
 | 产品定位 | AI 原生可视化对抗观赛平台 | 不是模型排行榜，也不是通用评测集；核心是“一场对抗如何发生、为什么发生、教练能否改变它” |
-| 已发布版本 | `2.5.0` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v2.5.0` 已同步。Builds on 2.4.0 (repeat-run statistics): 2.5.0 adds `MELEE_AUTH=account` local accounts (username/email/password registration with no email code yet, username-or-email login, logout), salted scrypt hashes and hashed random session tokens in an HttpOnly SameSite=Lax cookie, a read-only `anonymous` role for guests, the full in-site `user` role for registered accounts, a bilingual responsive `login.html`, topbar account menu, guest-disabled controls and 401 login redirects. No Windows binary was rebuilt; the installer remains unsigned |
-| 工作树状态 | clean | 2.5.0 发布后工作树 clean |
+| 已发布版本 | `2.6.0` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v2.6.0`（由发布流程同步，以远端 tag 为准）。在 2.5.0（本地账号、访客只读）之上：重试/SSE/HTML 判分/列宽折行/密码哈希改用 tenacity、httpx-sse、BeautifulSoup、wcwidth、argon2-cffi（Argon2id，旧 scrypt 登录自动升级）；新增 `model_wire.py`、`engine/seat_game.py`、`evaluation/models.py` 去重去环；删除死代码与未接线云存储空壳，`GET /me` 归位 `auth_routes.py`，前端 `npm run check` 递归覆盖全部 JS。未重打 Windows 二进制，安装包仍未签名 |
+| 工作树状态 | clean | 2.6.0 发布提交后工作树 clean |
+| 2.6.0 gate | 1596 passed / 1 skipped | Lines 93.20%, branches 86.15%; UI audit Chromium 49/49 (Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 23/0, accessibility 0 problems across 10 pages, web gzip budget 264.5/720 KiB (html 26.9, css 36.7, js 200.9), acceptance 38/0 (35 games), resilience 15/0, frontend 60/60, visual regression 4 shots zero diff, installer template v2.6.0; ruff/bandit/licenses/contract/Docker/installer passed; OSV passed on retry (initial 503; 1 moderate Pillow GHSA-rr9w-vmjp-9cg9); ALL GREEN (`/tmp/melee-verify-260.log` + `/tmp/melee-verify-260-rest.log`) |
 | 运行时 | Python 3.12 / FastAPI / SQLite / SSE | 单进程可跑，Windows 安装包与 Linux 服务同一套代码 |
 | 前端 | 零构建静态页 + REST/SSE | `apps/web/` 直接挂服务根路径，无 npm 运行时依赖 |
 | 事件真相 | append-only event log | 直播、回放、战报、导播、OBS、嵌入页共用同一份事件流；引擎不决定画面 |
@@ -59,7 +60,15 @@
 
 ## 2. 已交付功能清单
 
-以远程 `v2.5.0` 为准。
+以远程 `v2.6.0` 为准。
+
+### 2.0.7 Repository-wide quality audit (2.6.0)
+
+- **Dependencies (`requirements.txt`, `NOTICE`)**: pinned `tenacity==9.1.4`, `httpx-sse==0.4.3`, `beautifulsoup4==4.15.0`, `soupsieve==4.1.6`, `wcwidth==0.9.6`, `argon2-cffi==25.1.0`; license normalizer accepts Apache 2.0 metadata; Docker import audit no longer treats boto3 as an optional runtime dependency.
+- **Ecosystem replacements**: `agents/retry.py` and `evaluation/client.py` use `tenacity.Retrying` while preserving budget/error semantics; `agents/llm.py` streams through `httpx-sse`; `engine/web_coding.py` extracts titles and counts DOM features with BeautifulSoup; `textfit.py` folds by `wcwidth`; `accounts.py` hashes with Argon2id and verifies/upgrades legacy v2.5.0 `scrypt$...` hashes once on successful login.
+- **Shared modules / deduplication**: new `model_wire.py` is the single OpenAI/Anthropic/Gemini request/response layer (fixes Gemini `thought` parts leaking into final text) and is shared by live agents and eval client; new `engine/seat_game.py` centralizes seat lookup/forfeit/terminal helpers for Clobber, Five in a Row, Dots and Boxes, Nine Men's Morris, Tak and Coup; new `evaluation/models.py` breaks the `catalog ↔ tasks_v2` import cycle; `_FlagEnv` shares crypto challenge evaluation; `archive.find_by_source` is the single `(source, source_id)` lookup used by `live_episode` and `portable`; `GET /me` moved to `routes/auth_routes.py`; removed dead helpers and `S3Storage`/`storage_for`/`media_relative`/`copy_tree` (storage is documented local/shared-volume atomic media only).
+- **Frontend/tooling**: `apps/web/package.json` `check` recursively syntax-checks every `.js` under `src/`; `login.js` comment and all version references synced to 2.6.0.
+- **Tests & docs**: new `test_audit_v260.py` (7 tests) covers legacy hash upgrade, all three wire protocols, DOM title parsing/entities, `wcwidth` combining marks, `find_by_source` delegation and shared forfeit purity. ARCHITECTURE EN/ZH refreshed (35 games, accounts, eval subsystem, storage truth, data tables). No Windows binary rebuilt.
 
 ### 2.0.6 Local accounts: register / sign in, guests read-only (2.5.0)
 

@@ -40,7 +40,7 @@ def test_account_password_hash_and_session_lifecycle(tmp_path):
     conn = sqlite3.connect(db)
     stored = conn.execute("SELECT password_hash FROM users WHERE user_id = ?", (user["userId"],)).fetchone()[0]
     conn.close()
-    assert stored.startswith("scrypt$")
+    assert stored.startswith("$argon2id$")
     assert "secret123" not in stored
     assert accounts.verify_password("secret123", stored)
     assert not accounts.verify_password("wrong-pass", stored)

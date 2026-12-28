@@ -93,7 +93,7 @@ The single-process installation is well tested. This release makes the multi-pro
 
 | Item | Why | Acceptance |
 |---|---|---|
-| Shared media lifecycle | Clips and cards live on local disk; replicas silently 404 when they do not share it | A storage adapter (local default, optional S3-compatible) serves clips/cards/exports through atomic writes; an orphan-cleanup CLI removes unreferenced files after a dry run; adapter contract tests pass; two API processes sharing storage both serve a rendered clip and share card; Compose docs show the shared-volume setup |
+| Shared media lifecycle | Clips and cards live on local disk; replicas silently 404 when they do not share it | Local/shared-volume atomic storage (`MELEE_SHARED_MEDIA_DIR`) serves clips/cards/exports through temp-file + atomic replace; an orphan-cleanup CLI removes unreferenced files after a dry run; storage contract tests pass; two API processes sharing storage both serve a rendered clip and share card; Compose docs show the shared-volume setup. Cloud object-storage SDKs are not part of the self-hosted core; the unused S3 stub was removed in 2.6.0 |
 | Restore drill | Backups exist, but restoring one has never been an executable check | `scripts/restore_drill.py` backs up DB and media, restores into a fresh directory, boots an isolated server and verifies health, an existing recap and a media ticket; any mismatch exits non-zero; the script is documented in `DEPLOY.md` and run before release |
 | Observability pack | Metrics and traces exist, but there are no alert rules or dashboards | Prometheus alert rules and a Grafana dashboard JSON ship under `deploy/observability/`; alert runbook covers queue depth, dead letters, SSE disconnects, HTTP 5xx and job latency; structured request/job logs carry the same trace/request id as `X-Trace-Id`; static tests validate the files and doc links |
 | Load baseline | Concurrency claims are anecdotal | A reproducible script runs 8 concurrent matches and 32 SSE viewers for 5 minutes and writes latency, throughput, CPU and RSS to `docs/benchmarks/load-1.25.json`; thresholds and hardware are recorded; the report is linked from `QUALITY.md` |
@@ -158,6 +158,16 @@ These are decisions, not backlog. Re-adding them needs a new rationale.
 - Season points for multi-team formats — the standings model assumes two sides.
 
 ## Released
+
+### 2.6.0 — 2026-12-28
+
+**Repository-wide quality audit: shared primitives, modern dependencies, dead-code removal (minor).**
+
+| Item | Why | Acceptance |
+|---|---|---|
+| Mature libraries instead of hand-rolled code | Retry loops, SSE parsing, HTML scoring, width folding and password hashing were maintained by hand | `tenacity` for bounded retries in live agents and eval client; `httpx-sse` for SSE; BeautifulSoup for title/DOM scoring; `wcwidth` for display widths; Argon2id via `argon2-cffi` with one-time legacy `scrypt` verification and login upgrade; dependencies pinned and recorded in `NOTICE` |
+| Shared internals and module placement | Duplicated protocol parsing, seat helpers and source lookups had drifted; evaluation modules had an import cycle | `model_wire.py` unifies OpenAI/Anthropic/Gemini wire formats and separates Gemini thought fragments; `engine/seat_game.py` shares seat/forfeit/terminal helpers across six engines; `evaluation/models.py` breaks the catalog cycle; `_FlagEnv` shares crypto flag evaluation; `archive.find_by_source` is the single source lookup; `GET /me` lives in `auth_routes.py`; cloud-storage stub removed and storage docs made honest |
+| Verification | Refactors must keep every existing contract and be covered by new regression tests | New `test_audit_v260.py` (7 tests) for legacy hash upgrade, three wire protocols, DOM title parsing, `wcwidth` combining marks, `find_by_source` delegates and shared forfeit; full `scripts/verify_all.sh` green; docs (ARCHITECTURE, baseline, status, roadmap, changelog, README) synced. No Windows binary rebuilt |
 
 ### 2.5.0 — 2026-12-28
 

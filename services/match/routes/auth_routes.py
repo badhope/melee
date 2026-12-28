@@ -1,4 +1,4 @@
-"""账号路由：注册、登录、登出（仅 `MELEE_AUTH=account` 时开放）。
+"""账号路由：当前身份、注册、登录、登出（注册/登录/登出仅 `MELEE_AUTH=account` 时开放）。
 
 暂不发送邮箱验证码：邮箱只做格式校验和唯一性校验，不验证归属。
 """
@@ -11,11 +11,28 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 from .. import accounts
+from ..auth import ROLE_PERMISSIONS
 from ..ratelimit import check as rate_check
 from ..settings import settings
-from .common import db_path_of
+from .common import auth_config, db_path_of, guard
 
 router = APIRouter()
+
+
+@router.get("/me")
+async def whoami(request: Request) -> dict[str, Any]:
+    """当前身份与权限：匿名访客返回 anonymous，登录用户/API token 返回真实角色。"""
+    principal, _ = guard(request, "read")
+    permissions = ROLE_PERMISSIONS.get(principal.role, set())
+    config = auth_config()
+    return {
+        "name": principal.name,
+        "role": principal.role,
+        "permissions": sorted(permissions),
+        "auth": config.mode,
+        "authenticated": principal.authenticated,
+        "email": principal.email if principal.authenticated else "",
+    }
 
 
 class RegisterIn(BaseModel):

@@ -2,7 +2,7 @@
 
 > 这是全团队唯一的信息锚点。基线版本以远程 `main` 已发布的提交为准；工作树里的未提交改动只能标为“进行中”，不能写成已交付。
 >
-> 远端基线：tag `v2.5.0`（本地账号注册登录、访客只读；发布提交以 tag 为准，精确 hash 以 `git rev-parse v2.5.0` 为准）
+> 远端基线：tag `v2.6.0`（全仓质量审计、共享基础原语与成熟依赖替换；发布提交以 tag 为准，精确 hash 以 `git rev-parse v2.6.0` 为准）
 > 基线日期：2026-12-28
 > 维护规则：每次发版同时更新本文件、`CHANGELOG.md` 与 `services/match/version.py`；三处版本必须一致。
 
@@ -11,8 +11,9 @@
 | 项 | 当前值 | 说明 |
 |---|---|---|
 | 产品定位 | AI 原生可视化对抗观赛平台 | 不做“谁更强”的排行榜，核心是“这一局发生了什么、为什么、教练能否改变” |
-| 已发布版本 | `2.5.0` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v2.5.0` 已同步。在 2.4.0（重复运行统计）之上，2.5.0 新增 `MELEE_AUTH=account` 本地账号（用户名/邮箱/密码注册，本版暂不发送邮箱验证码；用户名或邮箱登录；退出登录）、独立盐值 scrypt 密码哈希与随机会话 token 摘要存入 HttpOnly SameSite=Lax cookie、访客只读 `anonymous` 角色、注册用户站内完整 `user` 角色、双语响应式 `login.html`、顶栏账号菜单、访客无权限控件禁用与 401 自动跳登录。未重打 Windows 二进制，安装包仍未签名 |
-| 工作树状态 | clean | 2.5.0 发布后工作树 clean |
+| 已发布版本 | `2.6.0` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v2.6.0`（由发布流程同步，以远端 tag 为准）。在 2.5.0（本地账号、访客只读）之上：重试/SSE/HTML 判分/列宽折行/密码哈希改用 tenacity、httpx-sse、BeautifulSoup、wcwidth、argon2-cffi（Argon2id，旧 scrypt 登录自动升级）；新增 `model_wire.py`、`engine/seat_game.py`、`evaluation/models.py` 去重去环；删除死代码与未接线云存储空壳，`GET /me` 归位 `auth_routes.py`，前端 `npm run check` 递归覆盖全部 JS。未重打 Windows 二进制，安装包仍未签名 |
+| 工作树状态 | clean | 2.6.0 发布提交后工作树 clean |
+| 2.6.0 门禁 | 1596 passed / 1 skipped | 行覆盖率 93.20%、分支覆盖率 86.15%；UI 审计 Chromium 49/49（本机未装 Firefox/WebKit，记为 SKIP）、对比度 26/26、i18n 23/0、无障碍 10 页 0 问题、前端 gzip 体积 264.5/720 KiB（html 26.9、css 36.7、js 200.9）、外部验收 38/0（35 个赛制）、复杂场景韧性 15/0、前端单测 60/60、视觉回归 4 图零差异、安装器模板 v2.6.0；ruff/bandit/licenses/contract/Docker/installer 通过；OSV 首次 503、重试通过（1 条 moderate：Pillow GHSA-rr9w-vmjp-9cg9）；ALL GREEN（`/tmp/melee-verify-260.log` + `/tmp/melee-verify-260-rest.log`） |
 | 运行时 | Python 3.12 / FastAPI / SQLite / SSE | 单进程可跑；Windows 安装包与 Linux 服务共用一套代码 |
 | 前端 | 零构建静态页 + REST/SSE | `apps/web/` 直接挂服务根路径，无 npm 运行时依赖 |
 | 事件真相 | append-only 事件日志 | 直播、回放、战报、导播、OBS、嵌入页共用同一份事件流 |
@@ -59,7 +60,15 @@
 
 ## 二、已交付功能清单
 
-以远程 `v2.5.0` 为准。
+以远程 `v2.6.0` 为准。
+
+### 2.0.7 全仓质量审计（2.6.0）
+
+- **依赖（`requirements.txt`、`NOTICE`）**：固定 `tenacity==9.1.4`、`httpx-sse==0.4.3`、`beautifulsoup4==4.15.0`、`soupsieve==4.1.6`、`wcwidth==0.9.6`、`argon2-cffi==25.1.0`；许可证归一化兼容 Apache 2.0 元数据；Docker import 审计不再把 boto3 当作可选运行依赖。
+- **生态替换**：`agents/retry.py` 与 `evaluation/client.py` 改用 `tenacity.Retrying` 并保留预算/错误语义；`agents/llm.py` 经 `httpx-sse` 读取流；`engine/web_coding.py` 用 BeautifulSoup 提取标题与统计 DOM 特征；`textfit.py` 用 `wcwidth` 折行；`accounts.py` 改用 Argon2id，并兼容校验 v2.5.0 遗留 `scrypt$...` 哈希、成功登录后自动升级。
+- **共享模块/去重**：新增 `model_wire.py` 统一 OpenAI/Anthropic/Gemini 请求与响应（修复 Gemini `thought` 分片混入正文），由实时选手与评测客户端共用；新增 `engine/seat_game.py` 收拢 Clobber、五子棋、点格棋、直棋、Tak、Coup 的座位/弃权/终局逻辑；新增 `evaluation/models.py` 消除 `catalog ↔ tasks_v2` 导入环；`_FlagEnv` 复用密码学挑战标记判定；`archive.find_by_source` 成为 `live_episode` 与 `portable` 共用的 `(source, source_id)` 查询；`GET /me` 移到 `routes/auth_routes.py`；删除死代码与 `S3Storage`/`storage_for`/`media_relative`/`copy_tree`（存储如实文档化为本地/共享卷原子写）。
+- **前端/工具链**：`apps/web/package.json` 的 `check` 递归检查 `src/` 下全部 `.js`；`login.js` 注释与全部版本文案同步到 2.6.0。
+- **测试与文档**：新增 `test_audit_v260.py`（7 项）覆盖旧哈希升级、三种模型协议、DOM 标题/实体解析、`wcwidth` 组合字符、`find_by_source` 委托与共享弃权纯度；中英架构文档刷新（35 赛制、账号、评测子系统、存储实话、数据表）。未重打 Windows 二进制。
 
 ### 2.0.6 本地账号：注册/登录，访客只读（2.5.0）
 

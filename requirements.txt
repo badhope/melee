@@ -36,3 +36,10 @@ opentelemetry-sdk==1.45.2
 opentelemetry-exporter-otlp-proto-http==1.45.2
 opentelemetry-instrumentation-fastapi==0.66b2
 opentelemetry-instrumentation-httpx==0.66b2
+# 用成熟库替代手写实现（重试 / SSE / HTML 解析 / 终端列宽 / 密码哈希）
+tenacity==9.1.4
+httpx-sse==0.4.3
+beautifulsoup4==4.15.0
+soupsieve==4.1.6
+wcwidth==0.9.6
+argon2-cffi==25.1.0

@@ -1,5 +1,5 @@
-"""Platform endpoints: identities, lineups, stage packs, venue overview,
-match insights, redacted diagnostics and auditable reports."""
+"""Platform services: lineups, stage packs, venue overview, match insights,
+redacted diagnostics, auditable reports and Web Coding previews."""
 
 from __future__ import annotations
 
@@ -9,7 +9,6 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
-from ..auth import ROLE_PERMISSIONS
 from ..diagnostics import build_diagnostic, diagnostic_zip
 from ..eventlog import has_match, read_match
 from ..insights import build_insights
@@ -29,21 +28,6 @@ from ..venues import overview as venues_overview
 from .common import auth_config, db_path_of, events_of, guard, request_lang, safe_match_id
 
 router = APIRouter()
-
-
-@router.get("/me")
-async def whoami(request: Request) -> dict[str, Any]:
-    principal, _ = guard(request, "read")
-    permissions = ROLE_PERMISSIONS.get(principal.role, set())
-    config = auth_config()
-    return {
-        "name": principal.name,
-        "role": principal.role,
-        "permissions": sorted(permissions),
-        "auth": config.mode,
-        "authenticated": principal.authenticated,
-        "email": principal.email if principal.authenticated else "",
-    }
 
 
 # ---------- versioned lineups ----------
@@ -231,6 +215,7 @@ class VerifyReportIn(BaseModel):
 async def report_verify(body: VerifyReportIn, request: Request) -> dict[str, Any]:
     guard(request, "read")
     return verify_report(body.report)
+
 
 @router.get("/matches/{match_id}/preview/{player}", include_in_schema=False)
 async def web_coding_preview(match_id: str, player: str, request: Request, token: str = Query(default="")) -> HTMLResponse:

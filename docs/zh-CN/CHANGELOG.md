@@ -4,6 +4,15 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [2.6.0] — 2026-12-28
+
+### 变更 — 全仓质量审计、共享基础原语与成熟依赖替换
+
+- **成熟库替换手写轮子**：实时选手与评测客户端的有界重试改用 `tenacity`；SSE 解析改用 `httpx-sse`；HTML 标题提取与 DOM 判分改用 BeautifulSoup；显示列宽折行改用 `wcwidth`；密码哈希改用 Argon2id（`argon2-cffi`），v2.5.0 遗留的 `scrypt` 哈希仍可校验一次并在成功登录后自动升级。新增依赖均固定版本并登记到 `NOTICE`。
+- **共享内部实现、减少重复**：新增 `model_wire.py` 统一 OpenAI / Anthropic / Gemini 的请求构造与响应解码，并修复 Gemini `thought` 思考分片混入最终正文的问题；新增 `engine/seat_game.py` 收拢六款座位制引擎的座位映射、弃权与终局逻辑；新增 `evaluation/models.py` 消除 `catalog ↔ tasks_v2` 导入环；`_FlagEnv` 复用密码学挑战环境的标记判定；`archive.find_by_source` 成为实时桥与导入路径共用的按来源查重实现；`GET /me` 移到 `routes/auth_routes.py`；删除死代码与未接线的云存储空壳（`storage.py` 现在只做本地/共享卷原子写并如实文档化）。
+- **前端与工具链**：`npm run check` 改为递归检查 `apps/web/src` 下全部 `.js` 文件；版本与注释同步到 2.6.0。
+- **测试与文档**：新增 `test_audit_v260.py`（7 项），覆盖旧哈希升级、三种模型协议、DOM 标题解析、`wcwidth` 组合字符、`find_by_source` 委托与共享弃权行为；同步更新中英架构文档、项目基线、路线图、状态页与更新日志。全量门禁通过。未重打 Windows 二进制；安装包仍未签名。
+
 ## [2.5.0] — 2026-12-28
 
 ### 新增 — 本地账号：注册/登录，访客只读

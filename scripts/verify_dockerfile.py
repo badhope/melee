@@ -69,8 +69,8 @@ def check_requirements_complete() -> list[str]:
                 imports.add(node.module.split(".")[0])
     # 可选增强：代码有显式 ImportError 回退，缺失不影响启动。
     # chess 仅用于开发/测试；运行时保持 GPL-free，因此不能写进 requirements.txt。
-    # boto3 为 S3 媒体后端可选依赖，未安装自动使用本地存储。
-    optional = {"chess", "boto3"}
+    # 媒体存储使用本地目录/共享卷（MELEE_SHARED_MEDIA_DIR）；不依赖可选对象存储 SDK。
+    optional = {"chess"}
     third_party = {name for name in imports if name not in stdlib and name not in local and name not in optional}
 
     # import 名 → 发行名（dist name 不总是等于 import 名）
@@ -81,6 +81,8 @@ def check_requirements_complete() -> list[str]:
         "prometheus_client": "prometheus-client",
         "prometheus_fastapi_instrumentator": "prometheus-fastapi-instrumentator",
         "apscheduler": "apscheduler",
+        "bs4": "beautifulsoup4",
+        "httpx_sse": "httpx-sse",
     }
     requirements = (ROOT / "requirements.txt").read_text(encoding="utf-8").lower()
     problems = []

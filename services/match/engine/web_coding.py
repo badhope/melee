@@ -8,8 +8,9 @@ replay produces the same scorecard every time.
 
 from __future__ import annotations
 
-import re
 from typing import Any
+
+from bs4 import BeautifulSoup
 
 from .base import AppliedEffect, Game, Move, MoveResult
 
@@ -72,27 +73,29 @@ def prompt_for(seed: int, lang: str = "zh") -> dict[str, Any]:
 
 
 def _title_of(html: str, fallback: str) -> str:
-    match = re.search(r"<title[^>]*>(.*?)</title>", html, re.IGNORECASE | re.DOTALL)
-    if not match:
-        match = re.search(r"<h1[^>]*>(.*?)</h1>", html, re.IGNORECASE | re.DOTALL)
-    text = re.sub(r"<[^>]+>", " ", match.group(1)) if match else ""
-    text = re.sub(r"\s+", " ", text).strip()
+    """用 BeautifulSoup 解析标题，实体解码与嵌套标签都交给成熟 HTML 解析器。"""
+    soup = BeautifulSoup(html, "html.parser")
+    node = soup.find("title")
+    if node is None or not node.get_text(strip=True):
+        node = soup.find("h1")
+    text = " ".join(node.get_text(" ", strip=True).split()) if node is not None else ""
     return (text or fallback)[:80]
 
 
 def score_submission(html: str, prompt: dict[str, Any]) -> dict[str, int]:
     """Deterministic 0–10 scores across design, interaction, accessibility and brief fit."""
     text = html.lower()
+    soup = BeautifulSoup(html, "html.parser")
     design = 0
     design += 2 if "<style" in text else 0
     design += 1 if "var(--" in text or "--" in text else 0
     design += 1 if "gradient(" in text else 0
     design += 1 if "@keyframes" in text or "animation" in text else 0
     design += 1 if "@media" in text else 0
-    design += 1 if len(re.findall(r"class=", text)) >= 4 else 0
+    design += 1 if len(soup.find_all(class_=True)) >= 4 else 0
     design += 1 if ("box-shadow" in text or "border-radius" in text) else 0
     design += 1 if ("<svg" in text or "backdrop-filter" in text or "grid-template" in text) else 0
-    design += 1 if len(re.findall(r">\s*<section|<section", text)) >= 2 else 0
+    design += 1 if len(soup.find_all("section")) >= 2 else 0
     design = min(10, design)
 
     interaction = 0
@@ -121,7 +124,7 @@ def score_submission(html: str, prompt: dict[str, Any]) -> dict[str, int]:
     hits = sum(1 for word in keywords if word and word in text)
     coverage = hits / max(1, len(keywords))
     brief = int(round(coverage * 6))
-    brief += 1 if len(re.findall(r"<h1", text)) >= 1 else 0
+    brief += 1 if soup.find("h1") is not None else 0
     brief += 1 if len(html) >= 1200 else 0
     brief += 1 if "@media" in text else 0
     brief += 1 if 2600 <= len(html) <= 28000 else 0

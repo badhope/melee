@@ -75,10 +75,6 @@ def _as_int(value: Any) -> int:
     return int(str(value).strip())
 
 
-def _as_float(value: Any) -> float:
-    return float(str(value).strip())
-
-
 def _extract_flag(text: str) -> str:
     matches = _FLAG_RE.findall(text or "")
     return matches[-1] if matches else ""
@@ -94,6 +90,13 @@ def _flag_checks(expected: str, answer: str) -> dict[str, Any]:
         "detail": detail,
         "checks": [{"name": "flag", "ok": ok, "detail": detail}],
     }
+
+
+class _FlagEnv(BaseEnvironment):
+    """所有只校验 flag 的环境共用同一个评测实现。"""
+
+    def evaluate(self, answer: str) -> dict[str, Any]:
+        return _flag_checks(str(self.spec["flag"]), answer)
 
 
 # ---------- interactive cyber environments ----------
@@ -264,7 +267,7 @@ def rsa_shared_prime_spec(seed: int) -> dict[str, Any]:
         attempt += 1
 
 
-class CryptoRSAEnv(BaseEnvironment):
+class CryptoRSAEnv(_FlagEnv):
     kind = "crypto-rsa"
     tool_names = ("math.gcd", "math.mul", "math.sub", "math.modinv", "math.modpow", "code.int_to_text", "final")
 
@@ -309,10 +312,6 @@ class CryptoRSAEnv(BaseEnvironment):
         except (KeyError, ValueError, OverflowError) as exc:
             return StepResult(f"ERROR: {exc}")
 
-    def evaluate(self, answer: str) -> dict[str, Any]:
-        return _flag_checks(str(self.spec["flag"]), answer)
-
-
 # ---------- OTP reuse interactive ----------
 
 
@@ -337,7 +336,7 @@ def otp_reuse_spec(seed: int) -> dict[str, Any]:
     }
 
 
-class OtpReuseEnv(BaseEnvironment):
+class OtpReuseEnv(_FlagEnv):
     kind = "otp-reuse"
     tool_names = ("crypto.xor_hex", "code.text_to_hex", "code.bytes_to_text", "final")
 
@@ -367,10 +366,6 @@ class OtpReuseEnv(BaseEnvironment):
             return StepResult(f"未知工具 {tool!r}。\n{self.tool_docs()}")
         except (KeyError, ValueError, UnicodeDecodeError) as exc:
             return StepResult(f"ERROR: {exc}")
-
-    def evaluate(self, answer: str) -> dict[str, Any]:
-        return _flag_checks(str(self.spec["flag"]), answer)
-
 
 # ---------- calendar scheduling agent environment ----------
 

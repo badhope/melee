@@ -521,10 +521,6 @@ def dots_and_boxes_move(state: dict, moves: list) -> str:
     return min(scored, key=lambda item: (item[1], item[2]))[2]
 
 
-def _morris_lines_for(pid: str, mills: list) -> list:
-    return [line for line in mills if pid in line]
-
-
 def nine_mens_morris_move(state: dict, moves: list) -> str:
     """直棋：成三优先，其次封堵对方成三与累计两连；吃子挑最能削弱对方威胁的。"""
     gs = state.get("gameState") or {}

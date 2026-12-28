@@ -16,6 +16,9 @@ import time
 from pathlib import Path
 from typing import Any
 
+from argon2 import PasswordHasher
+from argon2.exceptions import InvalidHashError, VerificationError
+
 from .db import connect, ensure_schema
 
 SESSION_COOKIE = "melee_session"
@@ -24,10 +27,12 @@ DEFAULT_ROLE = "user"
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_\-\u4e00-\u9fff]{3,24}$")
 EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,190}\.[A-Za-z]{2,24}$")
 
-_SCRYPT_N = 2**14
-_SCRYPT_R = 8
-_SCRYPT_P = 1
-_SCRYPT_DKLEN = 32
+_HASHER = PasswordHasher()
+# v2.5.0 的旧账号使用 scrypt 哈希；保留只读校验分支，登录成功后自动升级为 argon2id。
+_LEGACY_SCRYPT_N = 2**14
+_LEGACY_SCRYPT_R = 8
+_LEGACY_SCRYPT_P = 1
+_LEGACY_SCRYPT_DKLEN = 32
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
@@ -75,35 +80,50 @@ def _b64d(text: str) -> bytes:
     return base64.urlsafe_b64decode(text + padding)
 
 
-def _scrypt(password: str, salt: bytes, *, n: int, r: int, p: int, dklen: int) -> bytes:
-    return hashlib.scrypt(
-        password.encode("utf-8"),
-        salt=salt,
-        n=n,
-        r=r,
-        p=p,
-        maxmem=64 * 1024 * 1024,
-        dklen=dklen,
-    )
-
-
-def hash_password(password: str) -> str:
-    salt = secrets.token_bytes(16)
-    digest = _scrypt(password, salt, n=_SCRYPT_N, r=_SCRYPT_R, p=_SCRYPT_P, dklen=_SCRYPT_DKLEN)
-    return f"scrypt${_SCRYPT_N}${_SCRYPT_R}${_SCRYPT_P}${_b64e(salt)}${_b64e(digest)}"
-
-
-def verify_password(password: str, stored: str) -> bool:
+def _verify_legacy_scrypt(password: str, stored: str) -> bool:
     try:
         scheme, n, r, p, salt_text, digest_text = stored.split("$")
         if scheme != "scrypt":
             return False
         salt = _b64d(salt_text)
         expected = _b64d(digest_text)
-        actual = _scrypt(password, salt, n=int(n), r=int(r), p=int(p), dklen=len(expected))
+        actual = hashlib.scrypt(
+            password.encode("utf-8"),
+            salt=salt,
+            n=int(n),
+            r=int(r),
+            p=int(p),
+            maxmem=64 * 1024 * 1024,
+            dklen=len(expected),
+        )
     except (ValueError, TypeError):
         return False
     return hmac.compare_digest(actual, expected)
+
+
+def hash_password(password: str) -> str:
+    """Argon2id（argon2-cffi 默认参数：time=3, memory=64 MiB, parallelism=4）。"""
+    return _HASHER.hash(password)
+
+
+def _needs_rehash(stored: str) -> bool:
+    if not stored.startswith("$argon2"):
+        return True
+    try:
+        return _HASHER.check_needs_rehash(stored)
+    except InvalidHashError:
+        return True
+
+
+def verify_password(password: str, stored: str) -> bool:
+    if stored.startswith("$argon2"):
+        try:
+            return bool(_HASHER.verify(stored, password))
+        except (VerificationError, InvalidHashError):
+            return False
+    if stored.startswith("scrypt$"):
+        return _verify_legacy_scrypt(password, stored)
+    return False
 
 
 _DUMMY_HASH: str | None = None
@@ -141,16 +161,6 @@ def _row_public(row: Any) -> dict[str, Any]:
         "role": row["role"],
         "createdAt": row["created_at"],
     }
-
-
-def get_user(db_path: str | Path, user_id: str) -> dict[str, Any] | None:
-    conn = connect(str(db_path), rows=True)
-    try:
-        ensure_schema(conn, db_path, SCHEMA, "accounts")
-        row = conn.execute("SELECT * FROM users WHERE user_id = ?", (user_id,)).fetchone()
-        return _row_public(row) if row is not None else None
-    finally:
-        conn.close()
 
 
 def register_account(
@@ -201,6 +211,16 @@ def authenticate_account(db_path: str | Path, identifier: str, password: str) ->
             return None
         if not verify_password(password, row["password_hash"]):
             return None
+        # 旧 scrypt 或旧参数的 argon2 哈希在成功登录时顺手升级，不打断登录流程。
+        if _needs_rehash(row["password_hash"]):
+            try:
+                conn.execute(
+                    "UPDATE users SET password_hash = ?, updated_at = ? WHERE user_id = ?",
+                    (hash_password(password), _utcnow(), row["user_id"]),
+                )
+                conn.commit()
+            except sqlite3.Error:
+                conn.rollback()
         return _row_public(row)
     finally:
         conn.close()

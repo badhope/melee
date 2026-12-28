@@ -48,8 +48,6 @@ class HTTPAgentConfig:
     retry_backoff_s: float = 0.5
     # 响应体上限：防止外部端点返回巨量文本把事件日志撑爆。
     max_response_chars: int = 4000
-    # 指定响应格式；留空则两种都接受。
-    response_format: str = "auto"
 
 
 class HTTPAgent:

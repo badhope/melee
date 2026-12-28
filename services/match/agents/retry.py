@@ -1,22 +1,30 @@
 """选手请求的公共重试骨架：预算检查、可重试判定、线性退避。
 
 HTTPAgent 与 LLM 的三条请求路径此前各写一遍循环，连“最后一次失败直接
-返回”的边界都各自维护。这里只统一控制流，业务差异（URL、记账、解析）
-仍留在各自的 send() 里。
+返回”的边界都各自维护。这里用 ``tenacity`` 统一控制流，业务差异
+（URL、记账、解析）仍留在各自的 send() 里。
 """
 
 from __future__ import annotations
 
-import time
 from collections.abc import Callable
 from typing import TypeVar
 
 import httpx
+from tenacity import RetryError, Retrying, retry_if_exception_type, stop_after_attempt, wait_incrementing
 
 from .errors import http_failure, transport_failure
 
 T = TypeVar("T")
 _TransportFormatter = Callable[[Exception, str], str]
+
+
+class _RetryableFailure(Exception):
+    """一次可重试的失败；消息已经脱敏，随异常带给 tenacity。"""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+        self.message = message
 
 
 def with_retry(
@@ -36,26 +44,40 @@ def with_retry(
     """
     format_transport = transport_message or transport_failure
     last = "[transport-error] 未知错误"
-    for attempt in range(max(1, attempts)):
-        # 预算检查放在每次尝试之前：重试也要计入。
+    total_attempts = max(1, int(attempts))
+    backoff = max(0.0, float(backoff_s))
+
+    def attempt_once() -> tuple[T | None, str | None]:
+        nonlocal last
+        # 预算检查放在每次尝试之前：重试也要计入；它不是 RetryableFailure，
+        # 因此预算异常会直接冒泡，而不是被吞成一次普通犯规。
         if ensure_budget is not None:
             ensure_budget()
         try:
             result, failure = send()
         except httpx.HTTPStatusError as exc:
             last, retryable = http_failure(exc, api_key, error_chars)
-            if not retryable or attempt == attempts - 1:
+            if not retryable:
                 return None, last
+            raise _RetryableFailure(last) from exc
         except Exception as exc:  # noqa: BLE001 - 任何失败都要变成一次可记录的犯规
             last = format_transport(exc, api_key)
-            if attempt == attempts - 1:
-                return None, last
-        else:
-            if failure is not None:
-                return None, failure
-            return result, None
-        time.sleep(backoff_s * (attempt + 1))
-    return None, last
+            raise _RetryableFailure(last) from exc
+        if failure is not None:
+            return None, failure
+        return result, None
+
+    retrying = Retrying(
+        retry=retry_if_exception_type(_RetryableFailure),
+        stop=stop_after_attempt(total_attempts),
+        wait=wait_incrementing(start=backoff, increment=backoff),
+        reraise=False,
+    )
+    try:
+        return retrying(attempt_once)
+    except RetryError as exc:
+        failure = exc.last_attempt.exception()
+        return None, failure.message if isinstance(failure, _RetryableFailure) else last
 
 
 def retry_for(

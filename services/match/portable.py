@@ -99,25 +99,9 @@ def _fingerprint(document: dict[str, Any]) -> str:
 
 def find_imported(db_path: str | Path, source: str, source_id: str) -> str | None:
     """按 (source, source_id) 查已导入场次；给路由在扣配额前做幂等判断。"""
-    if not source_id:
-        return None
-    from .archive import SCHEMA as ARCHIVE_SCHEMA
-    from .db import ensure_schema
-    from .eventlog import SCHEMA as EVENT_SCHEMA
-    from .migrations import migrate
+    from .archive import find_by_source
 
-    conn = connect(str(db_path), timeout=30.0)
-    try:
-        ensure_schema(conn, str(db_path), EVENT_SCHEMA, "eventlog")
-        ensure_schema(conn, str(db_path), ARCHIVE_SCHEMA, "archive")
-        migrate(conn)
-        row = conn.execute(
-            "SELECT match_id FROM matches WHERE source = ? AND source_id = ? LIMIT 1",
-            (source, source_id),
-        ).fetchone()
-        return str(row[0]) if row else None
-    finally:
-        conn.close()
+    return find_by_source(db_path, source, source_id)
 
 
 def import_match(db_path: str | Path, document: dict[str, Any], *, new_match_id: str | None = None) -> dict[str, Any]:
@@ -229,7 +213,6 @@ def import_match(db_path: str | Path, document: dict[str, Any], *, new_match_id:
 
 # 导入上限：一份导出文件是"一场比赛"，恶意或误操作的大文件不该把库撑爆。
 MAX_IMPORT_EVENTS = 200_000
-MAX_IMPORT_BYTES = 64 * 1024 * 1024
 
 EVENT_ENVELOPE_REQUIRED = ("seq", "type", "payload")
 
