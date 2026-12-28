@@ -7,6 +7,7 @@
 - 鉴权：`MELEE_AUTH=token` 时，除 `/health` 与公开分享端点外都要 `Authorization: Bearer <token>`；
   公开分享端点指 `/share/{matchId}` 与 `/matches/{matchId}/card.png`（`MELEE_PUBLIC_SHARE=on`，默认），
   只暴露战报摘要；设成 `off` 则与其它接口一样要求鉴权；
+  `MELEE_AUTH=account` 时未登录访客只有只读 `anonymous` 角色（公开页面与只读接口可用），写/运维接口返回 `401 请先登录`；通过 `/auth/register`、`/auth/login`、`/auth/logout` 注册/登录/登出（会话 cookie `melee_session`），`/me` 返回 `auth`、`authenticated` 与 `email`；
 - 配额：`/matches` 与 `/clips/render` 按 token 每日计数，超限返回 429；
 - 限流：按 IP 分档（读 120/分、建场 10/分、渲染 5/分、SSE 30/分）；
 - 错误：400/401/403/404/413/422/429/503，响应体统一 `{"detail": "..."}`。
@@ -377,6 +378,21 @@ Kaggle Game Arena、TextArena `turns` 快照和中性 `melee.episode/1` 都会�
 ```json
 {"ticket":"...","ttlSec":60}
 ```
+
+### `POST /auth/register` / `POST /auth/login` / `POST /auth/logout`
+
+仅在 `MELEE_AUTH=account` 时可用。v2.5.0 暂不发送邮箱验证码，格式正确且未被占用的邮箱即可完成注册。
+
+```jsonc
+// POST /auth/register -> 201 + Set-Cookie: melee_session=...; HttpOnly; SameSite=Lax
+{"username": "alice_01", "email": "alice@example.com", "password": "secret123"}
+// POST /auth/login -> 200 + cookie；identifier 可为用户名或邮箱
+{"identifier": "alice_01", "password": "secret123"}
+// POST /auth/logout -> 200，撤销会话并清除 cookie
+```
+
+- 校验：用户名 3–24 位字母/数字/`_`/`-`/中文；密码至少 6 位；用户名或邮箱重复（大小写不敏感）返回 409。
+- `GET /me` 返回 `{name, role, permissions, auth: "account", authenticated, email}`；`anonymous` 只有 `read`，`user` 拥有站内完整使用权限。
 
 ## 赛季
 

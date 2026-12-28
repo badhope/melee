@@ -50,6 +50,21 @@ melee.example.com {
 
 `{remote_host}` overwrites a spoofed client header, which is exactly what you want. On nginx use `proxy_set_header X-Forwarded-For $remote_addr;`, not `$proxy_add_x_forwarded_for`.
 
+
+### Account mode (register / sign in)
+
+To let visitors browse without signing in while allowing registered users to create matches, run evals and direct:
+
+```bash
+MELEE_AUTH=account \
+MELEE_COOKIE_SECURE=on \
+MELEE_TRUSTED_PROXY_HOPS=1 \
+MELEE_FORWARDED_ALLOW_IPS=127.0.0.1 \
+python scripts/serve.py --host 127.0.0.1 --port 8099
+```
+
+Registration takes a username, email and password; **email verification is intentionally not sent in v2.5.0** — a valid, unique email is enough. Guests get read-only access to public pages and APIs; all write and operator endpoints answer `401 请先登录`. The session cookie is `HttpOnly` + `SameSite=Lax` (and `Secure` with `MELEE_COOKIE_SECURE=on`), so the reverse proxy must preserve `Host` and set `X-Forwarded-Proto $scheme` (Caddy does both automatically). Login and registration are rate-limited to 12/min per IP; cross-origin write requests are rejected by an `Origin` check.
+
 ## C. API, workers and Redis
 
 ```bash

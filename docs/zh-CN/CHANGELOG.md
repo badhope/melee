@@ -4,6 +4,16 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [2.5.0] — 2026-12-28
+
+### 新增 — 本地账号：注册/登录，访客只读
+
+- **新增 `MELEE_AUTH=account` 模式**：支持用户名、邮箱、密码的本地账号。本版按需求暂不发送邮箱验证码：邮箱格式正确且未被占用即可注册。密码以每用户独立盐值的 `scrypt` 哈希保存；会话是 256 位随机 token，数据库只存其 SHA-256 摘要，通过 `HttpOnly`、`SameSite=Lax` cookie 下发（HTTPS 部署打开 `MELEE_COOKIE_SECURE=on`，默认 30 天有效）。
+- **账号 API**：`POST /auth/register`（201，注册即登录）、`POST /auth/login`（用户名或邮箱均可，大小写不敏感）、`POST /auth/logout`；`GET /me` 新增 `auth`、`authenticated` 与登录用户的 `email`。登录/注册限流 12 次/分钟，account 模式的写请求会校验 `Origin` 防跨站。
+- **访客只读权限模型**：新增只有 `read` 权限的 `anonymous` 角色，未登录可浏览首页赛事库、观战/回放与 3D 赛场、赛季、战报、Web Coding 预览和评测榜；写操作与运维接口（建场、赛季、评测 BYOK、教练、渲染、导播、任务/调度/webhook、诊断、ops）返回 `401 请先登录`。注册账号获得 `user` 角色，拥有站内完整使用权限。
+- **网页端**：新增 `login.html`（登录/注册双标签、双语、移动端适配），顶栏账号菜单（登录 / 用户名 + 退出登录），访客的无权限按钮禁用并提示「登录后使用」，会话过期自动跳转 `login.html?next=…`，导播/后台等运维页对访客自动引导登录；token/off 模式保持原有界面。
+- **测试**：新增 `test_accounts.py`（7 项）覆盖密码哈希、重复/格式校验、会话撤销与过期、访客只读与写拒绝、注册/登录/登出 cookie 流程、CSRF 同源校验、静态 API token 兼容与前端契约；`login.html` 纳入无障碍巡检页面。2.4.0 既有测试保持通过。
+
 ## [2.4.0] — 2026-12-28
 
 ### 新增 — 评测榜重复运行统计、波动区间与均值分排序

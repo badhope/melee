@@ -190,6 +190,27 @@ def _apply_metrics_auth(app: FastAPI) -> None:
         return await call_next(request)
 
 
+def _apply_account_csrf(app: FastAPI) -> None:
+    """account 模式下的跨站写请求防线。
+
+    HttpOnly cookie 由浏览器自动携带；SameSite=Lax 已挡住跨站 POST，这里再用
+    Origin 主机名做一层校验（无 Origin 的 curl/脚本请求放行，保持 API 兼容）。
+    """
+    @app.middleware("http")
+    async def guard_account_origin(request: Request, call_next: Any) -> Any:
+        if settings().auth == "account" and request.method in {"POST", "PUT", "PATCH", "DELETE"}:
+            origin = request.headers.get("origin")
+            if origin:
+                from urllib.parse import urlsplit
+
+                origin_host = (urlsplit(origin).hostname or "").lower()
+                host_header = (request.headers.get("host") or "").split(":")[0].lower()
+                request_host = host_header or (request.url.hostname or "").lower()
+                if origin_host and request_host and origin_host != request_host:
+                    return JSONResponse(status_code=403, content={"detail": "跨站请求被拒绝"})
+        return await call_next(request)
+
+
 def create_app(db_path: Path | None = None) -> FastAPI:
     """构造 HTTP 应用。`db_path` 默认沿用模块级 `DB_PATH`（测试会 patch 它）。"""
     resolved = Path(db_path) if db_path is not None else Path(DB_PATH)
@@ -231,6 +252,7 @@ def create_app(db_path: Path | None = None) -> FastAPI:
     app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=6)
 
     _apply_security_headers(app)
+    _apply_account_csrf(app)
     install_metrics(app, resolved)
     _apply_metrics_auth(app)
     # 必须最后挂：Starlette 后添加的中间件在外层，OpenTelemetry 的 server span

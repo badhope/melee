@@ -30,10 +30,11 @@ PAGES = [
     ("season", "season.html"),
     ("director", "director.html"),
     ("admin", "admin.html"),
+    ("login", "login.html"),
 ]
 
 # 漏翻的显形特征：i18n.t() 找不到键时返回键名本身，形如 `home.hero.title`。
-MISSING_KEY = re.compile(r"\b(?:home|watch|recap|season|director|quick|common|nav|shot|team|game|time)\.[a-zA-Z][\w.]*")
+MISSING_KEY = re.compile(r"\b(?:home|watch|recap|season|director|quick|common|nav|shot|team|game|time|auth)\.[a-zA-Z][\w.]*")
 
 
 class Report:

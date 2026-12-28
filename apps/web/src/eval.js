@@ -1725,7 +1725,9 @@ async function boot() {
   const me = await loadMe()
   canWrite = can(me, 'write_eval')
   if (!canWrite) {
-    el('evRoleHint').textContent = t('eval.roleHint', { role: me?.role || 'viewer' })
+    el('evRoleHint').textContent = me?.auth === 'account' && !me.authenticated
+      ? t('auth.loginToUse')
+      : t('eval.roleHint', { role: me?.role || 'viewer' })
   } else if (me && me.role && me.role !== 'admin') {
     el('evRoleHint').textContent = t('eval.roleWriterHint', { role: me.role })
   }

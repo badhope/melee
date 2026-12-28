@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     port: int = 8099
 
     auth: str = "off"
+    # account 模式：登录会话 cookie 是否只在 HTTPS 下发送。生产由反代终止 TLS 时打开。
+    cookie_secure: bool = False
+    account_session_days: int = 30
     api_tokens: str = ""
     # Optional role map: `alice:director,bob:viewer`; names without a map default to admin.
     token_role_map: str = ""
@@ -82,14 +85,14 @@ class Settings(BaseSettings):
     @field_validator("auth")
     @classmethod
     def _auth_mode(cls, value: str) -> str:
-        return value if value in {"off", "token"} else "off"
+        return value if value in {"off", "token", "account"} else "off"
 
     @field_validator("ratelimit", "broadcast", "tracing")
     @classmethod
     def _known_backends(cls, value: str) -> str:
         return value.strip().lower() or "memory"
 
-    @field_validator("allow_private_endpoints", "inline_worker", "worker", "public_share", mode="before")
+    @field_validator("allow_private_endpoints", "inline_worker", "worker", "public_share", "cookie_secure", mode="before")
     @classmethod
     def _bool_from_env(cls, value: object) -> object:
         if isinstance(value, str):

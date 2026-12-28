@@ -366,7 +366,17 @@ def run(browser_name: str, api: str, ids: dict[str, str], headed: bool) -> Audit
         # ---- 首页 ----
         attach(page, audit, "home")
         page.goto(f"{api}/index.html", wait_until="networkidle")
-        page.wait_for_timeout(800)
+        # 首页 boot 先拉 games，再并行拉 live/stats，最后拉 archive；给异步渲染留出
+        # 明确的完成条件，而不是用一个固定 sleep 和慢机器/浏览器启动速度赌运气。
+        try:
+            page.wait_for_function(
+                "() => document.querySelectorAll('#liveStrip .live-card').length > 0"
+                " && document.querySelectorAll('#archive .mcard').length > 0",
+                timeout=8000,
+            )
+        except Exception:
+            pass
+        page.wait_for_timeout(200)
         audit.check(
             page.locator("#liveStrip .live-card").count() > 0,
             "home: 直播条渲染直播卡",
@@ -427,6 +437,16 @@ def run(browser_name: str, api: str, ids: dict[str, str], headed: bool) -> Audit
             audit.ok("watch: 提问记录渲染")
         except Exception:
             audit.bad("watch: 提问记录未渲染", page.inner_text("#historyList")[:80])
+        # SSE 在慢机器/多内核同时跑时可能还在握手；等待进入连接态（或比赛已结束），
+        # 而不是加载后 1.5 秒就断言，避免把偶发慢连接误报成断线。
+        try:
+            page.wait_for_function(
+                "() => { const t = (document.querySelector('#conn')?.innerText || '').trim();"
+                " return ['已连接','重连中','已结束','Connected','Reconnecting','Finished'].includes(t) }",
+                timeout=8000,
+            )
+        except Exception:
+            pass
         conn = page.inner_text("#conn")
         # 直播场可能在本轮审计期间跑完，此时显示「已结束」也正确。
         # 连接状态文案跟随界面语言（浏览器 zh-CN 时会显示中文）。

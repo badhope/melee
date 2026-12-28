@@ -2,7 +2,7 @@
 
 > 这是全团队唯一的信息锚点。基线版本以远程 `main` 已发布的提交为准；工作树里的未提交改动只能标为“进行中”，不能写成已交付。
 >
-> 远端基线：tag `v2.4.0`（评测榜重复运行统计、波动区间与均值分排序；发布提交以 tag 为准，精确 hash 以 `git rev-parse v2.4.0` 为准）
+> 远端基线：tag `v2.5.0`（本地账号注册登录、访客只读；发布提交以 tag 为准，精确 hash 以 `git rev-parse v2.5.0` 为准）
 > 基线日期：2026-12-28
 > 维护规则：每次发版同时更新本文件、`CHANGELOG.md` 与 `services/match/version.py`；三处版本必须一致。
 
@@ -11,8 +11,8 @@
 | 项 | 当前值 | 说明 |
 |---|---|---|
 | 产品定位 | AI 原生可视化对抗观赛平台 | 不做“谁更强”的排行榜，核心是“这一局发生了什么、为什么、教练能否改变” |
-| 已发布版本 | `2.4.0` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v2.4.0` 已同步。在 2.3.0（评测探索 + 3D 天空/PBR/物理）之上，2.4.0 新增 1–3 轮重复运行（连续种子），把每条公开已完成 eval-v2 评测聚合为每赛道最佳/均值/样本 σ/95% Student-t 置信区间/任务通过率，以及入口级平均全能分、平均波动与重复赛道数；新增 `mean` 排序、重复标签与均值行、能力条 95% 区间带与均值刻度、16 行对比表；35 个 arena3d 场景中画质全部复检零错误。未重打 Windows 二进制，安装包仍未签名 |
-| 工作树状态 | clean | 2.4.0 发布后工作树 clean |
+| 已发布版本 | `2.5.0` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v2.5.0` 已同步。在 2.4.0（重复运行统计）之上，2.5.0 新增 `MELEE_AUTH=account` 本地账号（用户名/邮箱/密码注册，本版暂不发送邮箱验证码；用户名或邮箱登录；退出登录）、独立盐值 scrypt 密码哈希与随机会话 token 摘要存入 HttpOnly SameSite=Lax cookie、访客只读 `anonymous` 角色、注册用户站内完整 `user` 角色、双语响应式 `login.html`、顶栏账号菜单、访客无权限控件禁用与 401 自动跳登录。未重打 Windows 二进制，安装包仍未签名 |
+| 工作树状态 | clean | 2.5.0 发布后工作树 clean |
 | 运行时 | Python 3.12 / FastAPI / SQLite / SSE | 单进程可跑；Windows 安装包与 Linux 服务共用一套代码 |
 | 前端 | 零构建静态页 + REST/SSE | `apps/web/` 直接挂服务根路径，无 npm 运行时依赖 |
 | 事件真相 | append-only 事件日志 | 直播、回放、战报、导播、OBS、嵌入页共用同一份事件流 |
@@ -24,6 +24,7 @@
 | 1.19.1 门禁 | 1504 passed / 1 skipped | 行覆盖 92.64%、分支 85.39%；审计 49/49（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0（34 个赛制）、韧性 15/0、前端 54/54；ruff/bandit/许可证/契约/CVE/Docker 通过 |
 | 1.19.2 门禁 | 1509 passed / 1 skipped | 行覆盖 92.64%、分支 85.39%；审计 49/49（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0（34 个赛制）、韧性 15/0、前端 54/54；ruff/bandit/许可证/契约/CVE/Docker 通过 |
 | 1.19.3 门禁 | 1509 passed / 1 skipped | 行覆盖 92.64%、分支 85.39%；审计 49/49（chromium；firefox/webkit 本机未装，记为 SKIP）、对比度 26/26、i18n 20/0、验收 38/0（34 个赛制）、韧性 15/0、前端 54/54；ruff/bandit/许可证/契约/CVE/Docker 通过 |
+| 2.5.0 门禁 | 1589 passed / 1 skipped | 行覆盖率 92.85%、分支覆盖率 86.03%；UI 审计 Chromium 49/49、Firefox 41/41（本机未装 WebKit，记为 SKIP）、对比度 26/26、i18n 23/0、无障碍 10 页 0 问题、前端 gzip 体积 264.5/720 KiB（html 26.9、css 36.7、js 200.9）、外部验收 38/0（35 个赛制）、复杂场景韧性 15/0、前端单测 60/60、视觉回归 4 图零差异、安装器模板 v2.5.0；ruff/bandit/licenses/contract/CVE（1 条 moderate）/Docker/installer 全过；ALL GREEN（日志 `/tmp/melee-verify-250.log`） |
 | 2.4.0 门禁 | 1579 passed / 1 skipped | 行覆盖率 92.82%、分支覆盖率 86.05%；UI 审计 49/49（Chromium；本机未装 Firefox/WebKit，记为 SKIP）、对比度 26/26、i18n 20/0、无障碍 9 页 0 问题、前端 gzip 体积 257.0/720 KiB（html 25.4、css 35.4、js 196.2）、外部验收 38/0（35 个赛制）、复杂场景韧性 15/0、前端单测 60/60、视觉回归 4 图零差异、安装器模板 v2.4.0；ruff/bandit/licenses/contract/CVE（1 条 moderate）/Docker/installer 全过；ALL GREEN（日志 `/tmp/melee-verify-240.log`） |
 | 2.3.0 门禁 | 1578 passed / 1 skipped | 行覆盖率 92.82%、分支覆盖率 86.04%；UI 审计 49/49（Chromium；本机未装 Firefox/WebKit，记为 SKIP）、对比度 26/26、i18n 20/0、无障碍 9 页 0 问题、前端 gzip 体积 254.6/720 KiB（html 25.2、css 35.3、js 194.1）、外部验收 38/0（35 个赛制）、复杂场景韧性 15/0、前端单测 60/60、视觉回归 4 图零差异、安装器模板 v2.3.0；ruff/bandit/licenses/contract/CVE（1 条 moderate）/Docker/installer 全过；ALL GREEN（日志 `/tmp/melee-verify-230.log`） |
 | 2.2.1 门禁 | 1575 passed / 1 skipped | 行覆盖率 92.78%、分支覆盖率 85.95%；UI 审计 49/49（Chromium；本机未装 Firefox/WebKit，记为 SKIP）、对比度 26/26、i18n 20/0、无障碍 9 页 0 问题、前端 gzip 体积 242.5/720 KiB（html 24.6、css 34.1、js 183.8）、外部验收 38/0（35 个赛制）、复杂场景韧性 15/0、前端单测 54/54、视觉回归 4 图零差异、安装器模板 v2.2.1；ruff/bandit/licenses/contract/CVE/Docker/installer 全过；ALL GREEN（日志 `/tmp/melee-verify-221.log`） |
@@ -58,7 +59,13 @@
 
 ## 二、已交付功能清单
 
-以远程 `v2.4.0` 为准。
+以远程 `v2.5.0` 为准。
+
+### 2.0.6 本地账号：注册/登录，访客只读（2.5.0）
+
+- 后端（`accounts.py`、`routes/auth_routes.py`、`auth.py`、`routes/common.py`、`api.py`）：新增 `MELEE_AUTH=account` 模式，在 SQLite 中保存 `users` 与 `sessions`。密码使用每用户独立盐值的 `scrypt` 哈希；会话是 256 位随机 token，数据库只保存其 SHA-256 摘要，通过 `HttpOnly`、`SameSite=Lax` cookie 下发（`MELEE_COOKIE_SECURE=on`，默认 30 天有效，可用 `MELEE_ACCOUNT_SESSION_DAYS` 调整）。`POST /auth/register`（201 并自动登录；本版不发送邮箱验证码，只校验格式与唯一性；用户名 3–24 位字母/数字/`_`/`-`/中文，密码至少 6 位）、`POST /auth/login`（用户名或邮箱，大小写不敏感）、`POST /auth/logout`；登录/注册限流 12 次/分；account 模式写请求校验同源 `Origin`。`GET /me` 新增 `auth`、`authenticated`、`email`。角色新增 `anonymous`（只读）与 `user`（站内完整权限）；访客写操作/运维接口返回 `401 请先登录`；`ticket_principal` 允许访客观看直播与媒体；任务/调度/webhook/导播只读/诊断/ops 改用 `read_ops`。
+- 前端（`login.html` / `login.css` / `src/login.js` / `src/auth.js` 及 role/API/nav 更新）：双语响应式登录/注册页（双标签、前端校验、后端错误本地化、安全 `next` 跳转）；顶栏账号菜单（登录，或用户名 + 退出登录）；访客的 `data-perm` 控件禁用并提示「登录后使用」，链接与快速开赛跳转登录；`api.js` 使用同源凭据并在 401 时跳转 `login.html?next=…`；导播/后台等运维页对访客自动引导登录；token/off 模式保持原有界面。`login.html` 已加入无障碍与双语巡检页面。
+- 测试与文档：`test_accounts.py`（7 项）覆盖密码哈希、重复/格式校验、会话生命周期/撤销/过期、访客只读与写拒绝、注册/登录/登出 cookie 流程、CSRF 同源与静态 token 兼容、前端契约。同步更新 `.env.example`、DEPLOY/PLATFORM/API/STATUS/ROADMAP/CHANGELOG/README（中英）；版本 2.5.0。未重打 Windows 二进制。
 
 ### 2.0.5 评测榜重复运行统计、波动区间与均值分排序（2.4.0）
 

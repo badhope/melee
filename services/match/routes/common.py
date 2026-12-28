@@ -23,6 +23,7 @@ from ..auth import (
     authenticate,
     check_and_consume,
     has_permission,
+    resolve_principal,
 )
 from ..db import open_db
 from ..engine import registry as game_registry
@@ -107,11 +108,14 @@ def guard(request: Request, profile: str) -> tuple[Principal, int]:
     if not allowed:
         headers["Retry-After"] = "60"
         raise HTTPException(status_code=429, detail="请求过于频繁", headers=headers)
+    config = auth_config()
     try:
-        principal = authenticate(auth_config(), request.headers.get("authorization"))
+        principal = resolve_principal(request, config)
     except AuthError as exc:
         raise HTTPException(status_code=exc.status, detail=str(exc), headers=headers) from None
     if not has_permission(principal.role, profile):
+        if config.mode == "account" and not principal.authenticated:
+            raise HTTPException(status_code=401, detail="请先登录", headers=headers)
         raise HTTPException(
             status_code=403,
             detail=f"role {principal.role} lacks permission for {profile}",
@@ -139,6 +143,9 @@ def ticket_principal(
     principal = redeem(ticket) if ticket else None
     if principal is not None:
         return principal
+    if config.mode == "account":
+        # 登录用户/匿名访客都能看直播与媒体；未登录不会因缺少 Bearer 被挡在观战之外。
+        return resolve_principal(request, config)
     try:
         return authenticate(config, request.headers.get("authorization"))
     except AuthError as exc:

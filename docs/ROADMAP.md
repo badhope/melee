@@ -159,6 +159,16 @@ These are decisions, not backlog. Re-adding them needs a new rationale.
 
 ## Released
 
+### 2.5.0 — 2026-12-28
+
+**Local accounts: register / sign in, guests read-only (minor).**
+
+| Item | Why | Acceptance |
+|---|---|---|
+| Local account auth (`MELEE_AUTH=account`) | The demo needs real accounts rather than a single shared token or HTTP basic auth | Register with username, email and password (no email code yet — format + uniqueness only), sign in by username or email, sign out; salted `scrypt` hashes, hashed random session tokens in an HttpOnly SameSite=Lax cookie, duplicate/format guards, rate limit and Origin check; `GET /me` reports account state |
+| Guest read-only permissions | Visitors should see the arena without being able to change it | New `anonymous` role has `read` only: public pages and read APIs return 200; every write/operator endpoint returns 401 `请先登录`; registered `user` role gets the full in-site permission set |
+| Account web UI | Guests need a clear path to sign in and understand why actions are disabled | New bilingual responsive `login.html` (sign-in / create-account tabs); topbar sign-in link or username + sign-out; permission-gated controls disabled with a `登录后使用` tooltip; 401 redirects to `login.html?next=…`; token/off UI unchanged |
+
 ### 2.4.0 — 2026-12-28
 
 **Repeat-run statistics, uncertainty bands and mean-score ranking (minor).**

@@ -8,6 +8,8 @@ import { onFatal } from './fatal.js'
 import { trapFocus } from './a11y.js'
 import { getLang, t } from './i18n.js'
 import { bootstrapPage, shareLink } from './ui.js'
+import { can, loadMe } from './role.js'
+import { loginUrl } from './auth.js'
 import { mountMiniStage } from './mini-stage.js'
 
 bootstrapPage({
@@ -431,7 +433,12 @@ function preferredGame() {
 
 let releaseQuickFocus = null
 
-function openQuick(gameId = '') {
+async function openQuick(gameId = '') {
+  const me = await loadMe()
+  if (me?.auth === 'account' && !can(me, 'write_match')) {
+    location.href = loginUrl()
+    return
+  }
   if (!state.games.length) {
     toast(t('quick.err.gamesLoading'), 'bad')
     return

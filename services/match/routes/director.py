@@ -14,13 +14,13 @@ router = APIRouter()
 
 @router.get("/director/matches")
 async def director_matches(request: Request) -> dict[str, Any]:
-    guard(request, "read")
+    guard(request, "read_ops")
     return {"matches": live_matches(db_path_of(request))}
 
 
 @router.get("/director/{match_id}")
 async def director_state(match_id: str, request: Request) -> dict[str, Any]:
-    guard(request, "read")
+    guard(request, "read_ops")
     db_path = db_path_of(request)
     events = events_of(db_path, match_id)
     return {

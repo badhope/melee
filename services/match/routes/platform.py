@@ -35,11 +35,14 @@ router = APIRouter()
 async def whoami(request: Request) -> dict[str, Any]:
     principal, _ = guard(request, "read")
     permissions = ROLE_PERMISSIONS.get(principal.role, set())
+    config = auth_config()
     return {
         "name": principal.name,
         "role": principal.role,
         "permissions": sorted(permissions),
-        "auth": "token" if principal.authenticated and principal.name != "local" else "off",
+        "auth": config.mode,
+        "authenticated": principal.authenticated,
+        "email": principal.email if principal.authenticated else "",
     }
 
 
@@ -187,7 +190,7 @@ async def match_diagnostic(
     request: Request,
     format: str = Query(default="json", pattern="^(json|zip)$"),
 ) -> Any:
-    guard(request, "read")
+    guard(request, "read_ops")
     safe_match_id(match_id)
     db_path = db_path_of(request)
     if not has_match(db_path, match_id):
@@ -240,7 +243,7 @@ async def web_coding_preview(match_id: str, player: str, request: Request, token
     from ..auth import AuthError, authenticate
 
     config = auth_config()
-    if config.mode != "off":
+    if config.mode == "token":
         authorization = request.headers.get("authorization")
         if not authorization and token:
             authorization = f"Bearer {token}"
@@ -248,6 +251,7 @@ async def web_coding_preview(match_id: str, player: str, request: Request, token
             authenticate(config, authorization)
         except AuthError as exc:
             raise HTTPException(status_code=exc.status, detail=str(exc)) from None
+    # account 模式下预览是公开内容：未登录也能看已提交的页面，登录与否不影响只读展示。
     safe_match_id(match_id)
     db_path = db_path_of(request)
     if not has_match(db_path, match_id):

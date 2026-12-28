@@ -2,7 +2,7 @@
 
 > 这是全团队唯一的信息锚点。基线版本以远程 `main` 已发布的提交为准；工作树里的未提交改动只能标为“进行中”，不能写成已交付。
 >
-> 远端基线：tag `v2.4.0`（评测榜重复运行统计、波动区间与均值分排序；发布提交以 tag 为准，精确 hash 以 `git rev-parse v2.4.0` 为准）
+> 远端基线：tag `v2.5.0`（本地账号注册登录、访客只读；发布提交以 tag 为准，精确 hash 以 `git rev-parse v2.5.0` 为准）
 > 基线日期：2026-12-28
 > 维护规则：每次发版同时更新本文件、`CHANGELOG.md` 与 `services/match/version.py`；三处版本必须一致。
 
@@ -11,8 +11,8 @@
 | 项 | 当前值 | 说明 |
 |---|---|---|
 | 产品定位 | AI 原生可视化对抗观赛平台 | 不是模型排行榜，也不是通用评测集；核心是“一场对抗如何发生、为什么发生、教练能否改变它” |
-| 已发布版本 | `2.4.0` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v2.4.0` 已同步。Builds on 2.3.0 (eval exploration + 3D sky/PBR/physics): 2.4.0 adds repeat runs (1–3 consecutive seeds) and aggregates every public completed eval-v2 attempt into best/mean/sample σ/95% Student-t interval/pass rate per track plus mean overall, volatility and repeated-track counts; adds a `mean` sort, repeat badges and mean lines, 95% interval band + mean markers on capability bars, and a 16-row comparison table; re-audited all 35 arena3d scenes at medium quality with zero errors. No Windows binary was rebuilt; the installer remains unsigned |
-| 工作树状态 | clean | 2.4.0 发布后工作树 clean |
+| 已发布版本 | `2.5.0` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v2.5.0` 已同步。Builds on 2.4.0 (repeat-run statistics): 2.5.0 adds `MELEE_AUTH=account` local accounts (username/email/password registration with no email code yet, username-or-email login, logout), salted scrypt hashes and hashed random session tokens in an HttpOnly SameSite=Lax cookie, a read-only `anonymous` role for guests, the full in-site `user` role for registered accounts, a bilingual responsive `login.html`, topbar account menu, guest-disabled controls and 401 login redirects. No Windows binary was rebuilt; the installer remains unsigned |
+| 工作树状态 | clean | 2.5.0 发布后工作树 clean |
 | 运行时 | Python 3.12 / FastAPI / SQLite / SSE | 单进程可跑，Windows 安装包与 Linux 服务同一套代码 |
 | 前端 | 零构建静态页 + REST/SSE | `apps/web/` 直接挂服务根路径，无 npm 运行时依赖 |
 | 事件真相 | append-only event log | 直播、回放、战报、导播、OBS、嵌入页共用同一份事件流；引擎不决定画面 |
@@ -24,6 +24,7 @@
 | 1.19.1 gate | 1504 passed / 1 skipped | Lines 92.64%, branches 85.39%; UI audit 49/49 (Chromium; Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 20/0, acceptance 38/0 (34 games), resilience 15/0, frontend 54/54; ruff/bandit/licenses/contract/CVE/Docker passed |
 | 1.19.2 gate | 1509 passed / 1 skipped | Lines 92.64%, branches 85.39%; UI audit 49/49 (Chromium; Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 20/0, acceptance 38/0 (34 games), resilience 15/0, frontend 54/54; ruff/bandit/licenses/contract/CVE/Docker passed |
 | 1.19.3 gate | 1509 passed / 1 skipped | Lines 92.64%, branches 85.39%; UI audit 49/49 (Chromium; Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 20/0, acceptance 38/0 (34 games), resilience 15/0, frontend 54/54; ruff/bandit/licenses/contract/CVE/Docker passed |
+| 2.5.0 gate | 1589 passed / 1 skipped | Lines 92.85%, branches 86.03%; UI audit Chromium 49/49, Firefox 41/41 (WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 23/0, accessibility 0 problems across 10 pages, web gzip budget 264.5/720 KiB (html 26.9, css 36.7, js 200.9), acceptance 38/0 (35 games), resilience 15/0, frontend 60/60, visual regression 4 shots zero diff, installer template v2.5.0; ruff/bandit/licenses/contract/CVE(1 moderate)/Docker/installer passed; ALL GREEN (`/tmp/melee-verify-250.log`) |
 | 2.4.0 gate | 1579 passed / 1 skipped | Lines 92.82%, branches 86.05%; UI audit 49/49 (Chromium; Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 20/0, accessibility 0 problems across 9 pages, web gzip budget 257.0/720 KiB (html 25.4, css 35.4, js 196.2), acceptance 38/0 (35 games), resilience 15/0, frontend 60/60, visual regression 4 shots zero diff, installer template v2.4.0; ruff/bandit/licenses/contract/CVE(1 moderate)/Docker/installer passed; ALL GREEN (`/tmp/melee-verify-240.log`) |
 | 2.3.0 gate | 1578 passed / 1 skipped | Lines 92.82%, branches 86.04%; UI audit 49/49 (Chromium; Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 20/0, accessibility 0 problems across 9 pages, web gzip budget 254.6/720 KiB (html 25.2, css 35.3, js 194.1), acceptance 38/0 (35 games), resilience 15/0, frontend 60/60, visual regression 4 shots zero diff, installer template v2.3.0; ruff/bandit/licenses/contract/CVE(1 moderate)/Docker/installer passed; ALL GREEN (`/tmp/melee-verify-230.log`) |
 | 2.2.1 gate | 1575 passed / 1 skipped | Lines 92.78%, branches 85.95%; UI audit 49/49 (Chromium; Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 20/0, accessibility 0 problems across 9 pages, web gzip budget 242.5/720 KiB (html 24.6, css 34.1, js 183.8), acceptance 38/0 (35 games), resilience 15/0, frontend 54/54, visual regression 4 shots zero diff, installer template v2.2.1; ruff/bandit/licenses/contract/CVE/Docker/installer passed; ALL GREEN (`/tmp/melee-verify-221.log`) |
@@ -58,7 +59,13 @@
 
 ## 2. 已交付功能清单
 
-以远程 `v2.4.0` 为准。
+以远程 `v2.5.0` 为准。
+
+### 2.0.6 Local accounts: register / sign in, guests read-only (2.5.0)
+
+- Backend (`accounts.py`, `routes/auth_routes.py`, `auth.py`, `routes/common.py`, `api.py`): new `MELEE_AUTH=account` mode stores `users` and `sessions` in SQLite. Passwords use per-user salted `scrypt` hashes; session tokens are 256-bit random values whose SHA-256 digests are stored and delivered in an `HttpOnly`, `SameSite=Lax` cookie (`MELEE_COOKIE_SECURE=on`, 30-day default lifetime, `MELEE_ACCOUNT_SESSION_DAYS`). `POST /auth/register` (201 + auto sign-in; no email verification code, format + uniqueness only; username 3–24 letters/digits/`_`/`-`/Chinese, password ≥6), `POST /auth/login` (username or email, case-insensitive), `POST /auth/logout`; login/register 12/min rate limit; account-mode write requests reject cross-origin `Origin`. `GET /me` adds `auth`, `authenticated`, `email`. Roles add `anonymous` (read only) and `user` (full in-site permissions); guest writes/operator endpoints return `401 请先登录`; `ticket_principal` lets guests watch/stream; jobs/scheduler/webhooks/director reads/diagnostics/ops move to `read_ops`.
+- Frontend (`login.html` / `login.css` / `src/login.js` / `src/auth.js` / role/API/nav updates): bilingual responsive login/register page with tabs, client validation, localized backend errors and safe `next` redirect; topbar account menu (Sign in, or username + Sign out); guest `data-perm` controls disabled with `登录后使用` tooltip and links/quick-start redirect to login; `api.js` uses same-origin credentials and redirects 401 to `login.html?next=…`; operator pages redirect guests to sign in; token/off modes keep old UI. `login.html` joins accessibility and i18n page lists.
+- Tests & docs: `test_accounts.py` (7 tests) covers password hashing, duplicate/validation guards, session lifecycle/revocation/expiry, guest read vs write denial, registration/login/logout cookie flow, CSRF origin and static token compatibility, frontend contract. Docs updated: `.env.example`, DEPLOY/PLATFORM/API/STATUS/ROADMAP/CHANGELOG/README (EN+ZH); version 2.5.0. No Windows binary rebuilt.
 
 ### 2.0.5 Repeat-run statistics, uncertainty bands & mean-score ranking (2.4.0)
 

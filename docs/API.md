@@ -4,7 +4,7 @@
 
 Everything is served from the same root as the front-end (`http://127.0.0.1:8099` by default). Same-origin by default; no CORS setup needed.
 
-- **Auth** — with `MELEE_AUTH=token`, every endpoint except `/health`, `/share/{matchId}` and `/matches/{matchId}/card.png` requires `Authorization: Bearer <token>`. Public share endpoints can be closed with `MELEE_PUBLIC_SHARE=off`.
+- **Auth** — with `MELEE_AUTH=token`, every endpoint except `/health`, `/share/{matchId}` and `/matches/{matchId}/card.png` requires `Authorization: Bearer <token>`. Public share endpoints can be closed with `MELEE_PUBLIC_SHARE=off`. With `MELEE_AUTH=account`, visitors without a session get the read-only `anonymous` role (public pages and read APIs work); writes and operator endpoints return `401 请先登录`. Register/sign in through `/auth/register`, `/auth/login`, `/auth/logout` (session cookie `melee_session`); `/me` reports `auth`, `authenticated` and `email`.
 - **Quota** — `/matches` and `/clips/render` count against a per-token daily quota; over the limit returns 429.
 - **Rate limit** — per IP: reads 120/min, match creation 10/min, rendering 5/min, SSE 30/min.
 - **Errors** — 400 / 401 / 403 / 404 / 413 / 422 / 429 / 503, always `{"detail": "..."}`.
@@ -247,6 +247,22 @@ Returns `matchId`, `seed`, `jobId` and `rateRemaining` (the current rate-limit w
 `GET /jobs` and `GET /jobs/{jobId}` expose job state; keys in `payload` are redacted to `***`. Each job carries `traceId` when distributed tracing is enabled (`null` otherwise). With `MELEE_TRACING=otlp`, responses include `X-Trace-Id` (`POST /matches` returns the id that also appears in Jaeger).
 
 `POST /auth/ticket` exchanges a Bearer token for a 60-second SSE ticket.
+
+### `POST /auth/register` / `POST /auth/login` / `POST /auth/logout`
+
+Available when `MELEE_AUTH=account`. No email verification code is required in v2.5.0 — a valid, unique email completes registration.
+
+```jsonc
+// POST /auth/register -> 201 + Set-Cookie: melee_session=...; HttpOnly; SameSite=Lax
+{"username": "alice_01", "email": "alice@example.com", "password": "secret123"}
+// POST /auth/login -> 200 + cookie; identifier may be username or email
+{"identifier": "alice_01", "password": "secret123"}
+// POST /auth/logout -> 200, revokes the session and clears the cookie
+```
+
+- Validation: username 3–24 letters/digits/`_`/`-`/Chinese; password at least 6 characters; duplicate username or email (case-insensitive) returns 409.
+- `GET /me` returns `{name, role, permissions, auth: "account", authenticated, email}`; `anonymous` has only `read`, `user` has the full in-site permission set.
+
 
 ## Seasons
 

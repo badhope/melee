@@ -51,6 +51,7 @@ async def ops_health(request: Request) -> JSONResponse:
     这里扫 jobs 表回答"有没有开始劣化"，由 Prometheus 或人按需拉。
     有任一项超阈值返回 503，便于告警规则直接按状态码触发。
     """
+    guard(request, "read_ops")
     from ..ops import snapshot
 
     data = snapshot(db_path_of(request))
@@ -60,6 +61,7 @@ async def ops_health(request: Request) -> JSONResponse:
 @router.get("/ops/metrics", include_in_schema=False)
 async def ops_metrics(request: Request) -> PlainTextResponse:
     """运维指标的 Prometheus 文本（与 /metrics 的 HTTP 指标分开抓取）。"""
+    guard(request, "read_ops")
     from ..ops import prometheus_text, snapshot
 
     return PlainTextResponse(prometheus_text(snapshot(db_path_of(request))))
@@ -78,7 +80,7 @@ async def webhook_deliveries(
     """
     from ..webhook_log import recent, summary
 
-    guard(request, "read")
+    guard(request, "read_ops")
     db_path = db_path_of(request)
     return {
         "summary": summary(db_path),
@@ -135,7 +137,7 @@ async def benchmarks(request: Request) -> dict[str, Any]:
 
 @router.get("/jobs/{job_id}")
 async def job_status(job_id: str, request: Request) -> dict[str, Any]:
-    guard(request, "read")
+    guard(request, "read_ops")
     job = workqueue.get(db_path_of(request), job_id)
     if job is None:
         raise HTTPException(status_code=404, detail="任务不存在")
@@ -148,14 +150,14 @@ async def job_list(
     status: str | None = Query(default=None),
     limit: int = Query(default=50, ge=1, le=500),
 ) -> dict[str, Any]:
-    guard(request, "read")
+    guard(request, "read_ops")
     jobs = workqueue.list_jobs(db_path_of(request), status=status, limit=limit)
     return {"count": len(jobs), "jobs": [job.as_dict() for job in jobs]}
 
 
 @router.get("/scheduler")
 async def scheduler_status(request: Request) -> dict[str, Any]:
-    guard(request, "read")
+    guard(request, "read_ops")
     scheduler = scheduler_module.current()
     config = scheduler.config if scheduler else ScheduleConfig.from_env()
     # enabled 反映配置意图（部署语义），而非"这个进程碰巧启动了线程"：

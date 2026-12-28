@@ -4,6 +4,11 @@ import { gameLabel, getLang, t } from './i18n.js'
 
 let authToken = ''
 let baseUrl = ''
+let authMode = ''
+
+export function setAuthMode(mode) {
+  authMode = mode || ''
+}
 
 export function configure({ token = '', api = '' } = {}) {
   if (token) authToken = token
@@ -40,6 +45,7 @@ export async function request(path, { method = 'GET', body, headers = {}, timeou
       headers: authHeaders(body !== undefined ? { 'Content-Type': 'application/json', ...headers } : headers),
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: controller.signal,
+      credentials: 'same-origin',
     })
     if (!response.ok) {
       const text = await response.text().catch(() => '')
@@ -51,6 +57,12 @@ export async function request(path, { method = 'GET', body, headers = {}, timeou
         else if (detail && typeof detail === 'object') detail = detail.message || JSON.stringify(detail)
       } catch {
         /* 非 JSON 错误体：原样用文本 */
+      }
+      // account 模式下会话过期/未登录触发写接口 401：直接引导去登录，再回到当前页。
+      if (response.status === 401 && (authMode === 'account' || detail === '请先登录')
+          && !path.startsWith('/auth/') && !location.pathname.endsWith('/login.html')) {
+        const next = encodeURIComponent(location.pathname + location.search)
+        location.href = `login.html?next=${next}`
       }
       throw new Error(`${response.status} ${detail || response.statusText}`)
     }
@@ -120,7 +132,7 @@ export const api = {
 export async function downloadExport(matchId, format = 'pgn') {
   const response = await fetch(
     `${baseUrl}/matches/${encodeURIComponent(matchId)}/export?format=${encodeURIComponent(format)}`,
-    { headers: authHeaders() },
+    { headers: authHeaders(), credentials: 'same-origin' },
   )
   if (!response.ok) {
     const text = await response.text().catch(() => '')

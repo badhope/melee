@@ -56,6 +56,21 @@ melee.example.com {
 **注意**：`header_up X-Forwarded-For {remote_host}` 会覆写客户端伪造的值，这是必须的。
 若用 nginx，用 `proxy_set_header X-Forwarded-For $remote_addr;` 而不是 `$proxy_add_x_forwarded_for`。
 
+
+### 账号模式（注册 / 登录）
+
+让访客未登录只读浏览、注册后可以开赛/跑评测/导播：
+
+```bash
+MELEE_AUTH=account \
+MELEE_COOKIE_SECURE=on \
+MELEE_TRUSTED_PROXY_HOPS=1 \
+MELEE_FORWARDED_ALLOW_IPS=127.0.0.1 \
+python scripts/serve.py --host 127.0.0.1 --port 8099
+```
+
+注册填写用户名、邮箱、密码即可；**v2.5.0 暂不发送邮箱验证码**，邮箱格式正确且未被占用就算注册成功。访客只拥有只读权限，可浏览公开页面与只读接口；所有写/运维接口返回 `401 请先登录`。会话 cookie 为 `HttpOnly` + `SameSite=Lax`（`MELEE_COOKIE_SECURE=on` 时仅 HTTPS 发送），反代需保留 `Host` 并设置 `X-Forwarded-Proto $scheme`（Caddy 默认已处理）。登录/注册按 IP 限流 12 次/分钟；跨站写请求会被 `Origin` 校验拒绝。
+
 ## C. API + 独立 worker + Redis
 
 ```bash

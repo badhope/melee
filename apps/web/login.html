@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/svg+xml" href="./favicon.svg">
+<title>Sign in · melee</title>
+<meta name="description" content="Sign in or create a melee account. Guests can browse; members can start matches, run evaluations and direct live shows.">
+<script src="./src/theme-boot.js"></script>
+<link rel="stylesheet" href="./src/theme.css">
+<link rel="stylesheet" href="./login.css">
+</head>
+<body>
+<a class="skip-link" href="#main" data-i18n="nav.skip">Skip to main content</a>
+<main id="main" class="auth-main">
+  <div class="auth-shell">
+    <section class="auth-intro" aria-labelledby="authHeading">
+      <p class="auth-eyebrow" data-i18n="auth.eyebrow">ACCOUNT · READ FREE, SIGN IN TO PLAY</p>
+      <h1 id="authHeading" data-i18n="auth.heading">Sign in and take the stage.</h1>
+      <p class="auth-sub" data-i18n="auth.sub">Guests can browse matches, seasons and the eval board. Sign in to start matches, run evaluations, direct and create seasons.</p>
+      <ul class="auth-points">
+        <li data-i18n="auth.feature1">Start matches across all 35 arenas</li>
+        <li data-i18n="auth.feature2">Run BYOK evals and join the leaderboard</li>
+        <li data-i18n="auth.feature3">Create seasons, direct live shows, export highlights</li>
+      </ul>
+      <a class="auth-browse" href="index.html" data-keep-query data-i18n="auth.browseFirst">Browse without signing in</a>
+    </section>
+
+    <section class="auth-card" aria-label="Account">
+      <div class="auth-tabs" role="tablist" aria-label="Account">
+        <button class="auth-tab on" id="tabLogin" type="button" role="tab" aria-selected="true" aria-controls="loginPanel" data-i18n="auth.loginTab">Sign in</button>
+        <button class="auth-tab" id="tabRegister" type="button" role="tab" aria-selected="false" aria-controls="registerPanel" data-i18n="auth.registerTab">Create account</button>
+      </div>
+
+      <p class="auth-error" id="authError" role="alert" hidden></p>
+      <p class="auth-ok" id="authOk" role="status" hidden></p>
+
+      <div class="auth-panel" id="loginPanel" role="tabpanel" aria-labelledby="tabLogin">
+        <form id="loginForm" novalidate>
+          <div class="field">
+            <label for="loginIdentifier" data-i18n="auth.identifier">Username or email</label>
+            <input class="input" id="loginIdentifier" name="identifier" type="text" autocomplete="username" maxlength="254" required>
+          </div>
+          <div class="field">
+            <label for="loginPassword" data-i18n="auth.password">Password</label>
+            <input class="input" id="loginPassword" name="password" type="password" autocomplete="current-password" maxlength="256" required>
+          </div>
+          <button class="btn primary auth-submit" id="loginSubmit" type="submit" data-i18n="auth.loginSubmit">Sign in</button>
+        </form>
+        <button class="auth-switch" id="toRegister" type="button" data-i18n="auth.switchToRegister">No account yet? Create one</button>
+      </div>
+
+      <div class="auth-panel" id="registerPanel" role="tabpanel" aria-labelledby="tabRegister" hidden>
+        <form id="registerForm" novalidate>
+          <div class="field">
+            <label for="regUsername" data-i18n="auth.username">Username</label>
+            <input class="input" id="regUsername" name="username" type="text" autocomplete="username" maxlength="24" required>
+            <span class="hint" data-i18n="auth.usernameHint">3–24 letters, digits, underscore, hyphen or Chinese characters.</span>
+          </div>
+          <div class="field">
+            <label for="regEmail" data-i18n="auth.email">Email</label>
+            <input class="input" id="regEmail" name="email" type="email" autocomplete="email" maxlength="254" required>
+            <span class="hint auth-noverify" data-i18n="auth.noVerifyNote">No email code for now — just enter your email to finish.</span>
+          </div>
+          <div class="field">
+            <label for="regPassword" data-i18n="auth.password">Password</label>
+            <input class="input" id="regPassword" name="password" type="password" autocomplete="new-password" minlength="6" maxlength="128" required>
+            <span class="hint" data-i18n="auth.passwordHint">At least 6 characters. Stored only as a salted hash.</span>
+          </div>
+          <button class="btn primary auth-submit" id="registerSubmit" type="submit" data-i18n="auth.registerSubmit">Create account &amp; sign in</button>
+        </form>
+        <button class="auth-switch" id="toLogin" type="button" data-i18n="auth.switchToLogin">Already have an account? Sign in</button>
+      </div>
+    </section>
+  </div>
+</main>
+<script type="module" src="./src/login.js"></script>
+</body>
+</html>

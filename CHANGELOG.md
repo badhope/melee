@@ -4,6 +4,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 The full history, including the early 0.x builds, lives in the [Chinese archive](docs/zh-CN/CHANGELOG.md). This file keeps the releases a reader is most likely to care about.
 
+## [2.5.0] — 2026-12-28
+
+### Added — Local accounts: register / sign in, guests read-only
+
+- **New `MELEE_AUTH=account` mode:** local accounts with username, email and password. Email verification is intentionally not required in this release: a valid-format, unique email is enough to register. Passwords are stored as per-user salted `scrypt` hashes; sessions are random 256-bit tokens whose SHA-256 digests are stored in SQLite and delivered in an `HttpOnly`, `SameSite=Lax` cookie (`MELEE_COOKIE_SECURE=on` for HTTPS deployments, 30-day default lifetime).
+- **Auth API:** `POST /auth/register` (201, auto sign-in), `POST /auth/login` (username or email, case-insensitive), `POST /auth/logout`; `GET /me` now reports `auth`, `authenticated` and (for the signed-in user) `email`. Login/register are rate-limited (12/min) and account-mode writes reject cross-origin `Origin` headers.
+- **Guest read-only permission model:** a new `anonymous` role has only `read`, so visitors can browse the home library, watch/replay matches and 3D arenas, read seasons, recaps, Web Coding previews and the eval board without signing in. Write and operator endpoints (`POST /matches`, seasons, eval BYOK, coaching, rendering, director, jobs/scheduler/webhooks, diagnostics, ops) return `401 请先登录`. Every registered account gets the `user` role with the full set of in-site permissions.
+- **Web UI:** new `login.html` (sign-in / create-account tabs, bilingual and mobile-friendly), a topbar account menu (sign in / username + sign out), disabled permission-gated controls with a `登录后使用` tooltip for guests, automatic redirect to `login.html?next=…` on expired sessions, and operator pages redirecting guests to sign in. Token and off modes keep their previous UI.
+- **Tests:** new `test_accounts.py` (7 tests) covers password hashing, duplicate/validation guards, session/revocation/expiry, guest read vs write denial, registration/login/logout cookie flow, CSRF origin checks, static API token compatibility and frontend contracts; `login.html` joins the accessibility page list. Existing 2.4.0 tests stay green.
+
 ## [2.4.0] — 2026-12-28
 
 ### Added — Repeat-run statistics, uncertainty bands and a mean-score ranking

@@ -88,6 +88,11 @@ export function mountTopbar({ active = '', tools = null } = {}) {
     if (typeof tools === 'function') tools(box)
   }
 
+  const accountBox = document.createElement('div')
+  accountBox.className = 'account-box'
+  accountBox.id = 'accountBox'
+  bar.appendChild(accountBox)
+
   const langBox = document.createElement('div')
   langBox.className = 'tools langbox'
   bar.appendChild(langBox)

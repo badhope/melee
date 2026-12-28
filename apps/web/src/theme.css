@@ -168,6 +168,11 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
 .nav a.on{background:none;box-shadow:none;color:var(--txt);font-weight:600}
 .nav a.on::after{content:"";position:absolute;left:0;right:0;bottom:-3px;height:2px;background:var(--b)}
 .topbar .spacer{margin-left:auto}
+.account-box{display:inline-flex;align-items:center;gap:7px;min-width:0;flex:0 0 auto}
+.account-box:empty{display:none}
+.account-box .account-login,.account-box .account-logout{text-decoration:none}
+.account-name{max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:600;color:var(--txt)}
+.perm-denied{cursor:not-allowed}
 .topbar .tools{display:flex;align-items:center;gap:7px}
 @media (max-width:860px){
   .topbar{height:auto;min-height:58px;padding:8px 12px;flex-wrap:wrap;gap:8px}

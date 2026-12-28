@@ -32,7 +32,7 @@ export function showError(message) {
   box.style.display = ''
 }
 
-export function bootstrapPage({ active, titleKey, footer = true, beforeFooter = null }) {
+export function bootstrapPage({ active, titleKey, footer = true, beforeFooter = null, account = true }) {
   setLang(resolveLang())
   configure()
   propagateQuery()
@@ -41,5 +41,5 @@ export function bootstrapPage({ active, titleKey, footer = true, beforeFooter = 
   if (footer) mountFooter()
   document.title = t(titleKey)
   applyI18n()
-  initRoleGuard()
+  initRoleGuard({ account })
 }

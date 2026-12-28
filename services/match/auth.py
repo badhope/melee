@@ -1,13 +1,12 @@
 """鉴权与配额：把"谁在用"和"能用多少"分开管。
 
-三种模式（按部署形态选）：
+四种模式（按部署形态选）：
 - `off`（默认）：只监听本机时不需要，任何请求都放行。
 - `token`：请求头 `Authorization: Bearer <token>`，token 来自 `MELEE_API_TOKENS`
   （逗号分隔，格式 `name:token`）。适合小规模私有部署。
-- 配额：每个 token 每天能建多少场、渲染多少次，存在 `quotas` 表里按 UTC 日期滚动。
-
-为什么不做完整账号体系：这不是多租户 SaaS，缺失的是"防止别人白用你的模型额度"，
-一个静态 token + 日配额足够；再往上就该交给网关或 IdP，而不是自己造。
+- `account`：本地账号注册/登录（用户名、邮箱、密码），会话放在
+  HttpOnly cookie；未登录访客只读浏览，登录后可用写操作。
+- 配额：每个账号/token 每天能建多少场、渲染多少次，存在 `quotas` 表里按 UTC 日期滚动。
 """
 
 from __future__ import annotations
@@ -34,7 +33,7 @@ CREATE TABLE IF NOT EXISTS quotas (
 """
 
 
-ROLES = ("admin", "director", "coach", "viewer")
+ROLES = ("admin", "director", "coach", "viewer", "user", "anonymous")
 ROLE_PERMISSIONS: dict[str, set[str]] = {
     "admin": {"*"},
     "director": {
@@ -43,6 +42,14 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
     },
     "coach": {"read", "coach", "write_lineup", "write_eval"},
     "viewer": {"read"},
+    # 注册用户：站内正常使用（开赛、赛季、导播、评测、剪辑等），不含 token 管理。
+    "user": {
+        "read", "write_match", "write_season", "render", "coach",
+        "write_lineup", "write_stage", "write_venue", "director",
+        "read_ops", "write_eval", "report",
+    },
+    # 未登录访客：只读浏览公开内容，任何写操作都要求登录。
+    "anonymous": {"read"},
 }
 PROFILE_PERMISSION: dict[str, str] = {
     "read": "read",
@@ -87,6 +94,8 @@ class Principal:
     name: str
     authenticated: bool
     role: str = "admin"
+    email: str = ""
+    user_id: str = ""
 
     @property
     def is_anonymous(self) -> bool:
@@ -138,6 +147,64 @@ def authenticate(config: QuotaConfig, authorization: str | None) -> Principal:
                 role=role_from_name(name, config.roles),
             )
     raise AuthError("token 无效")
+
+
+def _user_principal(user: dict[str, Any]) -> Principal:
+    role = str(user.get("role") or "user")
+    if role not in ROLES:
+        role = "user"
+    return Principal(
+        name=str(user.get("username") or ""),
+        authenticated=True,
+        role=role,
+        email=str(user.get("email") or ""),
+        user_id=str(user.get("userId") or ""),
+    )
+
+
+def resolve_principal(request: Any, config: QuotaConfig) -> Principal:
+    """从当前请求解析身份。
+
+    - off：本地管理员，保持旧行为；
+    - token：沿用 Bearer 静态 token（读接口无 token 也返回 401）；
+    - account：Bearer 先匹配静态 token（运维/自动化），再试账号会话；
+      cookie 里是会话 token；都没有则返回 anonymous 访客（只有 read 权限）。
+    """
+    if config.mode == "off":
+        return Principal(name="local", authenticated=True, role="admin")
+    if config.mode == "token":
+        return authenticate(config, request.headers.get("authorization"))
+
+    from . import accounts
+
+    db_path = getattr(getattr(getattr(request, "app", None), "state", None), "db_path", None)
+    authorization = request.headers.get("authorization") or ""
+    token = ""
+    if authorization.lower().startswith("bearer "):
+        token = authorization.split(" ", 1)[1].strip()
+    if token:
+        for name, expected in (config.tokens or {}).items():
+            if _constant_time_equal(token, expected):
+                return Principal(
+                    name=name,
+                    authenticated=True,
+                    role=role_from_name(name, config.roles),
+                )
+        if db_path is not None:
+            user = accounts.get_session_user(db_path, token)
+            if user is not None:
+                return _user_principal(user)
+        # 显式带了无效 Bearer 时不再回落到 cookie：避免坏 token 被另一个会话“救活”。
+        return Principal(name="", authenticated=False, role="anonymous")
+    cookie_token = ""
+    cookies = getattr(request, "cookies", None)
+    if cookies is not None:
+        cookie_token = str(cookies.get(accounts.SESSION_COOKIE) or "")
+    if cookie_token and db_path is not None:
+        user = accounts.get_session_user(db_path, cookie_token)
+        if user is not None:
+            return _user_principal(user)
+    return Principal(name="", authenticated=False, role="anonymous")
 
 
 def _constant_time_equal(a: str, b: str) -> bool:
@@ -291,7 +358,13 @@ def _redeem_ticket(
     if float(data.get("exp", 0)) <= time.time():
         return None
     role = str(data.get("r") or "admin")
-    return Principal(name=str(data.get("n", "")), authenticated=True, role=role if role in ROLES else "admin")
+    if role not in ROLES:
+        role = "admin"
+    return Principal(
+        name=str(data.get("n", "")),
+        authenticated=(role != "anonymous"),
+        role=role,
+    )
 
 
 def issue_ticket(principal: Principal, *, ttl_s: float = 600.0) -> str:
