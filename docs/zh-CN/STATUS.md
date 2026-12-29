@@ -1,5 +1,7 @@
 # 项目状态
 
+- v2.7.0 把 3D 观感重做为 Melee Studio：低矮黑曜石圆台配黄铜/玻璃包边与后景拱门，紧凑 PBR 桌面，Staunton 风格车削/挤出真实 3D 棋子与木框棋盘，轻量黑曜石选手舱配队伍核心光球，中/高画质启用 Three.js r187 EffectComposer + UnrealBloomPass + OutputPass（低画质直出），天空只做 PMREM 反射，35 赛制演示库重新取景，首页迷你舞台重做。桌面、顶视/侧视与 390×844 移动端实测通过；全量门禁通过。未重打 Windows 二进制。
+
 - v2.6.3 完成新一轮深挖审计：`parse_accept_language` 按 q 值选语言，`idempotency.begin` 用 `BEGIN IMMEDIATE` 串行化并发，前端 `safeNext` 拦截反斜杠/协议相对地址开放重定向，SSE 重连去重，观战与 Web Coding 快速切台会关闭晚到的旧事件流；页面跳转保留查询参数，评测榜刷新保留当前排序，叠加层按 seq 去重；新增 `test_deep_audit_263.py` 与 `auth.test.mjs`。全量门禁通过。未重打 Windows 二进制。
 - v2.6.2 加固媒体输出与评测解析：高光渲染与分享卡使用唯一同目录临时文件 + 原子替换（渲染失败清理且绝不发布半截 mp4），媒体 GC 不再把 match ID 含 `tmp` 的文件误当临时垃圾，评测 JSON 提取选择内容最充分的嵌入 JSON 而非第一个括号标记。新增 `test_deep_audit_262.py` 覆盖四种情况；全量门禁通过。未重打 Windows 二进制。
 - v2.6.1 为深挖审计跟进：Web Coding 预览 CSP 增加 `sandbox allow-scripts`（新标签页直接打开也与应用同源隔离），脚本演示页转义选手 ID 并兜底沙箱 `localStorage`，新增 `storage.js` 在存储不可用时安全降级，Webhook/CLI/MCP/doctor 统一经 `outbound.open_no_redirect` 拒绝重定向，MCP/CLI 编码标识符且 CLI 导出净化文件名，另补 `db.open_schema` 与死代码清理及回归测试。全量门禁通过。未重打 Windows 二进制。

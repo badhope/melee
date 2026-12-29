@@ -2,8 +2,8 @@
 
 > 这是全团队唯一的信息锚点。基线版本以远程 `main` 已发布的提交为准；工作树里的未提交改动只能标为“进行中”，不能写成已交付。
 >
-> 远端基线：tag `v2.6.3`（deep-audit fixes: Accept-Language q-values, idempotency concurrency, login redirects and stream lifecycle; release commit follows the tag, exact hash via `git rev-parse v2.6.3`）
-> 基线日期：2026-12-28
+> 远端基线：tag `v2.7.0`（Melee Studio 3D stage overhaul: rebuilt arena, real 3D chess pieces, Bloom post-processing and home mini stage; release commit follows the tag, exact hash via `git rev-parse v2.7.0`）
+> 基线日期：2026-12-29
 > 维护规则：每次发版同时更新本文件、`CHANGELOG.md` 与 `services/match/version.py`；三处版本必须一致。
 
 ## 1. 当前核心状态
@@ -11,8 +11,9 @@
 | 项 | 当前值 | 说明 |
 |---|---|---|
 | 产品定位 | AI 原生可视化对抗观赛平台 | 不是模型排行榜，也不是通用评测集；核心是“一场对抗如何发生、为什么发生、教练能否改变它” |
-| 已发布版本 | `2.6.3` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v2.6.3`（由发布流程同步，以远端 tag 为准）。在 2.6.2 之上：`parse_accept_language` 按 q 权重解析并忽略 q=0；`idempotency.begin` 用 `BEGIN IMMEDIATE` 串行化并发；`safeNext` 拦截反斜杠/协议相对开放重定向；SSE 重连去重、watch/webcoding 关闭晚到旧流、overlay 去重；快捷跳转保留查询参数、评测轮询保留排序；新增 `test_deep_audit_263.py` 与 `auth.test.mjs`。未重打 Windows 二进制，安装包仍未签名 |
-| 工作树状态 | clean | 2.6.3 发布提交后工作树 clean |
+| 已发布版本 | `2.7.0` | Three platforms (`main` + `v2.7.0`). Over 2.6.3: rebuilt Melee Studio 3D arena (low obsidian dais, compact PBR table, brass/cyan portal arch, floor tracks), real Staunton chess pieces on a wood-framed board, light-obsidian pod mounts with core orbs, Three.js r187 EffectComposer + UnrealBloomPass + OutputPass (medium/high; low stays direct), reflection-only PMREM sky, camera framing covering all 35 demo games, rebuilt home mini stage. Full gates green; no Windows binary rebuilt |
+| 工作树状态 | clean | clean after the 2.7.0 release commit |
+| 2.7.0 gate | 1617 passed / 1 skipped | Lines 93.22%, branches 86.11%; UI audit Chromium 49/49 (Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 23/0, accessibility 0 problems across 10 pages, web gzip budget 268.5/720 KiB (html 26.9, css 36.7, js 204.9), acceptance 38/0 (35 games), resilience 15/0, frontend 65/65, visual regression 4 shots zero diff (home baselines refreshed for the new mini stage), installer template v2.7.0; ruff/bandit/licenses/contract/CVE(1 moderate Pillow GHSA-rr9w-vmjp-9cg9)/Docker/installer passed; ALL GREEN (`/tmp/melee-verify-270.log`) |
 | 2.6.3 gate | 1617 passed / 1 skipped | Lines 93.24%, branches 86.16%; UI audit Chromium 49/49 (Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 23/0, accessibility 0 problems across 10 pages, web gzip budget 265.8/720 KiB (html 26.9, css 36.7, js 202.2), acceptance 38/0 (35 games), resilience 15/0, frontend 65/65, visual regression 4 shots zero diff, installer template v2.6.3; ruff/bandit/licenses/contract/CVE(1 moderate Pillow GHSA-rr9w-vmjp-9cg9)/Docker/installer passed; ALL GREEN (`/tmp/melee-verify-263.log`) |
 | 2.6.2 gate | 1606 passed / 1 skipped | Lines 93.19%, branches 86.12%; UI audit Chromium 49/49 (Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 23/0, accessibility 0 problems across 10 pages, web gzip budget 264.8/720 KiB (html 26.9, css 36.7, js 201.2), acceptance 38/0 (35 games), resilience 15/0, frontend 62/62, visual regression 4 shots zero diff, installer template v2.6.2; ruff/bandit/licenses/contract/CVE(1 moderate Pillow GHSA-rr9w-vmjp-9cg9)/Docker/installer passed; ALL GREEN (`/tmp/melee-verify-262.log`) |
 | 2.6.1 gate | 1602 passed / 1 skipped | Lines 93.19%, branches 86.12%; UI audit Chromium 49/49 (Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 23/0, accessibility 0 problems across 10 pages, web gzip budget 264.8/720 KiB (html 26.9, css 36.7, js 201.2), acceptance 38/0 (35 games), resilience 15/0, frontend 62/62, visual regression 4 shots zero diff, installer template v2.6.1; ruff/bandit/licenses/contract/CVE(1 moderate Pillow GHSA-rr9w-vmjp-9cg9)/Docker/installer passed; ALL GREEN (`/tmp/melee-verify-261.log`) |
@@ -383,6 +384,7 @@
 | lit-html | 3.3.3，BSD-3-Clause | `apps/web/vendor/lit-html.js` | 零构建模板渲染 | 不引入前端框架/打包器 |
 | three.js | 0.187.0，MIT | `apps/web/vendor/three/` | 3D 场景图、材质、相机、WebGL 渲染 | 不引入游戏引擎；不改第三方源码 |
 | OrbitControls | 0.187.0，MIT | `apps/web/vendor/three/addons/controls/OrbitControls.js` | 镜头拖拽/缩放/平移 | 不替代自有镜头预设逻辑 |
+| Three.js postprocessing | 0.187.0, MIT | `apps/web/vendor/three/addons/{postprocessing,shaders}/` | EffectComposer / RenderPass / UnrealBloomPass / OutputPass 与配套 shader（MIT，vendored） | 仅 medium/high 启用 Bloom；low 直出；不改上游源码 |
 | TextArena | 0.7.4，MIT，可选 | `services/match/engine/` 适配层 | 确定性赛制环境 | 不作为运行时强依赖；不改上游规则 |
 | python-chess | GPL-3.0，仅测试 | `services/match/tests/` | 读回 PGN 验证 | 不进运行时/镜像 |
 | Kaggle Game Arena 数据 | CC BY 4.0 | 导入示例/演示库 | 真实对局样本与来源标注 | 不把数据集当自有内容转售 |

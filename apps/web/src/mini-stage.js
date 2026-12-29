@@ -14,13 +14,13 @@ function cssVar(name, fallback = '') {
 }
 
 function seatSlots(count) {
-  if (count <= 1) return [{ x: 0, z: 2.1, a: 0 }]
-  if (count === 2) return [{ x: -3.2, z: 1.1, a: 0.4 }, { x: 3.2, z: 1.1, a: -0.4 }]
-  if (count === 3) return [{ x: -3.5, z: 1.2, a: 0.6 }, { x: 3.5, z: 1.2, a: -0.6 }, { x: 0, z: -2.6, a: 0 }]
-  if (count === 4) return [{ x: -3.55, z: 1.25, a: 0.6 }, { x: 3.55, z: 1.25, a: -0.6 }, { x: -3.55, z: -2.35, a: 0.35 }, { x: 3.55, z: -2.35, a: -0.35 }]
+  if (count <= 1) return [{ x: 0, z: 2.15, a: 0 }]
+  if (count === 2) return [{ x: -3.35, z: 0.8, a: 0.4 }, { x: 3.35, z: 0.8, a: -0.4 }]
+  if (count === 3) return [{ x: -3.45, z: 0.9, a: 0.6 }, { x: 3.45, z: 0.9, a: -0.6 }, { x: 0, z: -3.05, a: 0 }]
+  if (count === 4) return [{ x: -3.5, z: 1.05, a: 0.6 }, { x: 3.5, z: 1.05, a: -0.6 }, { x: -3.35, z: -2.5, a: 0.35 }, { x: 3.35, z: -2.5, a: -0.35 }]
   const offset = count % 2 === 0 ? Math.PI / count : 0
   const rx = 3.7
-  const rz = 2.55
+  const rz = 2.65
   return Array.from({ length: count }, (_, i) => {
     const angle = Math.PI / 2 + offset + (i / count) * Math.PI * 2
     const x = Math.cos(angle) * rx
@@ -126,119 +126,138 @@ export function mountMiniStage(container, options = {}) {
   warm.position.set(3.8, 2.8, 3.2)
   scene.add(warm)
 
-  // ---------- static stage ----------
+  // ---------- static stage: low obsidian dais + compact table + rear arch ----------
   const root = new THREE.Group()
   scene.add(root)
-  const stageMat = new THREE.MeshStandardMaterial({ color: cssVar('--s3-stage', 'black'), metalness: 0.5, roughness: 0.5 })
-  const disc = new THREE.Mesh(new THREE.CylinderGeometry(5.05, 5.25, 0.32, 64), stageMat)
-  disc.position.y = -0.56
+  const stageMat = new THREE.MeshStandardMaterial({ color: cssVar('--s3-stage', 'black'), metalness: 0.46, roughness: 0.34 })
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(4.72, 4.86, 0.3, 72), stageMat)
+  disc.position.y = -0.54
   root.add(disc)
-  const rimRing = new THREE.Mesh(
-    new THREE.TorusGeometry(4.9, 0.035, 8, 96),
-    new THREE.MeshBasicMaterial({ color: cssVar('--s3-cyan', 'white'), transparent: true, opacity: 0.3 }),
-  )
-  rimRing.rotation.x = Math.PI / 2
-  rimRing.position.y = -0.34
-  root.add(rimRing)
+  const stageInlayMat = new THREE.MeshBasicMaterial({ color: cssVar('--s3-cyan', 'white'), transparent: true, opacity: 0.2 })
+  for (const [radius, tube, opacity] of [[4.42, 0.022, 0.26], [4.02, 0.016, 0.16], [3.35, 0.02, 0.18]]) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(radius, tube, 6, 96), stageInlayMat.clone())
+    ring.material.opacity = opacity
+    ring.rotation.x = Math.PI / 2
+    ring.position.y = -0.38
+    root.add(ring)
+  }
+  const stageRimMat = new THREE.MeshStandardMaterial({ color: cssVar('--s3-gold', 'gold'), metalness: 0.85, roughness: 0.26, emissive: new THREE.Color(cssVar('--s3-gold', 'gold')), emissiveIntensity: 0.1 })
+  const stageRim = new THREE.Mesh(new THREE.TorusGeometry(4.66, 0.045, 8, 96), stageRimMat)
+  stageRim.rotation.x = Math.PI / 2
+  stageRim.position.y = -0.39
+  root.add(stageRim)
 
-  const railMat = new THREE.MeshStandardMaterial({ color: cssVar('--s3-rail', 'brown'), metalness: 0.5, roughness: 0.42 })
-  const rail = new THREE.Mesh(new THREE.CylinderGeometry(4.35, 4.62, 0.3, 64), railMat)
-  rail.position.y = -0.28
+  // Compact table: wood rail + felt top sits on the dais instead of filling the whole stage.
+  const tableBase = new THREE.Mesh(
+    new THREE.CylinderGeometry(3.0, 3.24, 0.34, 72),
+    new THREE.MeshStandardMaterial({ color: cssVar('--s3-pod', 'navy'), metalness: 0.55, roughness: 0.32 }),
+  )
+  tableBase.position.y = -0.3
+  root.add(tableBase)
+  const railMat = new THREE.MeshStandardMaterial({ color: cssVar('--s3-rail', 'brown'), metalness: 0.32, roughness: 0.4 })
+  const rail = new THREE.Mesh(new THREE.CylinderGeometry(2.92, 3.08, 0.28, 72), railMat)
+  rail.position.y = -0.16
   root.add(rail)
-  const feltMat = new THREE.MeshStandardMaterial({ color: cssVar('--s3-felt', 'green'), roughness: 0.92, metalness: 0.02 })
-  const felt = new THREE.Mesh(new THREE.CylinderGeometry(4.08, 4.08, 0.08, 64), feltMat)
-  felt.position.y = -0.1
+  const feltMat = new THREE.MeshStandardMaterial({ color: cssVar('--s3-felt', 'green'), roughness: 0.9, metalness: 0.02 })
+  const felt = new THREE.Mesh(new THREE.CylinderGeometry(2.7, 2.7, 0.08, 72), feltMat)
+  felt.position.y = 0.015
   root.add(felt)
   const goldRim = new THREE.Mesh(
-    new THREE.TorusGeometry(4.18, 0.045, 8, 96),
+    new THREE.TorusGeometry(2.8, 0.035, 8, 96),
     new THREE.MeshBasicMaterial({ color: cssVar('--s3-gold', 'gold'), transparent: true, opacity: 0.62 }),
   )
   goldRim.rotation.x = Math.PI / 2
-  goldRim.position.y = -0.06
+  goldRim.position.y = 0.06
   root.add(goldRim)
+  const feltRing = new THREE.Mesh(
+    new THREE.TorusGeometry(1.65, 0.018, 6, 84),
+    new THREE.MeshBasicMaterial({ color: cssVar('--s3-cyan', 'white'), transparent: true, opacity: 0.3 }),
+  )
+  feltRing.rotation.x = Math.PI / 2
+  feltRing.position.y = 0.062
+  root.add(feltRing)
 
-  // center deck + floating marker
-  const deckMat = new THREE.MeshStandardMaterial({ color: cssVar('--s3-pod', 'navy'), metalness: 0.35, roughness: 0.46, emissive: new THREE.Color(cssVar('--s3-cyan', 'white')), emissiveIntensity: 0.08 })
-  for (let i = 0; i < 4; i += 1) {
-    const card = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.045, 0.76), deckMat)
-    card.position.set(0, -0.02 + i * 0.05, 0)
-    root.add(card)
-  }
+  // Center brass deck + floating marker.
+  const deckMat = new THREE.MeshStandardMaterial({ color: cssVar('--s3-pod', 'navy'), metalness: 0.72, roughness: 0.24, emissive: new THREE.Color(cssVar('--s3-gold', 'gold')), emissiveIntensity: 0.12 })
+  const deck = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.78, 0.16, 40), deckMat)
+  deck.position.y = 0.11
+  root.add(deck)
   const deckRing = new THREE.Mesh(
-    new THREE.TorusGeometry(0.52, 0.025, 8, 42),
-    new THREE.MeshBasicMaterial({ color: cssVar('--s3-gold', 'gold'), transparent: true, opacity: 0.72 }),
+    new THREE.TorusGeometry(0.64, 0.026, 8, 48),
+    new THREE.MeshBasicMaterial({ color: cssVar('--s3-gold', 'gold'), transparent: true, opacity: 0.8 }),
   )
   deckRing.rotation.x = Math.PI / 2
-  deckRing.position.y = 0.22
+  deckRing.position.y = 0.2
   root.add(deckRing)
 
+  // Rear portal arch: the only oversized geometry, used as a clean frame behind the table.
+  const archMat = new THREE.MeshStandardMaterial({ color: cssVar('--s3-gold', 'gold'), metalness: 0.82, roughness: 0.26, emissive: new THREE.Color(cssVar('--s3-gold', 'gold')), emissiveIntensity: 0.12 })
+  const arch = new THREE.Mesh(new THREE.TorusGeometry(3.1, 0.052, 10, 80, Math.PI), archMat)
+  arch.position.set(0, -0.2, -3.65)
+  root.add(arch)
+  const archInner = new THREE.Mesh(
+    new THREE.TorusGeometry(2.9, 0.016, 6, 80, Math.PI),
+    new THREE.MeshBasicMaterial({ color: cssVar('--s3-cyan', 'white'), transparent: true, opacity: 0.5 }),
+  )
+  archInner.position.set(0, -0.2, -3.66)
+  root.add(archInner)
+
   const markers = new THREE.Group()
-  markers.position.set(0, 1.15, 0)
+  markers.position.set(0, 1.28, 0)
   root.add(markers)
   const markerMat = new THREE.MeshStandardMaterial({
-    color: cssVar('--s3-gold', 'gold'), metalness: 0.7, roughness: 0.28,
-    emissive: new THREE.Color(cssVar('--s3-gold', 'gold')), emissiveIntensity: 0.28,
+    color: cssVar('--s3-gold', 'gold'), metalness: 0.75, roughness: 0.22,
+    emissive: new THREE.Color(cssVar('--s3-gold', 'gold')), emissiveIntensity: 0.34,
   })
-  const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), markerMat)
+  const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.26, 0), markerMat)
+  core.scale.set(1, 1.35, 1)
   markers.add(core)
   const orbit = new THREE.Mesh(
-    new THREE.TorusGeometry(0.59, 0.018, 8, 56),
-    new THREE.MeshBasicMaterial({ color: cssVar('--s3-cyan', 'white'), transparent: true, opacity: 0.65 }),
+    new THREE.TorusGeometry(0.5, 0.015, 8, 56),
+    new THREE.MeshBasicMaterial({ color: cssVar('--s3-cyan', 'white'), transparent: true, opacity: 0.6 }),
   )
   orbit.rotation.x = 1.12
   markers.add(orbit)
 
-  // ---------- pooled seats (up to 6) ----------
+  // ---------- pooled seats (up to 6): compact plinth + team orb + nameplate ----------
   const teamTokens = ['--team-1', '--team-2', '--team-3', '--team-4', '--team-5', '--team-6']
-  const slots = seatSlots(4)
   const seats = []
-  const cushionGeo = new THREE.CylinderGeometry(0.76, 0.86, 0.09, 36)
-  const rimGeo = new THREE.TorusGeometry(0.78, 0.03, 8, 40)
-  const haloGeo = new THREE.TorusGeometry(0.96, 0.04, 8, 48)
-  const cardGeo = new THREE.BoxGeometry(0.42, 0.05, 0.6)
-  const chipGeo = new THREE.CylinderGeometry(0.11, 0.11, 0.035, 18)
-  const hiddenMat = new THREE.MeshStandardMaterial({ color: cssVar('--coup-hidden', 'navy'), metalness: 0.38, roughness: 0.44, emissive: new THREE.Color(cssVar('--s3-cyan', 'white')), emissiveIntensity: 0.06 })
-  const chipMat = new THREE.MeshStandardMaterial({ color: cssVar('--s3-gold', 'gold'), metalness: 0.6, roughness: 0.36, emissive: new THREE.Color(cssVar('--s3-gold', 'gold')), emissiveIntensity: 0.12 })
+  const cushionGeo = new THREE.CylinderGeometry(0.5, 0.58, 0.14, 32)
+  const rimGeo = new THREE.TorusGeometry(0.52, 0.024, 8, 40)
+  const haloGeo = new THREE.TorusGeometry(0.7, 0.028, 8, 48)
+  const orbGeo = new THREE.IcosahedronGeometry(0.17, 1)
   for (let i = 0; i < 6; i += 1) {
     const group = new THREE.Group()
     group.visible = false
     const teamColor = cssVar(teamTokens[i % teamTokens.length], cssVar('--s3-cyan', 'white'))
-    const cushionMat = new THREE.MeshStandardMaterial({ color: cssVar('--s3-pod', 'navy'), metalness: 0.44, roughness: 0.5, emissive: new THREE.Color(teamColor), emissiveIntensity: 0.16 })
+    const cushionMat = new THREE.MeshStandardMaterial({ color: cssVar('--s3-pod', 'navy'), metalness: 0.5, roughness: 0.32, emissive: new THREE.Color(teamColor), emissiveIntensity: 0.08 })
     const cushion = new THREE.Mesh(cushionGeo, cushionMat)
-    cushion.position.y = -0.02
+    cushion.position.y = 0.02
     group.add(cushion)
-    const teamRing = new THREE.Mesh(rimGeo, new THREE.MeshBasicMaterial({ color: teamColor, transparent: true, opacity: 0.8 }))
+    const teamRing = new THREE.Mesh(rimGeo, new THREE.MeshBasicMaterial({ color: teamColor, transparent: true, opacity: 0.85 }))
     teamRing.rotation.x = Math.PI / 2
-    teamRing.position.y = 0.04
+    teamRing.position.y = 0.09
     group.add(teamRing)
+    const orb = new THREE.Mesh(orbGeo, new THREE.MeshStandardMaterial({
+      color: cssVar('--s3-pod', 'navy'), metalness: 0.45, roughness: 0.16,
+      emissive: new THREE.Color(teamColor), emissiveIntensity: 0.95,
+    }))
+    orb.scale.set(1, 1.3, 1)
+    orb.position.y = 0.78
+    group.add(orb)
     const halo = new THREE.Mesh(haloGeo, new THREE.MeshBasicMaterial({ color: cssVar('--s3-gold', 'gold'), transparent: true, opacity: 0.0 }))
     halo.rotation.x = Math.PI / 2
-    halo.position.y = 0.07
+    halo.position.y = 0.06
     group.add(halo)
     const name = makeNameSprite(THREE, '')
-    name.position.set(0, 1.85, 0.12)
+    name.position.set(0, 1.58, 0.08)
+    name.scale.set(1.5, 0.38, 1)
     name.visible = false
     group.add(name)
     const cards = new THREE.Group()
-    for (let c = 0; c < 2; c += 1) {
-      const card = new THREE.Mesh(cardGeo, hiddenMat)
-      card.position.set(-0.28 + c * 0.56, 0.08, 0.58)
-      card.rotation.x = 0.02
-      cards.add(card)
-      const edge = new THREE.LineSegments(new THREE.EdgesGeometry(cardGeo), new THREE.LineBasicMaterial({ color: cssVar('--s3-gold', 'gold'), transparent: true, opacity: 0.5 }))
-      edge.position.copy(card.position)
-      cards.add(edge)
-    }
-    group.add(cards)
     const chips = new THREE.Group()
-    for (let c = 0; c < 4; c += 1) {
-      const chip = new THREE.Mesh(chipGeo, chipMat)
-      chip.position.set(0.86, 0.05 + c * 0.038, 0.16)
-      chips.add(chip)
-    }
-    group.add(chips)
     root.add(group)
-    seats.push({ group, halo, name, cards, chips, cushionMat, teamColor, relY: 1.1 })
+    seats.push({ group, halo, name, cards, chips, cushionMat, teamColor, relY: 1.1, orb })
   }
 
   let seatCount = 4
@@ -256,20 +275,20 @@ export function mountMiniStage(container, options = {}) {
       seat.group.visible = visible
       if (!visible) return
       const p = placed[i]
-      seat.group.position.set(p.x, 0, p.z)
+      seat.group.position.set(p.x, -0.38, p.z)
       seat.group.rotation.y = p.a
-      seat.relY = 1.85
+      seat.relY = 1.58
     })
   }
 
   // ---------- interaction state ----------
   const state = {
-    yaw: -0.32,
-    pitch: 0.58,
-    dist: 13.4,
-    targetYaw: -0.32,
-    targetPitch: 0.58,
-    targetDist: 13.4,
+    yaw: -0.4,
+    pitch: 0.52,
+    dist: 12.2,
+    targetYaw: -0.4,
+    targetPitch: 0.52,
+    targetDist: 12.2,
     dragging: false,
     lastX: 0,
     lastY: 0,
@@ -292,7 +311,7 @@ export function mountMiniStage(container, options = {}) {
     renderer.setSize(w, h, false)
     camera.aspect = w / h
     camera.updateProjectionMatrix()
-    if (w < 460) state.targetDist = Math.max(state.targetDist, 15.2)
+    if (w < 460) state.targetDist = Math.max(state.targetDist, 14.2)
   }
 
   function applyCamera() {
@@ -303,9 +322,9 @@ export function mountMiniStage(container, options = {}) {
   }
 
   function resetView() {
-    state.targetYaw = -0.32
-    state.targetPitch = 0.58
-    state.targetDist = container.clientWidth < 460 ? 15.6 : 13.4
+    state.targetYaw = -0.4
+    state.targetPitch = 0.52
+    state.targetDist = container.clientWidth < 460 ? 14.4 : 12.2
   }
 
   const canvas = renderer.domElement
@@ -404,8 +423,9 @@ export function mountMiniStage(container, options = {}) {
     state.pitch += (state.targetPitch - state.pitch) * Math.min(1, dt * 7.5)
     state.dist += (state.targetDist - state.dist) * Math.min(1, dt * 7.5)
     if (!reducedMotion) {
-      markers.rotation.y = phase * 0.45
-      markers.position.y = 1.15 + Math.sin(phase * 1.5) * 0.08
+      core.rotation.y = phase * 0.45
+      seats.forEach((seat, i) => { if (seat.orb && seat.group.visible) seat.orb.rotation.y = phase * 0.5 + i * 0.7 })
+      markers.position.y = 1.28 + Math.sin(phase * 1.5) * 0.08
       core.rotation.x = phase * 0.22
       orbit.rotation.z = phase * 0.35
       seats.forEach((seat, i) => {
@@ -472,12 +492,22 @@ export function mountMiniStage(container, options = {}) {
 
   function applyMiniArenaTextures() {
     try {
+      const floorColor = loadArenaTex('floor-color.jpg', { srgb: true })
+      const floorNormal = loadArenaTex('floor-normal.jpg')
+      const floorRough = loadArenaTex('floor-roughness.jpg')
+      stageMat.map = floorColor
+      stageMat.normalMap = floorNormal
+      stageMat.normalScale.set(0.22, 0.22)
+      stageMat.roughnessMap = floorRough
+      stageMat.roughness = 1
+      stageMat.color.set(cssVar('--s3-cream', 'white'))
+
       const feltColor = loadArenaTex('felt-color.jpg', { srgb: true })
       const feltNormal = loadArenaTex('felt-normal.jpg')
       const feltRough = loadArenaTex('felt-roughness.jpg')
       feltMat.map = feltColor
       feltMat.normalMap = feltNormal
-      feltMat.normalScale.set(0.45, 0.45)
+      feltMat.normalScale.set(0.4, 0.4)
       feltMat.roughnessMap = feltRough
       feltMat.roughness = 1
       feltMat.color.set(cssVar('--s3-cream', 'white'))
@@ -487,25 +517,27 @@ export function mountMiniStage(container, options = {}) {
       const woodRough = loadArenaTex('wood-roughness.jpg')
       railMat.map = woodColor
       railMat.normalMap = woodNormal
-      railMat.normalScale.set(0.38, 0.38)
+      railMat.normalScale.set(0.36, 0.36)
       railMat.roughnessMap = woodRough
       railMat.roughness = 1
-      railMat.metalness = 0.18
+      railMat.metalness = 0.16
       railMat.color.set(cssVar('--s3-cream', 'white'))
 
       const brassColor = loadArenaTex('brass-color.jpg', { srgb: true })
       const brassNormal = loadArenaTex('brass-normal.jpg')
       const brassRough = loadArenaTex('brass-roughness.jpg')
-      deckMat.map = brassColor
-      deckMat.normalMap = brassNormal
-      deckMat.normalScale.set(0.3, 0.3)
-      deckMat.roughnessMap = brassRough
-      deckMat.roughness = 1
-      deckMat.metalness = 0.62
-
+      for (const mat of [deckMat, archMat, stageRimMat]) {
+        mat.map = brassColor
+        mat.normalMap = brassNormal
+        mat.normalScale.set(0.3, 0.3)
+        mat.roughnessMap = brassRough
+        mat.roughness = 0.85
+        mat.metalness = 0.82
+        mat.color.set(cssVar('--s3-cream', 'white'))
+      }
       seats.forEach((seat) => {
-        seat.cushionMat.normalMap = feltNormal
-        seat.cushionMat.roughnessMap = feltRough
+        seat.cushionMat.normalMap = floorNormal
+        seat.cushionMat.roughnessMap = floorRough
         seat.cushionMat.normalScale.set(0.18, 0.18)
       })
 
@@ -521,11 +553,11 @@ export function mountMiniStage(container, options = {}) {
           const pmrem = new THREE.PMREMGenerator(renderer)
           envTexture = pmrem.fromEquirectangular(sky).texture
           scene.environment = envTexture
-          if ('environmentIntensity' in scene) scene.environmentIntensity = 0.6
+          if ('environmentIntensity' in scene) scene.environmentIntensity = 0.38
           pmrem.dispose()
         } catch { /* environment map is optional; texture maps still apply */ }
       }
-      for (const material of [feltMat, railMat, deckMat, ...seats.map((seat) => seat.cushionMat)]) material.needsUpdate = true
+      for (const material of [stageMat, feltMat, railMat, deckMat, archMat, stageRimMat, ...seats.map((seat) => seat.cushionMat)]) material.needsUpdate = true
       renderOnce()
     } catch { /* assets missing: fall back to procedural materials */ }
   }

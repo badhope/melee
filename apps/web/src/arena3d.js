@@ -2,6 +2,10 @@
 // 渲染栈复用 Three.js + OrbitControls（MIT），不引入游戏引擎。
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { api, configure, el, gameMeta, token } from './api.js'
 import { readStored, writeStored } from './storage.js'
 import { connectEvents } from './sse.js'
@@ -29,11 +33,17 @@ const texturesDisabled = ['0', 'off', 'false'].includes(String(params.get('textu
 const stageHost = el('arenaStage')
 const WHITE_GLYPHS = new Set(['♔', '♕', '♖', '♗', '♘', '♙'])
 const BLACK_GLYPHS = new Set(['♚', '♛', '♜', '♝', '♞', '♟'])
+const CHESS_GLYPHS = {
+  '♔': 'k', '♕': 'q', '♖': 'r', '♗': 'b', '♘': 'n', '♙': 'p',
+  '♚': 'k', '♛': 'q', '♜': 'r', '♝': 'b', '♞': 'n', '♟': 'p',
+}
 const VALUES = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 }
 let renderer = null
 let scene = null
 let camera = null
 let controls = null
+let composer = null
+let bloomPass = null
 let boardGroup = null
 let stageGroup = null
 let pieceLayer = null
@@ -144,19 +154,20 @@ function initThree() {
   // arena3d-quality.js 的纯函数决定，页面只负责把参数落到 Three.js。
   renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' })
   renderer.shadowMap.autoUpdate = false
+  renderer.info.autoReset = false
   renderer.toneMapping = THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.12
+  renderer.toneMappingExposure = 1.04
   renderer.domElement.style.touchAction = 'none'
   stageHost.appendChild(renderer.domElement)
 
   scene = new THREE.Scene()
-  scene.fog = new THREE.FogExp2(css('--a3-space'), 0.021)
+  scene.fog = new THREE.FogExp2(css('--a3-space'), 0.012)
 
   camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 160)
-  scene.add(new THREE.AmbientLight(css('--a3-ambient'), 0.24))
-  const hemi = new THREE.HemisphereLight(css('--a3-hemi'), css('--a3-ground'), 0.55)
+  scene.add(new THREE.AmbientLight(css('--a3-ambient'), 0.14))
+  const hemi = new THREE.HemisphereLight(css('--a3-hemi'), css('--a3-ground'), 0.32)
   scene.add(hemi)
-  keyLight = new THREE.DirectionalLight(css('--a3-key'), 1.45)
+  keyLight = new THREE.DirectionalLight(css('--a3-key'), 1.55)
   keyLight.position.set(9, 17, 8)
   keyLight.shadow.camera.left = -17
   keyLight.shadow.camera.right = 17
@@ -164,14 +175,14 @@ function initThree() {
   keyLight.shadow.camera.bottom = -17
   keyLight.shadow.camera.far = 60
   scene.add(keyLight)
-  const fill = new THREE.PointLight(css('--a3-cyan'), 28, 34, 2)
+  const fill = new THREE.PointLight(css('--a3-cyan'), 13, 34, 2)
   fill.position.set(-10, 4.5, -5)
   scene.add(fill)
-  const warm = new THREE.PointLight(css('--a3-gold'), 22, 30, 2)
+  const warm = new THREE.PointLight(css('--a3-gold'), 9, 30, 2)
   warm.position.set(8, 3.8, -4)
   scene.add(warm)
   // 转播环顶部暖光：给黄铜环和选手舱打出电影感轮廓光，不额外增加阴影开销。
-  const overhead = new THREE.PointLight(css('--a3-gold'), 42, 30, 2)
+  const overhead = new THREE.PointLight(css('--a3-gold'), 10, 30, 2)
   overhead.position.set(0, 8.6, 0)
   scene.add(overhead)
 
@@ -214,6 +225,7 @@ function initThree() {
   controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN }
   controls.enableZoom = true
 
+  setupComposer()
   updateCameraFit()
   attachCameraButtons()
   setupArenaExtras()
@@ -276,6 +288,9 @@ function disposeArena() {
   }
   arenaShell?.dispose?.()
   arenaShell = null
+  composer?.dispose?.()
+  composer = null
+  bloomPass = null
   renderer?.dispose?.()
   renderer?.domElement?.remove?.()
   renderer = null
@@ -347,6 +362,11 @@ function applyRenderQuality(mode, { persist = true, rebuild = true } = {}) {
     renderer.shadowMap.type = shadowTypeFor(qualityProfile.shadowFilter)
     renderer.shadowMap.needsUpdate = Boolean(qualityProfile.shadows)
   }
+  if (composer) {
+    if (typeof composer.setPixelRatio === 'function') composer.setPixelRatio(qualityProfile.pixelRatio)
+    composer.setSize(window.innerWidth, window.innerHeight)
+    if (bloomPass) bloomPass.enabled = qualityLevel !== 'low'
+  }
   if (keyLight) {
     keyLight.castShadow = qualityProfile.shadows
     if (keyLight.shadow.mapSize.x !== qualityProfile.shadowMapSize) {
@@ -381,6 +401,21 @@ function applyRenderQuality(mode, { persist = true, rebuild = true } = {}) {
   }
 }
 
+/** 后期处理：轻微 Bloom 只提亮金色包边/自发光，低画质保持直出。 */
+function setupComposer() {
+  if (!renderer || !scene || !camera) return
+  if (!composer) {
+    composer = new EffectComposer(renderer)
+    composer.addPass(new RenderPass(scene, camera))
+    bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.24, 0.4, 1.05)
+    composer.addPass(bloomPass)
+    composer.addPass(new OutputPass())
+  }
+  if (typeof composer.setPixelRatio === 'function') composer.setPixelRatio(qualityProfile.pixelRatio)
+  composer.setSize(window.innerWidth, window.innerHeight)
+  if (bloomPass) bloomPass.enabled = qualityLevel !== 'low'
+}
+
 /**
  * 夜空全景背景 + PMREM 环境反射：medium/high 使用生成的 2:1 全景图，
  * 让黄铜、玻璃与选手舱反射真实天光；low 或关闭贴图时回退 CSS 渐变保持轻量。
@@ -394,9 +429,9 @@ function applyArenaBackdrop() {
     backdropState = { active: false, mode: 'off' }
     return
   }
-  scene.background = sky
-  scene.backgroundBlurriness = 0.04
-  scene.backgroundIntensity = 0.82
+  // Keep the CSS radial studio backdrop; sky is used only for reflections so
+  // the scene stays dark, controlled and readable behind the HUD.
+  scene.background = null
   if (renderer && THREE.PMREMGenerator) {
     try {
       if (!arenaPmrem) arenaPmrem = new THREE.PMREMGenerator(renderer)
@@ -404,7 +439,7 @@ function applyArenaBackdrop() {
       arenaEnvTexture?.dispose?.()
       arenaEnvTexture = target.texture
       scene.environment = arenaEnvTexture
-      scene.environmentIntensity = 0.55
+      scene.environmentIntensity = 0.42
       backdropState = { active: true, mode: 'sky+pmrem' }
     } catch {
       backdropState = { active: true, mode: 'sky' }
@@ -506,6 +541,7 @@ function onResize() {
   qualityProfile = qualitySettings(qualityLevel, window.devicePixelRatio || 1)
   renderer.setPixelRatio(qualityProfile.pixelRatio)
   renderer.setSize(window.innerWidth, window.innerHeight)
+  composer?.setSize(window.innerWidth, window.innerHeight)
   if (stageHost) stageHost.dataset.pixelRatio = qualityProfile.pixelRatio.toFixed(2)
   syncQualitySelect()
   if (Math.abs(camera.aspect - previous) > 0.01) {
@@ -915,11 +951,11 @@ function updatePlayers(players) {
   playerSeatMap = players.map((_, index) => index)
   seatPlayerMap = players.map((_, index) => index)
   const cell = cellSize(boardSize, boardSize)
-  const tableRadius = Math.max(boardSize * cell * 0.78, 3.6)
-  const radius = Math.min(9.5, Math.max(5.0, tableRadius + 1.55))
+  const tableRadius = Math.max(boardSize * cell * 0.5 + 0.85, 3.4)
+  const radius = Math.min(8.2, Math.max(5.4, tableRadius + 1.75))
   const count = players.length
   const offset = count % 2 === 0 ? Math.PI / count : 0
-  const scale = count > 6 ? 0.84 : 0.96
+  const scale = count > 6 ? 0.9 : 1.06
   players.forEach((player, index) => {
     const angle = count === 1 ? 0 : -Math.PI / 2 + offset + (Math.PI * 2 * index) / count
     const x = Math.cos(angle) * radius
@@ -930,13 +966,13 @@ function updatePlayers(players) {
     const pod = createArenaPod({
       x, z, team, css,
       name: player,
-      sub: active ? t('watch.playerThinking') : t('arena3d.seat'),
+      sub: active ? t('watch.playerThinking') : '',
       active,
       winner,
       scale,
     })
     podGroup.add(pod)
-    seatAnchors.set(index, new THREE.Vector3(x, 2.95 * scale, z))
+    seatAnchors.set(index, new THREE.Vector3(x, 2.35 * scale, z))
   })
   markShadowsDirty()
 }
@@ -1113,7 +1149,32 @@ function rebuildBoard(rows, cols) {
   const cell = cellSize(rows, cols)
   const originX = -((cols - 1) * cell) / 2
   const originZ = -((rows - 1) * cell) / 2
-  const boardRadius = Math.max(boardSize * cell * 0.78, 3.6)
+  const boardRadius = Math.max(boardSize * cell * 0.5 + 0.85, 3.4)
+
+  // 木质棋盘框 + 黄铜压条：把棋格托起来，告别“贴纸格子浮在圆盘上”。
+  const frameMat = new THREE.MeshStandardMaterial({ color: css('--a3-table-rail'), metalness: 0.28, roughness: 0.36 })
+  applyArenaMaps(frameMat, {
+    color: 'woodColor', normal: 'woodNormal', roughness: 'woodRough',
+    normalScale: 0.35, white: css('--a3-white'),
+  })
+  const frameW = cols * cell + 0.58
+  const frameD = rows * cell + 0.58
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(frameW, 0.22, frameD), frameMat)
+  frame.position.y = -0.12
+  frame.castShadow = true
+  frame.receiveShadow = true
+  boardGroup.add(frame)
+  const trimMat = new THREE.MeshStandardMaterial({ color: css('--a3-brass-hi'), metalness: 0.86, roughness: 0.24 })
+  for (const [w, d, x, z] of [
+    [frameW + 0.04, 0.06, 0, frameD / 2 - 0.03],
+    [frameW + 0.04, 0.06, 0, -frameD / 2 + 0.03],
+    [0.06, frameD + 0.04, frameW / 2 - 0.03, 0],
+    [0.06, frameD + 0.04, -frameW / 2 + 0.03, 0],
+  ]) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(w, 0.045, d), trimMat)
+    bar.position.set(x, -0.01, z)
+    boardGroup.add(bar)
+  }
 
   const tileGeo = new THREE.BoxGeometry(cell * 0.96, 0.12, cell * 0.96)
   const lightMat = new THREE.MeshStandardMaterial({ color: css('--a3-board-light'), roughness: 0.7, metalness: 0.05 })
@@ -1121,10 +1182,10 @@ function rebuildBoard(rows, cols) {
     color: 'marbleColor', normal: 'marbleNormal', roughness: 'marbleRough',
     normalScale: 0.2, white: css('--a3-white'),
   })
-  const darkMat = new THREE.MeshStandardMaterial({ color: css('--a3-board-dark'), roughness: 0.72, metalness: 0.12 })
+  const darkMat = new THREE.MeshStandardMaterial({ color: css('--a3-white'), roughness: 0.42, metalness: 0.06 })
   applyArenaMaps(darkMat, {
-    color: 'floorColor', normal: 'floorNormal', roughness: 'floorRough',
-    normalScale: 0.26, white: css('--a3-white'),
+    color: 'woodColor', normal: 'woodNormal', roughness: 'woodRough',
+    normalScale: 0.3, white: css('--a3-white'),
   })
   // 8×8 棋盘 64 块格砖如果各建一个 Mesh 就是 64 次 draw call；
   // 按深浅色归成两个 InstancedMesh（2 次 draw call），把预算留给棋子和转播。
@@ -1158,12 +1219,12 @@ function rebuildBoard(rows, cols) {
     color: 'floorColor', normal: 'floorNormal', roughness: 'floorRough',
     normalScale: 0.22, white: css('--a3-white'),
   })
-  const disc = new THREE.Mesh(new THREE.CylinderGeometry(boardRadius + 1.4, boardRadius + 1.7, 0.42, 72), discMat)
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(boardRadius + 0.78, boardRadius + 1.02, 0.34, 72), discMat)
   disc.position.y = -0.33
   disc.receiveShadow = true
   stageGroup.add(disc)
   const ring = new THREE.Mesh(
-    new THREE.TorusGeometry(boardRadius + 1.15, 0.035, 8, 96),
+    new THREE.TorusGeometry(boardRadius + 0.66, 0.026, 8, 96),
     new THREE.MeshBasicMaterial({ color: css('--a3-cyan'), transparent: true, opacity: 0.38 }),
   )
   ring.rotation.x = Math.PI / 2
@@ -1252,10 +1313,164 @@ function showAbstractStage() {
   setCameraPreset('broadcast', true)
 }
 
+function chessKindOf(glyph) {
+  const mapped = CHESS_GLYPHS[glyph]
+  if (mapped) return mapped
+  if (view.gameKind === 'chess' || view.gameKind === 'chess-openings') {
+    const lower = String(glyph || '').toLowerCase()
+    if (lower === 'k' || lower === 'q' || lower === 'r' || lower === 'b' || lower === 'n' || lower === 'p') return lower
+  }
+  return ''
+}
+
+function latheGeometry(profile, radius, height, segments = 32) {
+  return new THREE.LatheGeometry(
+    profile.map(([r, y]) => new THREE.Vector2(r * radius, y * height)),
+    segments,
+  )
+}
+
+/** Real 3D Staunton-style chess pieces: lathed bodies plus a sculpted knight head. */
+function buildChessPiece(kind, look, cell) {
+  const group = new THREE.Group()
+  const R = cell * 0.31
+  const isLight = look === 'light'
+  const material = new THREE.MeshPhysicalMaterial({
+    color: css(isLight ? '--a3-chess-white' : '--a3-chess-black'),
+    metalness: isLight ? 0.04 : 0.42,
+    roughness: isLight ? 0.3 : 0.16,
+    clearcoat: isLight ? 0.35 : 0.75,
+    clearcoatRoughness: 0.18,
+    sheen: isLight ? 0.25 : 0,
+    sheenColor: new THREE.Color(css('--a3-chess-edge')),
+    sheenRoughness: 0.5,
+  })
+  const trim = new THREE.MeshStandardMaterial({
+    color: css(isLight ? '--a3-chess-trim' : '--a3-gold'),
+    metalness: 0.85,
+    roughness: 0.24,
+  })
+  const pad = new THREE.Mesh(
+    new THREE.CylinderGeometry(R * 1.1, R * 1.16, cell * 0.055, 28),
+    new THREE.MeshStandardMaterial({ color: css('--a3-pod'), roughness: 0.85, metalness: 0.05 }),
+  )
+  pad.position.y = cell * 0.027
+  pad.castShadow = true
+  group.add(pad)
+
+  const baseProfile = [[1, 0], [1.04, 0.04], [.98, 0.085], [.78, 0.13], [.56, 0.2]]
+  const addLathe = (profile, height) => {
+    const mesh = new THREE.Mesh(latheGeometry(profile, R, height, 36), material)
+    mesh.castShadow = true
+    mesh.receiveShadow = true
+    group.add(mesh)
+    return mesh
+  }
+
+  if (kind === 'p') {
+    const h = cell * 0.98
+    addLathe([...baseProfile, [.44, .32], [.34, .44], [.4, .5], [.55, .55], [.62, .64], [.58, .74], [.48, .82], [.34, .87], [.17, .9], [0, .92]], h)
+  } else if (kind === 'r') {
+    const h = cell * 1.05
+    addLathe([...baseProfile, [.55, .28], [.52, .5], [.58, .57], [.82, .62], [.88, .69], [.88, .86], [.8, .9], [.62, .9], [.54, .86], [0, .86]], h)
+    // Battlements around the rook crown.
+    const battlementGeo = new THREE.BoxGeometry(R * 0.3, h * 0.12, R * 0.24)
+    for (let i = 0; i < 6; i += 1) {
+      const angle = (i / 6) * Math.PI * 2 + 0.2
+      const merlon = new THREE.Mesh(battlementGeo, material)
+      merlon.position.set(Math.cos(angle) * R * 0.74, h * 0.93, Math.sin(angle) * R * 0.74)
+      merlon.rotation.y = -angle + Math.PI / 2
+      merlon.castShadow = true
+      group.add(merlon)
+    }
+  } else if (kind === 'n') {
+    const baseH = cell * 0.25
+    addLathe([...baseProfile, [.62, .8], [.56, 1.0]], baseH)
+    // Horse head silhouette extruded and beveled; reads clearly from the broadcast angle.
+    const shape = new THREE.Shape()
+    const u = cell
+    shape.moveTo(-0.10 * u, 0.25 * u)
+    shape.lineTo(0.08 * u, 0.22 * u)
+    shape.bezierCurveTo(0.15 * u, 0.36 * u, 0.18 * u, 0.5 * u, 0.27 * u, 0.62 * u)
+    shape.bezierCurveTo(0.38 * u, 0.74 * u, 0.37 * u, 0.83 * u, 0.25 * u, 0.8 * u)
+    shape.lineTo(0.19 * u, 0.98 * u)
+    shape.lineTo(0.12 * u, 0.8 * u)
+    shape.lineTo(0.02 * u, 0.96 * u)
+    shape.lineTo(0.02 * u, 0.75 * u)
+    shape.bezierCurveTo(-0.04 * u, 0.62 * u, -0.10 * u, 0.48 * u, -0.13 * u, 0.38 * u)
+    shape.closePath()
+    const headGeo = new THREE.ExtrudeGeometry(shape, {
+      depth: R * 0.62, bevelEnabled: true, bevelThickness: R * 0.08, bevelSize: R * 0.07, bevelSegments: 2, curveSegments: 8,
+    })
+    headGeo.translate(0, 0, -R * 0.31)
+    const head = new THREE.Mesh(headGeo, material)
+    head.castShadow = true
+    group.add(head)
+    // Mane ridge.
+    const mane = new THREE.Mesh(new THREE.CapsuleGeometry(R * 0.1, cell * 0.5, 4, 8), trim)
+    mane.position.set(-0.07 * u, 0.52 * u, 0)
+    mane.rotation.z = -0.24
+    group.add(mane)
+  } else if (kind === 'b') {
+    const h = cell * 1.3
+    addLathe([...baseProfile, [.42, .27], [.31, .42], [.34, .5], [.48, .56], [.53, .64], [.48, .72], [.36, .79], [.22, .86], [.08, .94], [0, .98]], h)
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(R * 0.13, 16, 12), trim)
+    orb.position.y = h * 0.98
+    orb.castShadow = true
+    group.add(orb)
+    // Mitre slit.
+    const slit = new THREE.Mesh(new THREE.BoxGeometry(R * 0.08, h * 0.16, R * 0.66), trim)
+    slit.position.set(R * 0.34, h * 0.7, 0)
+    slit.rotation.z = -0.64
+    group.add(slit)
+  } else if (kind === 'q') {
+    const h = cell * 1.46
+    addLathe([...baseProfile, [.45, .28], [.32, .4], [.28, .5], [.42, .56], [.62, .63], [.72, .72], [.66, .8], [.5, .85], [.34, .88], [.2, .92], [0, .95]], h)
+    const crownGeo = new THREE.TorusGeometry(R * 0.58, R * 0.08, 6, 36)
+    const crown = new THREE.Mesh(crownGeo, trim)
+    crown.rotation.x = Math.PI / 2
+    crown.position.y = h * 0.8
+    group.add(crown)
+    const pearlGeo = new THREE.SphereGeometry(R * 0.11, 12, 10)
+    for (let i = 0; i < 8; i += 1) {
+      const angle = (i / 8) * Math.PI * 2
+      const pearl = new THREE.Mesh(pearlGeo, trim)
+      pearl.position.set(Math.cos(angle) * R * 0.72, h * 0.84, Math.sin(angle) * R * 0.72)
+      pearl.castShadow = true
+      group.add(pearl)
+    }
+    const top = new THREE.Mesh(new THREE.SphereGeometry(R * 0.16, 16, 12), trim)
+    top.position.y = h * 0.98
+    top.castShadow = true
+    group.add(top)
+  } else {
+    const h = cell * 1.56
+    addLathe([...baseProfile, [.47, .27], [.34, .4], [.3, .5], [.44, .56], [.6, .64], [.7, .74], [.64, .82], [.48, .86], [.3, .88], [.16, .92], [0, .95]], h)
+    const crown = new THREE.Mesh(new THREE.TorusGeometry(R * 0.56, R * 0.08, 6, 36), trim)
+    crown.rotation.x = Math.PI / 2
+    crown.position.y = h * 0.8
+    group.add(crown)
+    const crossV = new THREE.Mesh(new THREE.BoxGeometry(R * 0.2, h * 0.2, R * 0.2), trim)
+    crossV.position.y = h * 1.03
+    group.add(crossV)
+    const crossH = new THREE.Mesh(new THREE.BoxGeometry(R * 0.64, h * 0.075, R * 0.2), trim)
+    crossH.position.y = h * 1.04
+    group.add(crossH)
+  }
+  return group
+}
+
 function makePiece(glyph, cell) {
   const group = new THREE.Group()
   group.userData.glyph = glyph
   const look = pieceLook(glyph, view.gameKind)
+  const chessKind = chessKindOf(glyph)
+  if (chessKind) {
+    const piece = buildChessPiece(chessKind, look, cell)
+    group.add(piece)
+    group.userData.chess = chessKind
+    return group
+  }
   const baseColor = look === 'light' ? '--a3-piece-light' : look === 'red' ? '--a3-piece-red' : '--a3-piece-dark'
   const accentColor = look === 'light' ? '--a3-white-soft' : look === 'red' ? '--a3-red' : '--a3-cyan'
   const accent = new THREE.Color(css(accentColor))
@@ -1446,7 +1661,13 @@ function loop() {
   }
   controls?.update()
   if ((tweens.length || activeBouncers.size || shockwaves.length) && qualityProfile.shadows) renderer.shadowMap.needsUpdate = true
-  renderer?.render(scene, camera)
+  if (renderer) {
+    // EffectComposer 会多次调用 renderer.render（各后期 Pass），默认 autoReset 会让
+    // renderer.info 只剩最后一个全屏四边形。这里手动归零，debug.stats 才能反映整帧负载。
+    renderer.info.reset()
+    if (composer && qualityLevel !== 'low') composer.render()
+    else renderer.render(scene, camera)
+  }
 }
 
 function orbitPosition(yaw, horizontal, height, targetY) {
@@ -1468,10 +1689,13 @@ function applyCameraConstraints(kind) {
 
 /** 专用桌台用相对广播机位的镜头，避免从正侧面看扁卡桌/石盘/问答墙。 */
 function presetPose(name) {
-  const r = Math.max(5, boardSize * 0.8)
+  const cell = lastSpecialKind ? 0 : cellSize(boardSize, boardSize)
+  const gridR = Math.max(4.8, boardSize * cell * 0.5 + 1.15)
+  // 专属桌台按旧尺寸表建模（如 Coup 外台 5.25），沿用其原来的取景半径，避免新机位把桌台裁出画面。
+  const r = lastSpecialKind ? Math.max(5, boardSize * 0.8) : gridR
   const focus = sceneFocusY
   if (name === 'broadcast') {
-    return { pos: [r * 1.78, r * 1.02, r * 2.55], target: [0, focus + 0.45, 0] }
+    return { pos: [r * 1.26 - 0.8, r * 1.7, r * 2.55], target: [-0.8, focus + 0.22, 0] }
   }
   if (name === 'close' && focusedSeatIndex !== null) {
     const anchor = seatAnchors.get(playerSeatMap[focusedSeatIndex] ?? focusedSeatIndex)
@@ -1538,13 +1762,7 @@ function setCameraPreset(name, instant = false) {
   const to = new THREE.Vector3(...pose.pos)
   // 竖屏时棋盘类需要整体后撤；专属桌台本身就是按屏幕宽度设计的，后撤太多
   // 会把海图/桌台缩成一小块（390×844 上只剩三分之一宽），因此只轻微补偿。
-  const fit = name === 'close'
-    ? 1
-    : lastSpecialKind
-      ? (lastSpecialKind === 'coup'
-        ? Math.min(2.05, Math.max(1.05, cameraFitScale))
-        : Math.min(1.5, Math.max(1, cameraFitScale * 0.6)))
-      : Math.min(2.1, cameraFitScale)
+  const fit = name === 'close' ? 1 : Math.min(2.2, cameraFitScale)
   if (fit !== 1) to.sub(target).multiplyScalar(fit).add(target)
   if (instant) {
     camera.position.copy(to)
@@ -1602,9 +1820,9 @@ function renderPlayerList() {
     const name = document.createElement('b')
     name.textContent = String(player)
     const meta = document.createElement('span')
-    meta.textContent = view.activePlayer === player && view.status === 'live'
-      ? t('watch.playerThinking')
-      : t('arena3d.seat')
+    const isActive = view.activePlayer === player && view.status === 'live'
+    const isWinner = view.status === 'ended' && view.winner === player
+    meta.textContent = isActive ? t('watch.playerThinking') : isWinner ? t('arena3d.winner') : ''
     button.append(dot, name, meta)
     return button
   })

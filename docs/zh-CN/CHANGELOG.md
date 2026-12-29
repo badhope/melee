@@ -4,6 +4,18 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [2.7.0] — 2026-12-29
+
+### 变更 — Melee Studio 3D 舞台重做：新擂台、真实 3D 棋子、后期处理与首页新主视觉
+
+- **擂台外壳重做**：去掉过大的头顶光环与青光雾，改为低矮黑曜石转播圆台、紧凑 PBR 桌面、24 段黄铜/玻璃包边、蚀刻刻度、地面光轨与后景黄铜/青色拱门。背景仍由 CSS 径向演播室负责，全景天空只用于 PMREM 环境反射，让舞台更暗、更可控。
+- **国际象棋变成真实 3D 棋子**：chess 与 chess-openings 改为 Staunton 风格车削/挤出棋子（兵、车、挤出马头、象、后/王冠与十字），象牙/黑曜石 PBR 材质配金属饰件，摆在带木框和黄铜包边的棋盘上，不再用圆柱加精灵符号。
+- **选手舱与 HUD**：选手舱改为轻量黑曜石底座 + 黄铜圈 + 毛毡内垫 + 玻璃铭牌 + 队伍色环 + 3D 核心光球；HUD 显示“思考中 / 胜者”，不再重复显示“IN SEAT”，2–6 人座位自动缩放。
+- **Three.js 后期处理**：引入官方 r187 `EffectComposer`、`RenderPass`、`UnrealBloomPass` 与 `OutputPass`（MIT），中/高画质启用克制的 Bloom，低画质保持直出；关闭 `renderer.info.autoReset` 并逐帧归零，让 `__arena3dDebug.stats` 统计整帧渲染而不是最后一个全屏 Pass。
+- **相机取景**：棋盘类使用适配紧凑桌面的新机位；专属场景沿用原来的 `max(5, size×0.8)` 半径但换成新的更高转播角度，35 赛制演示库全部回到画面内（Chess、Coup、Codenames、Tak、Battleship、Twenty Questions、Tic-tac-toe、Santorini 已实测桌面、顶视/侧视与 390×844 移动端）。
+- **首页 / 观战迷你 3D 舞台重做**：低圆台 + 紧凑木框毛毡桌 + 后景拱门，接入地面/木纹/黄铜/毛毡 PBR 贴图，选手改为底座 + 队伍核心光球，去掉桌面卡牌/筹码杂物，修正中央标记与 HUD 重叠。
+- **测试**：`test_halo_textures.py` 更新为演播室背景断言（`scene.background = null` + PMREM 环境），并补充 Composer/Bloom/Output 接线检查。全量门禁通过；未重打 Windows 二进制。
+
 ## [2.6.3] — 2026-12-29
 
 ### 修复 — 深挖审计：Accept-Language 权重、幂等并发竞态、登录跳转与事件流生命周期

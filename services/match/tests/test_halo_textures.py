@@ -149,7 +149,7 @@ def test_halo_texture_assets_are_served_same_origin(client):
 
 
 def test_arena_sky_backdrop_pbr_tables_and_physics_are_wired():
-    """v2.3：全景天空 + PMREM 环境、毛毡/木纹/大理石桌面贴图与弹簧/冲击波/落桌物理。"""
+    """v2.3 / v2.7：全景天空只做 PMREM 环境反射（背景留给 CSS 演播室），毛毡/木纹桌面贴图与物理仍保留。"""
     textures = read(SRC / "arena3d-textures.js")
     for needle in (
         "panoramic: true", "tile: true",
@@ -167,8 +167,11 @@ def test_arena_sky_backdrop_pbr_tables_and_physics_are_wired():
     arena = read(SRC / "arena3d.js")
     for needle in (
         "new THREE.PMREMGenerator(renderer)",
-        "scene.background = sky",
+        "scene.background = null",
         "scene.environment = arenaEnvTexture",
+        "new EffectComposer(renderer)",
+        "new UnrealBloomPass(",
+        "new OutputPass()",
         "scene.backgroundRotation",
         "stepArenaPhysics",
         "createBounce", "createShockwave", "createSpring",

@@ -1,12 +1,12 @@
-// 「环穹擂台 / Halo Arena」环境层：环形悬浮看台、分段黄铜转播环、中央投影光柱、
-// 思考光束与交锋波纹。擂台外壳只建一次，棋盘与各赛制桌台仍由 arena3d.js / models 负责。
+// 「Melee Studio」3D 舞台外壳：低矮黑曜石圆台、后景黄铜拱门、地面光轨与交锋/思考特效。
+// 舞台只负责环境与氛围，棋盘、专属桌台和选手舱由 arena3d.js / arena3d-models.js 提供。
 import * as THREE from 'three'
 import { applyArenaMaps, pickArenaTexture } from './arena3d-textures.js'
 
-const HALO_RADIUS = 7.9
-const HALO_Y = 7.15
-const ARENA_RADIUS = 12.4
-const SEGMENTS = 16
+const ARENA_RADIUS = 9.0
+const HALO_RADIUS = 4.65
+const HALO_Y = 0.05
+const SEGMENTS = 24
 const HALF_PI = Math.PI / 2
 
 function alphaColor(color, alpha) {
@@ -25,10 +25,10 @@ function radialTexture(white, soft) {
   canvas.width = 256
   canvas.height = 256
   const ctx = canvas.getContext('2d')
-  const grad = ctx.createRadialGradient(128, 128, 4, 128, 128, 126)
+  const grad = ctx.createRadialGradient(128, 128, 2, 128, 128, 126)
   grad.addColorStop(0, white)
-  grad.addColorStop(0.34, alphaColor(white, 0.72))
-  grad.addColorStop(0.7, alphaColor(white, 0.16))
+  grad.addColorStop(0.32, alphaColor(white, 0.62))
+  grad.addColorStop(0.66, alphaColor(white, 0.16))
   grad.addColorStop(1, alphaColor(white, 0))
   ctx.fillStyle = grad
   ctx.fillRect(0, 0, 256, 256)
@@ -44,11 +44,11 @@ function ringTexture(white) {
   canvas.width = 256
   canvas.height = 256
   const ctx = canvas.getContext('2d')
-  const grad = ctx.createRadialGradient(128, 128, 34, 128, 128, 124)
+  const grad = ctx.createRadialGradient(128, 128, 36, 128, 128, 124)
   grad.addColorStop(0, alphaColor(white, 0))
-  grad.addColorStop(0.56, alphaColor(white, 0.04))
-  grad.addColorStop(0.72, alphaColor(white, 0.95))
-  grad.addColorStop(0.8, alphaColor(white, 0.28))
+  grad.addColorStop(0.58, alphaColor(white, 0.03))
+  grad.addColorStop(0.73, alphaColor(white, 0.9))
+  grad.addColorStop(0.82, alphaColor(white, 0.22))
   grad.addColorStop(1, alphaColor(white, 0))
   ctx.fillStyle = grad
   ctx.fillRect(0, 0, 256, 256)
@@ -63,137 +63,92 @@ export function createHaloArena({ css, quality = 'high', textures = undefined })
   const texOpts = textures === undefined ? { level: quality } : { pack: textures, level: quality }
   const gold = css('--a3-gold')
   const brassColor = css('--a3-brass') || gold
+  const brassHi = css('--a3-brass-hi') || gold
   const cyan = css('--a3-cyan')
-  const cream = css('--a3-white')
-  const space = css('--a3-space')
+  const cyanSoft = css('--a3-cyan-soft') || cyan
+  const white = css('--a3-white')
   const stageColor = css('--a3-stage')
   const podColor = css('--a3-pod')
-  const white = css('--a3-white')
   const glowTex = radialTexture(white)
   const ringTex = ringTexture(white)
   const group = new THREE.Group()
   group.name = 'halo-arena'
 
-  // ---- 深空星尘 ----
-  const dustCount = quality === 'low' ? 150 : quality === 'medium' ? 300 : 460
+  // ---- 深空微尘：只保留稀疏远景，避免抢主体 ----
+  const dustCount = quality === 'low' ? 90 : quality === 'medium' ? 170 : 260
   const dustPositions = new Float32Array(dustCount * 3)
   for (let i = 0; i < dustCount; i += 1) {
     const angle = Math.random() * Math.PI * 2
-    const radius = 11 + Math.random() * 27
+    const radius = 15 + Math.random() * 24
     dustPositions[i * 3] = Math.cos(angle) * radius
-    dustPositions[i * 3 + 1] = 0.4 + Math.random() * 12
+    dustPositions[i * 3 + 1] = 2.5 + Math.random() * 14
     dustPositions[i * 3 + 2] = Math.sin(angle) * radius
   }
   const dustGeo = new THREE.BufferGeometry()
   dustGeo.setAttribute('position', new THREE.Float32BufferAttribute(dustPositions, 3))
-  const dustMat = new THREE.PointsMaterial({ color: css('--a3-star'), size: 0.075, transparent: true, opacity: 0.7, depthWrite: false, sizeAttenuation: true })
+  const dustMat = new THREE.PointsMaterial({ color: css('--a3-star'), size: 0.055, transparent: true, opacity: 0.5, depthWrite: false, sizeAttenuation: true })
   const dust = new THREE.Points(dustGeo, dustMat)
   group.add(dust)
 
-  // 近景漂浮金尘：少量暖色颗粒绕着擂台缓慢上升。
-  const moteCount = quality === 'low' ? 36 : 90
-  const motePositions = new Float32Array(moteCount * 3)
-  for (let i = 0; i < moteCount; i += 1) {
-    const angle = Math.random() * Math.PI * 2
-    const radius = 4.5 + Math.random() * 7
-    motePositions[i * 3] = Math.cos(angle) * radius
-    motePositions[i * 3 + 1] = 0.6 + Math.random() * 5.4
-    motePositions[i * 3 + 2] = Math.sin(angle) * radius
-  }
-  const moteGeo = new THREE.BufferGeometry()
-  moteGeo.setAttribute('position', new THREE.Float32BufferAttribute(motePositions, 3))
-  const moteMat = new THREE.PointsMaterial({ color: gold, size: 0.055, transparent: true, opacity: 0.45, depthWrite: false, blending: THREE.AdditiveBlending })
-  const motes = new THREE.Points(moteGeo, moteMat)
-  group.add(motes)
-
-  // ---- 悬浮环形擂台底座 ----
+  // ---- 圆台主体：只建一圈低矮台阶，不再用巨大的围栏和看台抢镜 ----
   const baseGroup = new THREE.Group()
   group.add(baseGroup)
 
-  const darkMetal = new THREE.MeshStandardMaterial({ color: css('--a3-pod'), metalness: 0.72, roughness: 0.36 })
-  const brassColorHi = css('--a3-brass-hi') || gold
-  const brass = new THREE.MeshStandardMaterial({ color: brassColorHi, metalness: 0.58, roughness: 0.34, emissive: new THREE.Color(gold), emissiveIntensity: 0.06 })
+  const darkMetal = new THREE.MeshStandardMaterial({ color: podColor, metalness: 0.72, roughness: 0.38 })
+  const brass = new THREE.MeshStandardMaterial({ color: brassHi, metalness: 0.72, roughness: 0.28, emissive: new THREE.Color(gold), emissiveIntensity: 0.05 })
   applyArenaMaps(brass, {
     color: 'brassColor', normal: 'brassNormal', roughness: 'brassRough',
-    normalScale: 0.5, white,
+    normalScale: 0.46, white,
   }, texOpts)
   const glass = new THREE.MeshPhysicalMaterial({
     color: cyan,
-    metalness: 0.08,
+    metalness: 0.05,
     roughness: 0.12,
     transparent: true,
-    opacity: 0.12,
+    opacity: 0.08,
     side: THREE.DoubleSide,
     depthWrite: false,
   })
   applyArenaMaps(glass, { normal: 'glassNormal', roughness: 'glassRough', normalScale: 0.14 }, texOpts)
-  const cyanLine = new THREE.MeshBasicMaterial({ color: cyan, transparent: true, opacity: 0.42 })
-  const goldLine = new THREE.MeshBasicMaterial({ color: gold, transparent: true, opacity: 0.55 })
+  const goldLine = new THREE.MeshBasicMaterial({ color: gold, transparent: true, opacity: 0.42 })
+  const cyanLine = new THREE.MeshBasicMaterial({ color: cyan, transparent: true, opacity: 0.24 })
 
-  // 悬浮岛底：下方收窄的暗色基座，暗示整座擂台悬在深空。
-  const island = new THREE.Mesh(new THREE.CylinderGeometry(ARENA_RADIUS - 0.9, 4.8, 2.8, 96), darkMetal)
-  island.position.y = -2.35
+  // 悬浮岛底：下方内收，让圆台看起来悬浮在深空里。
+  const island = new THREE.Mesh(new THREE.CylinderGeometry(ARENA_RADIUS - 0.12, ARENA_RADIUS - 1.5, 0.5, 96), darkMetal)
+  island.position.y = -0.52
   island.receiveShadow = true
   baseGroup.add(island)
-  const islandCore = new THREE.Mesh(
-    new THREE.TorusGeometry(5.0, 0.11, 8, 96),
-    new THREE.MeshBasicMaterial({ color: cyan, transparent: true, opacity: 0.32 }),
-  )
-  islandCore.rotation.x = HALF_PI
-  islandCore.position.y = -3.55
-  baseGroup.add(islandCore)
 
-  // 三级环形台阶：最外最宽，向内收，形成体育场看台层次。
-  const steps = [
-    { top: ARENA_RADIUS + 0.85, bottom: ARENA_RADIUS + 1.15, h: 0.26, y: -0.92, color: stageColor },
-    { top: ARENA_RADIUS + 0.38, bottom: ARENA_RADIUS + 0.62, h: 0.24, y: -0.66, color: podColor },
-    { top: ARENA_RADIUS, bottom: ARENA_RADIUS + 0.22, h: 0.22, y: -0.42, color: stageColor },
-  ]
-  for (const step of steps) {
-    const mesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(step.top, step.bottom, step.h, 96),
-      new THREE.MeshStandardMaterial({ color: step.color, metalness: 0.58, roughness: 0.42 }),
-    )
-    mesh.position.y = step.y
-    mesh.receiveShadow = true
-    baseGroup.add(mesh)
-  }
-  const floorMat = new THREE.MeshStandardMaterial({ color: css('--a3-stage'), metalness: 0.16, roughness: 0.42 })
+  const floorMat = new THREE.MeshStandardMaterial({ color: stageColor, metalness: 0.42, roughness: 0.34 })
   applyArenaMaps(floorMat, {
     color: 'floorColor', normal: 'floorNormal', roughness: 'floorRough', ao: 'floorAo',
-    normalScale: 0.22, aoIntensity: 0.92, white,
+    normalScale: 0.2, aoIntensity: 0.85, white,
   }, texOpts)
-  const floor = new THREE.Mesh(
-    new THREE.CylinderGeometry(ARENA_RADIUS - 0.15, ARENA_RADIUS - 0.05, 0.12, 96),
-    floorMat,
-  )
-  floor.position.y = -0.27
+  const floor = new THREE.Mesh(new THREE.CylinderGeometry(ARENA_RADIUS, ARENA_RADIUS - 0.3, 0.16, 96), floorMat)
+  floor.position.y = -0.22
   floor.receiveShadow = true
   baseGroup.add(floor)
-  // 内圈深色玻璃平台：反射转播环的冷暖光，让看台不是一块纯黑地面。
+
+  // 内圈深色镜面平台：承接桌台与选手舱的冷暖反光。
   const terraceMat = new THREE.MeshStandardMaterial({
-    color: css('--a3-core'), metalness: 0.18, roughness: 0.38,
-    emissive: new THREE.Color(cyan), emissiveIntensity: 0.025, side: THREE.DoubleSide,
+    color: css('--a3-core'), metalness: 0.28, roughness: 0.3,
+    emissive: new THREE.Color(cyan), emissiveIntensity: 0.02, side: THREE.DoubleSide,
   })
   applyArenaMaps(terraceMat, {
     color: 'floorColor', normal: 'floorNormal', roughness: 'floorRough', ao: 'floorAo',
-    normalScale: 0.22, aoIntensity: 0.92, white,
+    normalScale: 0.2, aoIntensity: 0.84, white,
   }, texOpts)
-  const terrace = new THREE.Mesh(
-    new THREE.RingGeometry(6.45, 11.95, 96),
-    terraceMat,
-  )
-  terrace.rotation.x = -Math.PI / 2
-  terrace.position.y = -0.195
+  const terrace = new THREE.Mesh(new THREE.RingGeometry(4.55, ARENA_RADIUS - 0.22, 96), terraceMat)
+  terrace.rotation.x = -HALF_PI
+  terrace.position.y = -0.135
+  terrace.receiveShadow = true
   baseGroup.add(terrace)
 
-  // 黄铜包边与同心圆嵌线。
+  // 黄铜包边 + 同心嵌线：比旧版少一半线，只留三条清晰的层次。
   for (const [radius, tube, y, material] of [
-    [ARENA_RADIUS + 0.2, 0.085, -0.22, brass],
-    [ARENA_RADIUS - 0.78, 0.035, -0.19, goldLine],
-    [9.95, 0.028, -0.19, cyanLine],
-    [7.15, 0.04, -0.18, goldLine],
-    [5.86, 0.045, -0.19, brass],
+    [ARENA_RADIUS - 0.14, 0.062, -0.15, brass],
+    [7.55, 0.022, -0.125, cyanLine],
+    [5.25, 0.034, -0.12, goldLine],
   ]) {
     const ring = new THREE.Mesh(new THREE.TorusGeometry(radius, tube, 8, 96), material)
     ring.rotation.x = HALF_PI
@@ -201,219 +156,162 @@ export function createHaloArena({ css, quality = 'high', textures = undefined })
     baseGroup.add(ring)
   }
 
-  const midRing = new THREE.Mesh(
-    new THREE.TorusGeometry(8.55, 0.022, 6, 96),
-    new THREE.MeshBasicMaterial({ color: cyan, transparent: true, opacity: 0.18 }),
+  // 玻璃压圈 + 蚀刻贴图：保留高清贴图链路，但只在台沿做一圈很低的玻璃质感。
+  const railEtch = pickArenaTexture(textures === undefined ? undefined : textures, quality, 'glassEtch')
+  const rimGlass = new THREE.Mesh(
+    new THREE.TorusGeometry(ARENA_RADIUS - 0.34, 0.16, 8, 96),
+    glass,
   )
-  midRing.rotation.x = HALF_PI
-  midRing.position.y = -0.18
-  baseGroup.add(midRing)
-
-  // 外圈玻璃看台围栏 + 等距立柱（实例化，1 次 draw call）。
-  glass.opacity = 0.2
-  const rail = new THREE.Mesh(new THREE.CylinderGeometry(ARENA_RADIUS - 0.15, ARENA_RADIUS - 0.15, 0.68, 72, 1, true), glass)
-  rail.position.y = 0.15
-  baseGroup.add(rail)
-  const railTop = new THREE.Mesh(new THREE.TorusGeometry(ARENA_RADIUS - 0.15, 0.025, 6, 96), new THREE.MeshBasicMaterial({ color: cyan, transparent: true, opacity: 0.36 }))
-  railTop.rotation.x = HALF_PI
-  railTop.position.y = 0.5
-  baseGroup.add(railTop)
-  // 玻璃围栏外层再叠一圈极淡的蚀刻刻线，让透明材质在暗场里有可读的玻璃质感。
-  const glassEtchMap = pickArenaTexture(textures === undefined ? undefined : textures, quality, 'glassEtch')
-  if (glassEtchMap) {
-    const railEtch = new THREE.Mesh(
-      new THREE.CylinderGeometry(ARENA_RADIUS - 0.145, ARENA_RADIUS - 0.145, 0.68, 72, 1, true),
+  rimGlass.rotation.x = HALF_PI
+  rimGlass.position.y = -0.08
+  baseGroup.add(rimGlass)
+  if (railEtch) {
+    const etchRing = new THREE.Mesh(
+      new THREE.RingGeometry(ARENA_RADIUS - 1.25, ARENA_RADIUS - 0.42, 96),
       new THREE.MeshBasicMaterial({
-        map: glassEtchMap, color: cyan, transparent: true, opacity: 0.17,
+        map: railEtch, color: cyan, transparent: true, opacity: 0.12,
         blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
       }),
     )
-    railEtch.position.y = 0.15
-    railEtch.renderOrder = 1
-    baseGroup.add(railEtch)
+    etchRing.rotation.x = -HALF_PI
+    etchRing.position.y = -0.124
+    etchRing.renderOrder = 1
+    baseGroup.add(etchRing)
   }
-  const postGeo = new THREE.BoxGeometry(0.07, 0.82, 0.07)
-  const postMat = new THREE.MeshStandardMaterial({ color: gold, metalness: 0.86, roughness: 0.3 })
-  applyArenaMaps(postMat, { normal: 'brassNormal', normalScale: 0.4 }, texOpts)
-  const posts = new THREE.InstancedMesh(postGeo, postMat, 24)
-  const dummy = new THREE.Object3D()
-  for (let i = 0; i < 24; i += 1) {
-    const angle = (i / 24) * Math.PI * 2
-    dummy.position.set(Math.cos(angle) * (ARENA_RADIUS - 0.15), 0.28, Math.sin(angle) * (ARENA_RADIUS - 0.15))
-    dummy.rotation.set(0, -angle, 0)
-    dummy.scale.set(1, 1, 1)
-    dummy.updateMatrix()
-    posts.setMatrixAt(i, dummy.matrix)
-  }
-  posts.instanceMatrix.needsUpdate = true
-  baseGroup.add(posts)
 
-  // 遥测灯带：96 段青色短灯，沿看台内缘一圈（实例化）。
-  const tickCount = 96
-  const tickGeo = new THREE.BoxGeometry(0.26, 0.032, 0.055)
-  const tickMat = new THREE.MeshBasicMaterial({ color: cyan, transparent: true, opacity: 0.68 })
+  // 低对比度遥测刻度：72 个短灯沿台沿排开，当作舞台刻度而非霓虹灯。
+  const tickCount = 72
+  const tickGeo = new THREE.BoxGeometry(0.16, 0.012, 0.032)
+  const tickMat = new THREE.MeshBasicMaterial({ color: cyanSoft, transparent: true, opacity: 0.32 })
   const ticks = new THREE.InstancedMesh(tickGeo, tickMat, tickCount)
+  const dummy = new THREE.Object3D()
   for (let i = 0; i < tickCount; i += 1) {
     const angle = (i / tickCount) * Math.PI * 2
-    dummy.position.set(Math.cos(angle) * 10.55, -0.17, Math.sin(angle) * 10.55)
+    dummy.position.set(Math.cos(angle) * (ARENA_RADIUS - 0.72), -0.122, Math.sin(angle) * (ARENA_RADIUS - 0.72))
     dummy.rotation.set(0, -angle, 0)
+    dummy.scale.set(1, 1, 1)
     dummy.updateMatrix()
     ticks.setMatrixAt(i, dummy.matrix)
   }
   ticks.instanceMatrix.needsUpdate = true
   baseGroup.add(ticks)
 
-  // 地面放射接缝：一圈若隐若现的黄铜线。
+  // 放射接缝：12 条极淡的黄铜嵌线，把圆台分成表盘般的扇区。
   const seamPositions = []
   for (let i = 0; i < 12; i += 1) {
     const angle = (i / 12) * Math.PI * 2 + Math.PI / 12
-    seamPositions.push(Math.cos(angle) * 6.1, -0.18, Math.sin(angle) * 6.1)
-    seamPositions.push(Math.cos(angle) * 10.3, -0.18, Math.sin(angle) * 10.3)
+    seamPositions.push(Math.cos(angle) * 5.1, -0.12, Math.sin(angle) * 5.1)
+    seamPositions.push(Math.cos(angle) * (ARENA_RADIUS - 0.55), -0.12, Math.sin(angle) * (ARENA_RADIUS - 0.55))
   }
   const seamGeo = new THREE.BufferGeometry()
   seamGeo.setAttribute('position', new THREE.Float32BufferAttribute(seamPositions, 3))
-  const seams = new THREE.LineSegments(seamGeo, new THREE.LineBasicMaterial({ color: gold, transparent: true, opacity: 0.18 }))
-  baseGroup.add(seams)
+  baseGroup.add(new THREE.LineSegments(seamGeo, new THREE.LineBasicMaterial({ color: gold, transparent: true, opacity: 0.13 })))
 
-  // ---- 头顶分段黄铜转播环 ----
+  // 桌台下方柔光：让对局桌像被聚光灯托起。
+  const poolGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: cyanSoft, transparent: true, opacity: 0.075, blending: THREE.AdditiveBlending, depthWrite: false }))
+  poolGlow.position.set(0, -0.06, 0)
+  poolGlow.scale.set(15, 15, 1)
+  group.add(poolGlow)
+
+  // ---- 后景黄铜拱门：竖在舞台后方的半圆拱，作为构图背景，不切镜头 ----
   const halo = new THREE.Group()
-  halo.position.y = HALO_Y
+  halo.position.set(0, HALO_Y, -6.2)
   group.add(halo)
-  const step = (Math.PI * 2) / SEGMENTS
-  const arc = step * 0.8
-  const segGeo = new THREE.TorusGeometry(HALO_RADIUS, 0.16, 7, 8, arc)
-  segGeo.rotateZ(-arc / 2)
-  segGeo.rotateX(HALF_PI)
-  const stripGeo = new THREE.TorusGeometry(HALO_RADIUS - 0.02, 0.028, 4, 8, arc * 0.74)
-  stripGeo.rotateZ(-(arc * 0.74) / 2)
-  stripGeo.rotateX(HALF_PI)
-  const haloBrass = new THREE.InstancedMesh(segGeo, brass, SEGMENTS)
-  haloBrass.castShadow = Boolean(quality !== 'low')
-  const haloStripMat = new THREE.MeshBasicMaterial({ color: brassColorHi, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending })
-  const haloStrips = new THREE.InstancedMesh(stripGeo, haloStripMat, SEGMENTS)
-  for (let i = 0; i < SEGMENTS; i += 1) {
-    const angle = i * step
-    dummy.position.set(0, 0, 0)
-    dummy.rotation.set(0, -angle, 0)
-    dummy.scale.set(1, 1, 1)
-    dummy.updateMatrix()
-    haloBrass.setMatrixAt(i, dummy.matrix)
-    dummy.position.y = -0.175
-    dummy.updateMatrix()
-    haloStrips.setMatrixAt(i, dummy.matrix)
-  }
-  haloBrass.instanceMatrix.needsUpdate = true
-  haloStrips.instanceMatrix.needsUpdate = true
-  halo.add(haloBrass, haloStrips)
+  const archGeo = new THREE.TorusGeometry(HALO_RADIUS, 0.075, 12, 96, Math.PI)
+  const haloBrass = new THREE.Mesh(archGeo, brass)
+  halo.add(haloBrass)
+  const haloStrips = new THREE.Mesh(
+    new THREE.TorusGeometry(HALO_RADIUS - 0.16, 0.022, 6, 96, Math.PI),
+    new THREE.MeshBasicMaterial({ color: cyanSoft, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }),
+  )
+  halo.add(haloStrips)
+  // 拱门内侧的玻璃弧面：增加层次，也让贴图法线在侧光下有细节。
+  const glassArc = new THREE.Mesh(new THREE.TorusGeometry(HALO_RADIUS - 0.32, 0.06, 8, 96, Math.PI), glass)
+  glassArc.material = new THREE.MeshBasicMaterial({ color: cyanSoft, transparent: true, opacity: 0.34, blending: THREE.AdditiveBlending, depthWrite: false })
+  halo.add(glassArc)
+  const archGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: gold, transparent: true, opacity: 0.055, blending: THREE.AdditiveBlending, depthWrite: false }))
+  archGlow.position.set(0, 2.2, -0.8)
+  archGlow.scale.set(16, 9, 1)
+  halo.add(archGlow)
 
-  // 悬吊索：四根极细黄铜线一直连到画外，让光环像被吊起的转播灯架。
-  const cablePositions = []
-  for (let i = 0; i < 4; i += 1) {
-    const angle = Math.PI / 4 + (i * Math.PI) / 2
-    cablePositions.push(Math.cos(angle) * HALO_RADIUS, 0.1, Math.sin(angle) * HALO_RADIUS)
-    cablePositions.push(Math.cos(angle) * (HALO_RADIUS - 0.5), 7.2, Math.sin(angle) * (HALO_RADIUS - 0.5))
-  }
-  const cableGeo = new THREE.BufferGeometry()
-  cableGeo.setAttribute('position', new THREE.Float32BufferAttribute(cablePositions, 3))
-  halo.add(new THREE.LineSegments(cableGeo, new THREE.LineBasicMaterial({ color: gold, transparent: true, opacity: 0.22 })))
-
-  // 环形内圈细光轨：反向缓慢旋转。
+  // 地面内圈光轨（缓慢反向旋转）。
   const innerTrack = new THREE.Mesh(
-    new THREE.TorusGeometry(HALO_RADIUS - 1.1, 0.03, 6, 96),
-    new THREE.MeshBasicMaterial({ color: cyan, transparent: true, opacity: 0.42 }),
+    new THREE.TorusGeometry(6.65, 0.018, 6, 96),
+    new THREE.MeshBasicMaterial({ color: cyan, transparent: true, opacity: 0.32 }),
   )
   innerTrack.rotation.x = HALF_PI
-  innerTrack.position.y = -0.02
-  halo.add(innerTrack)
+  innerTrack.position.y = -0.115
+  baseGroup.add(innerTrack)
 
-  // 活跃座位高亮弧段：跟随当前行动者。
-  const activeArcMat = new THREE.MeshBasicMaterial({ color: gold, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })
-  const activeArcLen = step * 2.1
-  const activeArcGeo = new THREE.TorusGeometry(HALO_RADIUS, 0.19, 8, 24, activeArcLen)
+  // 活跃座位高亮弧段：贴地显示在行动者所在一侧。
+  const activeArcMat = new THREE.MeshBasicMaterial({ color: gold, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending, depthWrite: false })
+  const activeArcLen = (Math.PI * 2 / SEGMENTS) * 3.2
+  const activeArcGeo = new THREE.TorusGeometry(7.05, 0.045, 6, 24, activeArcLen)
   activeArcGeo.rotateZ(-activeArcLen / 2)
-  activeArcGeo.rotateX(HALF_PI)
   const activeArc = new THREE.Mesh(activeArcGeo, activeArcMat)
+  activeArc.rotation.x = HALF_PI
+  activeArc.position.y = -0.108
   activeArc.visible = false
-  halo.add(activeArc)
+  baseGroup.add(activeArc)
 
   // 胜利/结束时的整圈金环。
-  const winRingMat = new THREE.MeshBasicMaterial({ color: gold, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false })
-  const winRing = new THREE.Mesh(new THREE.TorusGeometry(HALO_RADIUS, 0.1, 8, 100), winRingMat)
+  const winRingMat = new THREE.MeshBasicMaterial({ color: gold, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })
+  const winRing = new THREE.Mesh(new THREE.TorusGeometry(8.05, 0.05, 8, 96), winRingMat)
   winRing.rotation.x = HALF_PI
-  winRing.position.y = -0.03
-  halo.add(winRing)
+  winRing.position.y = -0.11
+  baseGroup.add(winRing)
 
-  // ---- 中央投影光柱 ----
-  const coneMat = new THREE.MeshBasicMaterial({ color: cyan, transparent: true, opacity: 0.048, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })
-  const cone = new THREE.Mesh(new THREE.ConeGeometry(5.6, 6.85, 40, 1, true), coneMat)
-  cone.position.y = 3.48
-  group.add(cone)
-  const coneInnerMat = new THREE.MeshBasicMaterial({ color: gold, transparent: true, opacity: 0.026, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })
-  const coneInner = new THREE.Mesh(new THREE.ConeGeometry(2.8, 6.85, 32, 1, true), coneInnerMat)
-  coneInner.position.y = 3.48
-  group.add(coneInner)
-  // 大尺度柔光：在擂台下方垫一层冷青雾气，在转播环后方垫一层暖光。
-  const underGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: cyan, transparent: true, opacity: 0.08, blending: THREE.AdditiveBlending, depthWrite: false }))
-  underGlow.position.set(0, -2.4, -4)
-  underGlow.scale.set(30, 13, 1)
-  group.add(underGlow)
-  const haloGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: gold, transparent: true, opacity: 0.065, blending: THREE.AdditiveBlending, depthWrite: false }))
-  haloGlow.position.set(0, HALO_Y + 0.1, -1.5)
-  haloGlow.scale.set(24, 7, 1)
-  group.add(haloGlow)
-
-  // 当前座位的追光柱。
-  const seatBeamMat = new THREE.MeshBasicMaterial({ color: gold, transparent: true, opacity: 0.06, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })
-  const seatBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 1.45, 6.7, 20, 1, true), seatBeamMat)
+  // 当前座位的追光柱（仅 live 时可见，低透明度）。
+  const seatBeamMat = new THREE.MeshBasicMaterial({ color: gold, transparent: true, opacity: 0.04, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })
+  const seatBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 1.1, 4.2, 20, 1, true), seatBeamMat)
   seatBeam.visible = false
   group.add(seatBeam)
 
-  // ---- 中央思考核心与思考光束 ----
+  // ---- 中央思考核心与思考光束（仅直播时出现） ----
   const core = new THREE.Group()
-  core.position.set(0, 3.35, 0)
-  const coreOrb = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 1), new THREE.MeshBasicMaterial({ color: cyan }))
+  core.position.set(0, 3.55, 0)
+  core.visible = false
+  const coreOrb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.16, 1), new THREE.MeshBasicMaterial({ color: cyan }))
   core.add(coreOrb)
-  const coreGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: cyan, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }))
-  coreGlow.scale.set(1.2, 1.2, 1)
+  const coreGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: cyan, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false }))
+  coreGlow.scale.set(1.05, 1.05, 1)
   core.add(coreGlow)
-  const coreRing = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.022, 6, 36), new THREE.MeshBasicMaterial({ color: gold, transparent: true, opacity: 0.8 }))
+  const coreRing = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.018, 6, 36), new THREE.MeshBasicMaterial({ color: gold, transparent: true, opacity: 0.58 }))
   coreRing.rotation.x = HALF_PI
   core.add(coreRing)
   group.add(core)
 
-  const thoughtMat = new THREE.MeshBasicMaterial({ color: cyan, transparent: true, opacity: 0.64, blending: THREE.AdditiveBlending, depthWrite: false })
+  const thoughtMat = new THREE.MeshBasicMaterial({ color: cyan, transparent: true, opacity: 0.56, blending: THREE.AdditiveBlending, depthWrite: false })
   let thoughtMesh = null
   let thoughtCurve = null
   let thoughtParticle = null
   let thoughtKey = ''
-  const duelMid = new THREE.Vector3()
   const thoughtParticleMat = new THREE.MeshBasicMaterial({ color: cyan, blending: THREE.AdditiveBlending })
-  thoughtParticle = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 8), thoughtParticleMat)
+  thoughtParticle = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 8), thoughtParticleMat)
   thoughtParticle.visible = false
   group.add(thoughtParticle)
 
   // ---- 交锋波纹：质疑/阻挡时在两人之间展开一面全息盾与涟漪 ----
   const duel = new THREE.Group()
   duel.visible = false
-  const duelDiscMat = new THREE.SpriteMaterial({ map: ringTex, color: cyan, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })
+  const duelDiscMat = new THREE.SpriteMaterial({ map: ringTex, color: cyan, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, depthWrite: false })
   const duelDisc = new THREE.Sprite(duelDiscMat)
-  duelDisc.scale.set(2.8, 2.8, 1)
+  duelDisc.scale.set(2.2, 2.2, 1)
   duel.add(duelDisc)
-  const duelRingMat = new THREE.MeshBasicMaterial({ color: cyan, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false })
-  const duelRing = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.04, 8, 64), duelRingMat)
+  const duelRingMat = new THREE.MeshBasicMaterial({ color: cyan, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false })
+  const duelRing = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.032, 8, 64), duelRingMat)
+  duelRing.rotation.x = HALF_PI
   duel.add(duelRing)
-  const duelCore = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 8), new THREE.MeshBasicMaterial({ color: cyan, blending: THREE.AdditiveBlending }))
+  const duelCore = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 8), new THREE.MeshBasicMaterial({ color: cyan, blending: THREE.AdditiveBlending }))
   duel.add(duelCore)
   const duelLineGeo = new THREE.BufferGeometry()
   duelLineGeo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, 0], 3))
-  const duelLineMat = new THREE.LineBasicMaterial({ color: cyan, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending })
+  const duelLineMat = new THREE.LineBasicMaterial({ color: cyan, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending })
   const duelLine = new THREE.Line(duelLineGeo, duelLineMat)
-  group.add(duelLine)
   duelLine.visible = false
-  duelRing.rotation.x = HALF_PI
+  group.add(duelLine)
   group.add(duel)
 
-  // ---- 状态 ----
   const state = {
     anchors: new Map(),
     colors: [],
@@ -439,11 +337,11 @@ export function createHaloArena({ css, quality = 'high', textures = undefined })
     const anchor = state.anchors.get(state.activeIndex)
     if (!anchor || state.status !== 'live') return
     const from = anchor.clone()
-    const mid = from.clone().multiplyScalar(0.5)
-    mid.y += 1.45
-    const to = new THREE.Vector3(0, 3.3, 0)
+    const mid = from.clone().multiplyScalar(0.55)
+    mid.y = Math.max(from.y, 2.2) + 1.05
+    const to = core.position.clone()
     thoughtCurve = new THREE.QuadraticBezierCurve3(from, mid, to)
-    const geo = new THREE.TubeGeometry(thoughtCurve, 22, 0.022, 5, false)
+    const geo = new THREE.TubeGeometry(thoughtCurve, 22, 0.016, 5, false)
     thoughtMesh = new THREE.Mesh(geo, thoughtMat)
     group.add(thoughtMesh)
     thoughtParticle.visible = true
@@ -458,36 +356,28 @@ export function createHaloArena({ css, quality = 'high', textures = undefined })
     state.duel = duelInfo || null
     const team = state.colors[state.activeIndex % (state.colors.length || 1)] || cyan
     const activeAnchor = state.anchors.get(state.activeIndex)
+    const live = Boolean(activeAnchor && state.status === 'live')
 
-    if (activeAnchor && state.status === 'live') {
+    core.visible = live
+    if (live) {
       const angle = Math.atan2(activeAnchor.z, activeAnchor.x)
       activeArc.visible = true
-      activeArc.position.y = 0
       activeArc.rotation.y = -angle
       activeArcMat.color.set(team)
-      activeArcMat.opacity = 0.85
+      activeArcMat.opacity = 0.78
       seatBeam.visible = true
-      seatBeam.position.set(activeAnchor.x * 0.88, 3.35, activeAnchor.z * 0.88)
+      seatBeam.position.set(activeAnchor.x * 0.94, Math.max(1.9, activeAnchor.y * 0.45), activeAnchor.z * 0.94)
       seatBeamMat.color.set(team)
-      seatBeamMat.opacity = 0.065
+      seatBeamMat.opacity = 0.04
       coreOrb.material.color.set(team)
       coreGlow.material.color.set(team)
       thoughtMat.color.set(team)
       thoughtParticleMat.color.set(team)
-      coneMat.color.set(cyan)
-      coneInnerMat.color.set(gold)
     } else {
       activeArc.visible = false
       seatBeam.visible = false
       coreOrb.material.color.set(cyan)
       coreGlow.material.color.set(cyan)
-      if (state.status === 'ended') {
-        coneMat.color.set(gold)
-        coneInnerMat.color.set(gold)
-      } else {
-        coneMat.color.set(cyan)
-        coneInnerMat.color.set(gold)
-      }
     }
 
     const winner = state.anchors.get(state.winnerIndex)
@@ -496,8 +386,8 @@ export function createHaloArena({ css, quality = 'high', textures = undefined })
       activeArc.visible = true
       activeArc.rotation.y = -angle
       activeArcMat.color.set(gold)
-      activeArcMat.opacity = 0.95
-      winRingMat.opacity = 0.62
+      activeArcMat.opacity = 0.85
+      winRingMat.opacity = 0.38
     } else {
       winRingMat.opacity = 0
     }
@@ -523,10 +413,8 @@ export function createHaloArena({ css, quality = 'high', textures = undefined })
       duelRing.visible = true
       duelLine.visible = true
       const posAttr = duelLine.geometry.getAttribute('position')
-      const a = fromAnchor
-      const b = toAnchor
-      posAttr.setXYZ(0, a.x, a.y, a.z)
-      posAttr.setXYZ(1, b.x, b.y, b.z)
+      posAttr.setXYZ(0, fromAnchor.x, fromAnchor.y, fromAnchor.z)
+      posAttr.setXYZ(1, toAnchor.x, toAnchor.y, toAnchor.z)
       posAttr.needsUpdate = true
       duelLine.geometry.computeBoundingSphere()
     } else {
@@ -537,41 +425,36 @@ export function createHaloArena({ css, quality = 'high', textures = undefined })
 
   function update(now) {
     const seconds = now * 0.001
-    // 光环缓慢浮动；内圈光轨和尘埃缓慢旋转。
-    halo.position.y = HALO_Y + Math.sin(seconds * 0.45) * 0.08
-    innerTrack.rotation.z = seconds * 0.05
-    dust.rotation.y = seconds * 0.006
-    motes.rotation.y = -seconds * 0.018
-    core.rotation.y = seconds * 0.36
-    coreRing.rotation.z = seconds * 0.3
-    coreGlow.material.opacity = 0.62 + Math.sin(seconds * 2.2) * 0.14
-    coreOrb.scale.setScalar(1 + Math.sin(seconds * 2.6) * 0.08)
-
-    if (activeArc.visible) activeArcMat.opacity = 0.72 + Math.sin(seconds * 4) * 0.16
-    if (seatBeam.visible) seatBeamMat.opacity = 0.05 + Math.sin(seconds * 1.9) * 0.016
-    if (winRingMat.opacity > 0) winRingMat.opacity = 0.42 + Math.sin(seconds * 2.4) * 0.12
-
+    dust.rotation.y = seconds * 0.004
+    innerTrack.rotation.z = seconds * 0.03
+    core.rotation.y = seconds * 0.42
+    coreRing.rotation.z = seconds * 0.28
+    coreGlow.material.opacity = 0.58 + Math.sin(seconds * 2.2) * 0.12
+    coreOrb.scale.setScalar(1 + Math.sin(seconds * 2.6) * 0.06)
+    archGlow.material.opacity = 0.05 + Math.sin(seconds * 0.8) * 0.012
+    if (activeArc.visible) activeArcMat.opacity = 0.64 + Math.sin(seconds * 3.2) * 0.14
+    if (seatBeam.visible) seatBeamMat.opacity = 0.032 + Math.sin(seconds * 1.9) * 0.012
+    if (winRingMat.opacity > 0) winRingMat.opacity = 0.3 + Math.sin(seconds * 2.4) * 0.09
     if (thoughtCurve && thoughtParticle.visible) {
       const u = (seconds * 0.42) % 1
       thoughtCurve.getPoint(u, thoughtParticle.position)
       thoughtParticle.scale.setScalar(0.8 + Math.sin(seconds * 8) * 0.2)
-      thoughtMesh.material.opacity = 0.5 + Math.sin(seconds * 2.2) * 0.12
+      thoughtMesh.material.opacity = 0.42 + Math.sin(seconds * 2.2) * 0.1
     }
-
     if (state.duel && duelLine.visible) {
       const from = state.anchors.get(state.duel.from)
       const to = state.anchors.get(state.duel.to)
       if (from && to) {
-        duelMid.copy(from).add(to).multiplyScalar(0.5)
-        duel.position.copy(duelMid)
-        duel.position.y += Math.sin(seconds * 2.6) * 0.07
-        const pulse = 0.85 + Math.sin(seconds * 5.6) * 0.12
-        duelDisc.scale.setScalar(2.5 + pulse * 0.5)
-        duelDiscMat.opacity = 0.7 + Math.sin(seconds * 5.6) * 0.18
-        duelRing.rotation.z = seconds * 1.5
+        const mid = from.clone().add(to).multiplyScalar(0.5)
+        duel.position.copy(mid)
+        duel.position.y += Math.sin(seconds * 2.6) * 0.06
+        const pulse = 0.86 + Math.sin(seconds * 5.6) * 0.1
+        duelDisc.scale.setScalar(2.0 + pulse * 0.4)
+        duelDiscMat.opacity = 0.62 + Math.sin(seconds * 5.6) * 0.14
+        duelRing.rotation.z = seconds * 1.3
         duelRing.scale.setScalar(pulse)
-        duelCore.scale.setScalar(0.9 + Math.sin(seconds * 7) * 0.25)
-        duelLineMat.opacity = 0.42 + Math.sin(seconds * 4.4) * 0.16
+        duelCore.scale.setScalar(0.86 + Math.sin(seconds * 7) * 0.2)
+        duelLineMat.opacity = 0.34 + Math.sin(seconds * 4.4) * 0.12
       }
       duel.visible = true
     }

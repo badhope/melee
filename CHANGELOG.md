@@ -4,6 +4,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 The full history, including the early 0.x builds, lives in the [Chinese archive](docs/zh-CN/CHANGELOG.md). This file keeps the releases a reader is most likely to care about.
 
+## [2.7.0] — 2026-12-29
+
+### Changed — Melee Studio 3D stage overhaul: rebuilt arena, real chess pieces, post-processing and new home stage
+
+- **Arena shell rebuilt:** replaced the oversized overhead halo and cyan fog with a low obsidian broadcast dais, a compact PBR table, 24-segment brass/glass rim, etched tick marks, floor light tracks and a rear brass/cyan portal arch. The CSS radial studio backdrop stays in charge; the panoramic sky is now used only for PMREM reflections so the stage reads dark and controlled.
+- **Chess pieces are real 3D objects:** international chess and chess-openings now render Staunton-style lathed/extruded pieces (pawn, rook, extruded knight, bishop, queen/king crowns and cross) in ivory and obsidian PBR with metal accents, sitting on a wood-framed, brass-trimmed board instead of a cylinder + sprite glyph.
+- **Player pods and HUD:** pods are now compact light-obsidian pedestals with a brass collar, felt insert, glass nameplate, team ring and 3D core orb; the HUD shows `Thinking` / `Winner` instead of repeating `IN SEAT`, and pods scale cleanly for 2–6 seats.
+- **Three.js post-processing:** vendored the official r187 `EffectComposer`, `RenderPass`, `UnrealBloomPass` and `OutputPass` (MIT) and enabled restrained bloom on medium/high quality; low quality stays on the direct render path. `renderer.info.autoReset` is disabled and reset per frame so `__arena3dDebug.stats` reports the whole frame instead of the final fullscreen pass.
+- **Camera framing:** grid board presets fit the new compact table; dedicated-scene presets keep their original `max(5, size×0.8)` radius but use the new higher broadcast angle, and the 35-game demo library is back in frame (Coup, Codenames, Tak, Battleship, Twenty Questions, Tic-tac-toe, Santorini, Chess checked on desktop, top/side presets and 390×844 mobile).
+- **Home / watch mini stage rebuilt:** low dais + compact wood/felt table + rear arch + PBR floor/wood/brass/felt maps, team core orbs on plinths, reduced clutter (cards/chips removed), and the marker/HUD overlap fixed.
+- **Tests:** `test_halo_textures.py` updated for the studio backdrop (`scene.background = null`, PMREM environment) and now also asserts the composer/bloom/output wiring. Full gates green; no Windows binary rebuilt.
+
 ## [2.6.3] — 2026-12-29
 
 ### Fixed — Deep audit: HTTP language weights, idempotency race, login redirects and stream lifecycle

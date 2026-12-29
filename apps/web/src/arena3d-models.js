@@ -156,7 +156,7 @@ function textSprite(text, { color = '#fff', height = 0.5, maxWidth = 2.4, font =
   ctx.textBaseline = 'middle'
   ctx.fillStyle = color
   ctx.shadowColor = color
-  ctx.shadowBlur = 8 * scale
+  ctx.shadowBlur = 5 * scale
   ctx.fillText(text, canvas.width / 2, canvas.height / 2 + 2 * scale)
   const texture = pixelTexture(canvas)
   texture.userData = { width }
@@ -2546,175 +2546,151 @@ export function createArenaPod({
   showMonolith = true,
 }) {
   const pod = new THREE.Group()
-  pod.position.set(x, -0.20 + (winner ? 0.12 : active ? 0.07 : 0), z)
+  pod.position.set(x, -0.10 + (winner ? 0.06 : active ? 0.035 : 0), z)
   pod.scale.setScalar(scale)
   const teamColor = team || css('--a3-cyan')
-  const dark = new THREE.Color(css('--a3-pod'))
   const teamObj = new THREE.Color(teamColor)
   const gold = css('--a3-gold')
-
-  // 底座：黑曜石台阶 + 黄铜包边 + 队伍色内圈。
   const white = css('--a3-white')
-  const bottomMat = new THREE.MeshStandardMaterial({ color: css('--a3-pod'), metalness: 0.34, roughness: 0.38, emissive: teamObj, emissiveIntensity: dim ? 0.004 : 0.022 })
-  applyArenaMaps(bottomMat, {
-    color: 'floorColor', normal: 'floorNormal', roughness: 'floorRough',
-    normalScale: 0.22, white,
+  const out = new THREE.Vector3(x, 0, z)
+  if (out.lengthSq() < 1e-6) out.set(0, 0, 1)
+  out.normalize()
+
+  // 低矮黑曜石底座 + 黄铜压圈：只保留一个干净的圆形平台。
+  const baseMat = new THREE.MeshStandardMaterial({
+    color: css('--a3-pod'), metalness: 0.58, roughness: 0.26,
+    emissive: teamObj, emissiveIntensity: dim ? 0.008 : 0.035,
   })
-  const bottom = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.9, 1.04, 0.24, 36),
-    bottomMat,
-  )
-  bottom.position.y = 0.12
-  bottom.castShadow = true
-  bottom.receiveShadow = true
-  pod.add(bottom)
-  const upperMat = new THREE.MeshStandardMaterial({ color: css('--a3-pod'), metalness: 0.32, roughness: 0.4, emissive: teamObj, emissiveIntensity: dim ? 0.004 : 0.035 })
-  applyArenaMaps(upperMat, {
+  applyArenaMaps(baseMat, {
     color: 'floorColor', normal: 'floorNormal', roughness: 'floorRough',
-    normalScale: 0.22, white,
+    normalScale: 0.2, white,
   })
-  const upper = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.78, 0.9, 0.13, 36),
-    upperMat,
-  )
-  upper.position.y = 0.3
-  upper.receiveShadow = true
-  pod.add(upper)
-  const rimMat = new THREE.MeshStandardMaterial({ color: gold, metalness: 0.78, roughness: 0.28, emissive: new THREE.Color(gold), emissiveIntensity: dim ? 0.012 : 0.09 })
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.72, 0.15, 48), baseMat)
+  base.position.y = 0.075
+  base.castShadow = true
+  base.receiveShadow = true
+  pod.add(base)
+
+  const rimMat = new THREE.MeshStandardMaterial({
+    color: gold, metalness: 0.82, roughness: 0.24,
+    emissive: new THREE.Color(gold), emissiveIntensity: dim ? 0.02 : 0.14,
+  })
   applyArenaMaps(rimMat, {
     color: 'brassColor', normal: 'brassNormal', roughness: 'brassRough',
-    normalScale: 0.36, white,
+    normalScale: 0.32, white,
   })
-  const rim = new THREE.Mesh(
-    new THREE.TorusGeometry(0.82, 0.044, 8, 48),
-    rimMat,
-  )
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.63, 0.03, 8, 64), rimMat)
   rim.rotation.x = HALF_PI
-  rim.position.y = 0.22
+  rim.position.y = 0.155
   pod.add(rim)
-  const cushionMat = new THREE.MeshStandardMaterial({ color: css('--a3-pod'), metalness: 0.08, roughness: 0.8, emissive: teamObj, emissiveIntensity: dim ? 0.004 : 0.035 })
-  applyArenaMaps(cushionMat, { normal: 'feltNormal', roughness: 'feltRough', normalScale: 0.22 })
-  const cushion = new THREE.Mesh(new THREE.CylinderGeometry(0.63, 0.7, 0.07, 32), cushionMat)
-  cushion.position.y = 0.405
-  pod.add(cushion)
-  const teamRing = new THREE.Mesh(
-    new THREE.TorusGeometry(0.68, 0.022, 8, 48),
-    new THREE.MeshBasicMaterial({ color: teamColor, transparent: true, opacity: dim ? 0.16 : 0.62 }),
-  )
+
+  // 内垫：低对比毛毡，压住底座反光。
+  const padMat = new THREE.MeshStandardMaterial({ color: css('--a3-pod'), metalness: 0.05, roughness: 0.86 })
+  applyArenaMaps(padMat, { normal: 'feltNormal', roughness: 'feltRough', normalScale: 0.18 })
+  const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.47, 0.49, 0.035, 40), padMat)
+  pad.position.y = 0.168
+  pod.add(pad)
+
+  const teamRingMat = new THREE.MeshBasicMaterial({ color: teamColor, transparent: true, opacity: dim ? 0.22 : 0.82 })
+  const teamRing = new THREE.Mesh(new THREE.TorusGeometry(0.49, 0.016, 6, 64), teamRingMat)
   teamRing.rotation.x = HALF_PI
-  teamRing.position.y = 0.45
+  teamRing.position.y = 0.192
   pod.add(teamRing)
 
   if (active || responder || winner) {
     const haloColor = winner || responder ? gold : teamColor
     const halo = new THREE.Mesh(
-      new THREE.TorusGeometry(0.98, 0.024, 8, 64),
-      new THREE.MeshBasicMaterial({ color: haloColor, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }),
+      new THREE.TorusGeometry(0.8, 0.02, 6, 64),
+      new THREE.MeshBasicMaterial({ color: haloColor, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false }),
     )
     halo.rotation.x = HALF_PI
-    halo.position.y = 0.46
+    halo.position.y = 0.1
     pod.add(halo)
     if (winner) {
       const outer = new THREE.Mesh(
-        new THREE.TorusGeometry(1.1, 0.016, 6, 64),
-        new THREE.MeshBasicMaterial({ color: gold, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false }),
+        new THREE.TorusGeometry(0.94, 0.015, 6, 64),
+        new THREE.MeshBasicMaterial({ color: gold, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false }),
       )
       outer.rotation.x = HALF_PI
-      outer.position.y = 0.3
+      outer.position.y = 0.075
       pod.add(outer)
     }
   }
 
-  // 环形看台方向：选手舱的石碑朝擂台中心立起，形成一圈“身份柱”。
-  const out = new THREE.Vector3(x, 0, z)
-  if (out.lengthSq() < 1e-6) out.set(0, 0, 1)
-  out.normalize()
-
+  // 轻量玻璃铭牌：只作为身份背景，不再把整块大石碑立在桌边。
   if (showMonolith) {
     const monolith = new THREE.Group()
-    monolith.position.set(out.x * 0.7, 0.42, out.z * 0.7)
-    monolith.rotation.y = Math.atan2(-x, -z)
-    const slabGeo = new THREE.BoxGeometry(1.8, 2.28, 0.06)
+    monolith.position.set(out.x * 0.34, 1.06, out.z * 0.34)
+    monolith.rotation.y = Math.atan2(out.x, out.z)
     const slabMat = new THREE.MeshStandardMaterial({
-      color: css('--a3-pod'),
-      metalness: 0.52,
-      roughness: 0.24,
-      transparent: true,
-      opacity: dim ? 0.42 : 0.84,
-      depthWrite: false,
-      emissive: teamObj,
-      emissiveIntensity: dim ? 0.02 : active || responder ? 0.24 : 0.1,
+      color: css('--a3-pod'), metalness: 0.4, roughness: 0.2,
+      transparent: true, opacity: dim ? 0.22 : 0.5,
+      depthWrite: false, emissive: teamObj,
+      emissiveIntensity: dim ? 0.02 : active || responder ? 0.18 : 0.08,
     })
-    applyArenaMaps(slabMat, { normal: 'panelNormal', normalScale: 0.26 })
-    const slab = new THREE.Mesh(slabGeo, slabMat)
-    slab.position.y = 1.15
+    applyArenaMaps(slabMat, { normal: 'panelNormal', normalScale: 0.22 })
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(0.66, 1.08, 0.035), slabMat)
     monolith.add(slab)
-    const faceMat = new THREE.MeshBasicMaterial({
-      map: monolithTexture(teamColor, css, dim),
-      transparent: true,
-      opacity: dim ? 0.38 : 0.9,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
-    })
-    const face = new THREE.Mesh(new THREE.PlaneGeometry(1.74, 2.22), faceMat)
-    face.position.set(0, 1.15, 0.045)
+    const face = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.62, 1.02),
+      new THREE.MeshBasicMaterial({
+        map: monolithTexture(teamColor, css, dim),
+        transparent: true,
+        opacity: dim ? 0.22 : 0.62,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+      }),
+    )
+    face.position.z = 0.026
     monolith.add(face)
     const edges = new THREE.LineSegments(
-      new THREE.EdgesGeometry(slabGeo),
-      new THREE.LineBasicMaterial({ color: teamColor, transparent: true, opacity: dim ? 0.5 : 0.9 }),
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(0.66, 1.08, 0.035)),
+      new THREE.LineBasicMaterial({ color: teamColor, transparent: true, opacity: dim ? 0.35 : 0.75 }),
     )
-    edges.position.y = 1.15
     monolith.add(edges)
-    const bar = new THREE.Mesh(
-      new THREE.BoxGeometry(0.055, 1.95, 0.09),
-      new THREE.MeshBasicMaterial({ color: dim ? css('--a3-faint') : teamColor, transparent: true, opacity: dim ? 0.35 : 0.9 }),
-    )
-    bar.position.set(-0.81, 1.15, 0.045)
-    monolith.add(bar)
-    const cap = new THREE.Mesh(
-      new THREE.BoxGeometry(1.42, 0.035, 0.085),
-      new THREE.MeshBasicMaterial({ color: gold, transparent: true, opacity: dim ? 0.25 : 0.65 }),
-    )
-    cap.position.set(0, 2.25, 0.04)
-    monolith.add(cap)
     pod.add(monolith)
   }
 
-  // 名字、金币/状态文字浮在石碑前，始终面向镜头。
+  // 名字与状态：名字常显，状态只给当前行动者/胜者，避免每张椅子都顶着一行字。
   if (name) {
     addSprite(pod, name, {
-      x: out.x * 0.56, y: 2.6, z: out.z * 0.56,
-      color: dim ? css('--a3-dim') : winner ? gold : css('--a3-white'),
-      height: 0.38, maxWidth: 2.15, font: 800,
+      x: out.x * 0.24, y: 2.08, z: out.z * 0.24,
+      color: dim ? css('--a3-dim') : winner ? gold : white,
+      height: 0.46, maxWidth: 2.4, font: 800,
     })
   }
   if (sub) {
     addSprite(pod, sub, {
-      x: out.x * 0.6, y: 2.22, z: out.z * 0.6,
-      color: dim ? css('--a3-faint') : active || responder || winner ? gold : css('--a3-white'),
-      height: 0.28, maxWidth: 1.95, font: 700,
+      x: out.x * 0.24, y: 1.76, z: out.z * 0.24,
+      color: active || responder || winner ? gold : css('--a3-dim'),
+      height: 0.3, maxWidth: 2.0, font: 700,
     })
   }
   if (extra) {
     addSprite(pod, extra, {
-      x: out.x * 0.62, y: 1.9, z: out.z * 0.62,
-      color: css('--a3-dim'),
-      height: 0.24, maxWidth: 1.95, font: 600,
+      x: out.x * 0.24, y: 1.52, z: out.z * 0.24,
+      color: css('--a3-dim'), height: 0.25, maxWidth: 2.0, font: 600,
     })
   }
 
+  // 队伍色晶体核心：悬浮在底座上方，旋转/脉冲由场景渲染循环统一驱动。
   if (showOrb) {
     const orb = new THREE.Group()
-    orb.position.set(0, 3.04, 0)
+    orb.position.set(0, 1.14, 0)
     const sphere = new THREE.Mesh(
-      new THREE.SphereGeometry(0.18, 18, 12),
-      new THREE.MeshBasicMaterial({ color: dim ? css('--a3-faint') : teamColor, transparent: true, opacity: dim ? 0.32 : 1 }),
+      new THREE.IcosahedronGeometry(0.18, 1),
+      new THREE.MeshStandardMaterial({
+        color: dim ? css('--a3-faint') : white,
+        metalness: 0.3, roughness: 0.14,
+        emissive: teamObj, emissiveIntensity: dim ? 0.15 : active || responder ? 1.25 : winner ? 0.95 : 0.55,
+      }),
     )
+    sphere.scale.set(1, 1.35, 1)
     orb.add(sphere)
     const halo = new THREE.Mesh(
-      new THREE.TorusGeometry(0.25, 0.018, 5, 32),
-      new THREE.MeshBasicMaterial({ color: dim ? css('--a3-faint') : gold, transparent: true, opacity: dim ? 0.2 : 0.82 }),
+      new THREE.TorusGeometry(0.27, 0.015, 6, 40),
+      new THREE.MeshBasicMaterial({ color: winner ? gold : teamColor, transparent: true, opacity: dim ? 0.2 : 0.8 }),
     )
     halo.rotation.x = HALF_PI
     orb.add(halo)
@@ -2722,7 +2698,7 @@ export function createArenaPod({
       map: podGlowTexture(css),
       color: dim ? css('--a3-faint') : teamColor,
       transparent: true,
-      opacity: dim ? 0.16 : 0.82,
+      opacity: dim ? 0.14 : active || responder ? 0.62 : 0.42,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     }))
@@ -2730,11 +2706,11 @@ export function createArenaPod({
     orb.add(glow)
     pod.add(orb)
     pod.userData.orb = orb
+    pod.userData.orbCore = sphere
   }
   pod.userData.team = teamColor
   return pod
 }
-
 
 
 function webcodingWrap(ctx, text, maxWidth, maxLines = 3) {

@@ -159,6 +159,17 @@ These are decisions, not backlog. Re-adding them needs a new rationale.
 
 ## Released
 
+### 2.7.0 — 2026-12-29
+
+**Melee Studio 3D stage overhaul: rebuilt arena, real chess pieces, post-processing and home stage (minor).**
+
+| Item | Why | Acceptance |
+|---|---|---|
+| Arena shell | Old overhead halo, cyan fog and oversized stage cropped the table and looked flat | Low obsidian dais + compact PBR table + brass/glass rim + rear portal arch; CSS studio backdrop with PMREM sky used for reflections only; grid and dedicated scenes stay in frame on desktop, top/side and 390×844 mobile |
+| Real 3D pieces | Chess pieces were cylinders with sprite glyphs | Staunton-style lathe/extrude pawn, rook, knight, bishop, queen and king on a wood-framed brass-trimmed board with PBR ivory/obsidian materials |
+| Post-processing | Flat lighting and no highlight roll-off | Three r187 EffectComposer + UnrealBloomPass + OutputPass enabled on medium/high, disabled on low; debug stats aggregate the whole frame |
+| Home mini stage | Old felt disk, card/chip clutter and camera overlap | Compact dais/table/arch with PBR maps and team core orbs; no card/chip clutter; home desktop and mobile verified |
+
 ### 2.6.3 — 2026-12-29
 
 **Deep audit: Accept-Language weights, idempotency concurrency, login redirects and stream lifecycle (patch).**
