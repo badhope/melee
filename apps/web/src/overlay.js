@@ -111,12 +111,16 @@ async function load() {
     closeStream = await connectEvents(matchId, {
       after: events.length ? events[events.length - 1].seq : null,
       onEvent: (event) => {
+        if (events.length && event.seq <= events[events.length - 1].seq) return
         events.push(event)
         view = reduce(view, event)
         render()
       },
       onError: () => {
         root.dataset.error = '1'
+      },
+      onOpen: () => {
+        delete root.dataset.error
       },
     })
   } catch (error) {

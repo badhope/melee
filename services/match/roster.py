@@ -96,15 +96,12 @@ def build_codenames_roster(
         raise RosterError(f"{teams} 队 × ({captains_per_team} 队长 + {agents_per_team} 队员) 需要 {needed} 名选手，收到 {len(players)}")
 
     seats: list[Seat] = []
-    cursor = 0
     for team_index in range(teams):
         team = _team_name(team_index)
         for captain_index in range(captains_per_team):
             seats.append(Seat(key=f"{team}-captain{captain_index + 1}", team=team, role="captain"))
-            cursor += 1
         for agent_index in range(agents_per_team):
             seats.append(Seat(key=f"{team}-agent{agent_index + 1}", team=team, role="agent"))
-            cursor += 1
     return _assemble(players, seats)
 
 

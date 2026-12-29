@@ -9,7 +9,7 @@ Roles: `admin` (everything), `director` (read, seasons, render, director, lineup
 
 
 ## Local accounts (`MELEE_AUTH=account`)
-Set `MELEE_AUTH=account` (and `MELEE_COOKIE_SECURE=on` behind HTTPS). Email verification is intentionally disabled in v2.6.2: a valid-format, unique email completes registration.
+Set `MELEE_AUTH=account` (and `MELEE_COOKIE_SECURE=on` behind HTTPS). Email verification is intentionally disabled in v2.6.3: a valid-format, unique email completes registration.
 - `POST /auth/register` — `{username, email, password}` (username 3–24 letters/digits/`_`/`-`/Chinese, password ≥ 6); returns 201, signs the user in and sets an `HttpOnly`, `SameSite=Lax` session cookie. Duplicate username/email (case-insensitive) returns 409.
 - `POST /auth/login` — `{identifier, password}` where `identifier` is a username or email; `POST /auth/logout` revokes the session and clears the cookie.
 - `anonymous` has `read` only: public pages and read APIs work without signing in; writes and operator endpoints return `401 {"detail":"请先登录"}`. `user` (registered accounts) has the full in-site permission set (matches, seasons, eval, coach, render, director, read_ops).

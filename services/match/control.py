@@ -108,8 +108,6 @@ def live_matches(db_path: str | Path, limit: int = 50) -> list[dict[str, Any]]:
     先用 matches 表筛掉已结束的（ended_at 非空），再只对候选做重放。
     之前对每一场（含已结束的）都完整重放一遍，实测 50 场要 4.5 秒。
     """
-    import sqlite3
-
     from .rehydrate import rehydrate, summarize
 
     conn = connect(str(db_path), timeout=5)

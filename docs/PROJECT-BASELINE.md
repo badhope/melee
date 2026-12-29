@@ -2,7 +2,7 @@
 
 > 这是全团队唯一的信息锚点。基线版本以远程 `main` 已发布的提交为准；工作树里的未提交改动只能标为“进行中”，不能写成已交付。
 >
-> 远端基线：tag `v2.6.2`（deep-audit fixes: atomic media writes, safe GC and JSON extraction; release commit follows the tag, exact hash via `git rev-parse v2.6.2`）
+> 远端基线：tag `v2.6.3`（deep-audit fixes: Accept-Language q-values, idempotency concurrency, login redirects and stream lifecycle; release commit follows the tag, exact hash via `git rev-parse v2.6.3`）
 > 基线日期：2026-12-28
 > 维护规则：每次发版同时更新本文件、`CHANGELOG.md` 与 `services/match/version.py`；三处版本必须一致。
 
@@ -11,8 +11,9 @@
 | 项 | 当前值 | 说明 |
 |---|---|---|
 | 产品定位 | AI 原生可视化对抗观赛平台 | 不是模型排行榜，也不是通用评测集；核心是“一场对抗如何发生、为什么发生、教练能否改变它” |
-| 已发布版本 | `2.6.2` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v2.6.2`（由发布流程同步，以远端 tag 为准）。在 2.6.1 深挖修复之上：`atomic_write_bytes` 使分享卡/剪辑/LocalStorage 原子写并清理失败临时文件；`gc_media` 仅把真正的 `.tmp-`/`.tmp` 当临时文件（match ID 含 `tmp` 不再误删）；评测 `_scan_json` 选择内容最充分的嵌入 JSON；新增 `test_deep_audit_262.py`（4 项）。未重打 Windows 二进制，安装包仍未签名 |
-| 工作树状态 | clean | 2.6.2 发布提交后工作树 clean |
+| 已发布版本 | `2.6.3` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v2.6.3`（由发布流程同步，以远端 tag 为准）。在 2.6.2 之上：`parse_accept_language` 按 q 权重解析并忽略 q=0；`idempotency.begin` 用 `BEGIN IMMEDIATE` 串行化并发；`safeNext` 拦截反斜杠/协议相对开放重定向；SSE 重连去重、watch/webcoding 关闭晚到旧流、overlay 去重；快捷跳转保留查询参数、评测轮询保留排序；新增 `test_deep_audit_263.py` 与 `auth.test.mjs`。未重打 Windows 二进制，安装包仍未签名 |
+| 工作树状态 | clean | 2.6.3 发布提交后工作树 clean |
+| 2.6.3 gate | 1617 passed / 1 skipped | Lines 93.24%, branches 86.16%; UI audit Chromium 49/49 (Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 23/0, accessibility 0 problems across 10 pages, web gzip budget 265.8/720 KiB (html 26.9, css 36.7, js 202.2), acceptance 38/0 (35 games), resilience 15/0, frontend 65/65, visual regression 4 shots zero diff, installer template v2.6.3; ruff/bandit/licenses/contract/CVE(1 moderate Pillow GHSA-rr9w-vmjp-9cg9)/Docker/installer passed; ALL GREEN (`/tmp/melee-verify-263.log`) |
 | 2.6.2 gate | 1606 passed / 1 skipped | Lines 93.19%, branches 86.12%; UI audit Chromium 49/49 (Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 23/0, accessibility 0 problems across 10 pages, web gzip budget 264.8/720 KiB (html 26.9, css 36.7, js 201.2), acceptance 38/0 (35 games), resilience 15/0, frontend 62/62, visual regression 4 shots zero diff, installer template v2.6.2; ruff/bandit/licenses/contract/CVE(1 moderate Pillow GHSA-rr9w-vmjp-9cg9)/Docker/installer passed; ALL GREEN (`/tmp/melee-verify-262.log`) |
 | 2.6.1 gate | 1602 passed / 1 skipped | Lines 93.19%, branches 86.12%; UI audit Chromium 49/49 (Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 23/0, accessibility 0 problems across 10 pages, web gzip budget 264.8/720 KiB (html 26.9, css 36.7, js 201.2), acceptance 38/0 (35 games), resilience 15/0, frontend 62/62, visual regression 4 shots zero diff, installer template v2.6.1; ruff/bandit/licenses/contract/CVE(1 moderate Pillow GHSA-rr9w-vmjp-9cg9)/Docker/installer passed; ALL GREEN (`/tmp/melee-verify-261.log`) |
 | 2.6.0 gate | 1596 passed / 1 skipped | Lines 93.20%, branches 86.15%; UI audit Chromium 49/49 (Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 23/0, accessibility 0 problems across 10 pages, web gzip budget 264.5/720 KiB (html 26.9, css 36.7, js 200.9), acceptance 38/0 (35 games), resilience 15/0, frontend 60/60, visual regression 4 shots zero diff, installer template v2.6.0; ruff/bandit/licenses/contract/Docker/installer passed; OSV passed on retry (initial 503; 1 moderate Pillow GHSA-rr9w-vmjp-9cg9); ALL GREEN (`/tmp/melee-verify-260.log` + `/tmp/melee-verify-260-rest.log`) |
@@ -62,7 +63,14 @@
 
 ## 2. 已交付功能清单
 
-以远程 `v2.6.2` 为准。
+以远程 `v2.6.3` 为准。
+
+### 2.0.10 Deep-audit pass: language weights, idempotency race, login redirects, stream lifecycle (2.6.3)
+
+- Language: `parse_accept_language` parses `q` weights, ignores `q=0`/malformed/out-of-range weights and keeps header order for ties (`test_deep_audit_263.py` matrix).
+- Idempotency: `begin` now uses `BEGIN IMMEDIATE` around cleanup/lookup/placeholder insert, so concurrent same-key requests return 409 `IdempotencyInFlight` instead of a SQLite integrity error; in-flight/conflict/replay/abort/concurrency tests added.
+- Frontend security/lifecycle: `safeNext` validates with URL against a fixed origin (backslash/protocol-relative/control/non-http(s) rejected; `auth.test.mjs`); SSE reconnect timers guarded; watch/webcoding close late streams after quick match switches; overlay seq-dedupes; `pageUrl` carries api/token/lang; eval refresh keeps selected sort; touch swipe resets on ignored targets.
+- Cleanup: removed unused `cursor` in `roster.py` and redundant local `sqlite3` imports in `rehydrate.py`/`control.py`.
 
 ### 2.0.9 Deep-audit follow-up: atomic media, safe GC, JSON extraction (2.6.2)
 

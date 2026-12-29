@@ -1,5 +1,5 @@
 // Web Coding Arena broadcast page: same prompt, different models, live previews.
-import { api, apiBase, authHeaders, configure, gameMeta, propagateQuery, el, token } from './api.js'
+import { api, apiBase, authHeaders, configure, gameMeta, propagateQuery, el, pageUrl, token } from './api.js'
 import { readStored, writeStored } from './storage.js'
 import { connectEvents } from './sse.js'
 import { createView, reduce, replayView } from './view.js'
@@ -19,6 +19,7 @@ let matchId = params.get('match') || ''
 let view = createView()
 let events = []
 let closeStream = null
+let attachToken = 0
 let focusedPlayer = null
 let layout = 'grid'
 
@@ -231,7 +232,7 @@ function render() {
   const link = el('wc3d')
   if (link && matchId) {
     link.disabled = false
-    link.onclick = () => { location.href = `arena3d.html?match=${encodeURIComponent(matchId)}${token() ? `&token=${encodeURIComponent(token())}` : ''}` }
+    link.onclick = () => { location.href = pageUrl('arena3d.html', { match: matchId }) }
   }
 }
 
@@ -269,21 +270,28 @@ el('wcLayoutFocus').addEventListener('click', () => {
 })
 
 async function attach(id) {
+  const token = ++attachToken
   closeStream?.()
   closeStream = null
   matchId = id
   writeStored('melee.webcoding.match', id)
-  history.replaceState(null, '', `?match=${encodeURIComponent(id)}`)
+  // Keep token/api/lang query params; dropping them broke reloads in
+  // split-origin or token-auth deployments.
+  const url = new URL(location.href)
+  url.searchParams.set('match', id)
+  history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`)
   try {
     const snapshot = await api.events(id, -1, 500)
+    if (token !== attachToken) return
     events = snapshot.events || []
     view = replayView(events)
     render()
     if (view.status !== 'ended') {
-      closeStream = await connectEvents(id, {
+      const streamClose = await connectEvents(id, {
         baseUrl: apiBase(),
         after: events.length ? events[events.length - 1].seq : -1,
         onEvent: (event) => {
+          if (token !== attachToken) return
           if (events.length && event.seq <= events[events.length - 1].seq) return
           events.push(event)
           view = reduce(view, event)
@@ -294,11 +302,18 @@ async function attach(id) {
             if (el('wcWinner')) el('wcWinner').scrollIntoView({ behavior: 'smooth', block: 'nearest' })
           }
         },
-        onError: () => { el('wcStatus').textContent = t('wc.reconnecting') },
+        onError: () => {
+          if (token === attachToken) el('wcStatus').textContent = t('wc.reconnecting')
+        },
       })
+      if (token !== attachToken) {
+        streamClose?.()
+        return
+      }
+      closeStream = streamClose
     }
   } catch (error) {
-    el('wcStatus').textContent = `Error: ${String(error.message || error)}`
+    if (token === attachToken) el('wcStatus').textContent = `Error: ${String(error.message || error)}`
   }
 }
 

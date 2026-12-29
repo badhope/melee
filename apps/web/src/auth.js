@@ -21,9 +21,21 @@ export function loginUrl(next = '') {
 
 export function safeNext(raw) {
   const value = String(raw || '').trim()
-  if (!value || !value.startsWith('/') || value.startsWith('//')) return 'index.html'
-  if (value.startsWith('/login.html')) return 'index.html'
-  return value
+  // Only same-origin absolute paths are allowed. Checking startsWith('/') is
+  // not enough: browsers normalise `/\\evil.com` (backslash) to a
+  // protocol-relative URL, which would turn login into an open redirect.
+  if (!value || !value.startsWith('/') || value.startsWith('//') || /[\\\u0000-\u001f\u007f]/.test(value)) {
+    return 'index.html'
+  }
+  try {
+    const base = 'https://melee.invalid'
+    const target = new URL(value, base)
+    if (target.origin !== base) return 'index.html'
+    if (target.pathname === '/login.html' || target.pathname.endsWith('/login.html')) return 'index.html'
+    return `${target.pathname}${target.search}${target.hash}`
+  } catch {
+    return 'index.html'
+  }
 }
 
 export function mountAccountMenu(me) {

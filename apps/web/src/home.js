@@ -2,7 +2,7 @@
 import { html } from '../vendor/lit-html.js'
 import { paint as litRender } from './paint.js'
 import {
-  api, el, gameMeta, propagateQuery, relativeTime, formatDuration, winnerLabel, toast,
+  api, el, gameMeta, pageUrl, propagateQuery, relativeTime, formatDuration, winnerLabel, toast,
 } from './api.js'
 import { onFatal } from './fatal.js'
 import { trapFocus } from './a11y.js'
@@ -538,7 +538,7 @@ async function startQuick() {
   button.textContent = t('quick.starting')
   try {
     const result = await api.createMatch(body)
-    location.href = `watch.html?match=${encodeURIComponent(result.matchId)}`
+    location.href = pageUrl('watch.html', { match: result.matchId })
   } catch (error) {
     toast(String(error.message || error), 'bad')
     button.disabled = false

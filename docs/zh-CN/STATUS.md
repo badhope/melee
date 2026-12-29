@@ -1,5 +1,6 @@
 # 项目状态
 
+- v2.6.3 完成新一轮深挖审计：`parse_accept_language` 按 q 值选语言，`idempotency.begin` 用 `BEGIN IMMEDIATE` 串行化并发，前端 `safeNext` 拦截反斜杠/协议相对地址开放重定向，SSE 重连去重，观战与 Web Coding 快速切台会关闭晚到的旧事件流；页面跳转保留查询参数，评测榜刷新保留当前排序，叠加层按 seq 去重；新增 `test_deep_audit_263.py` 与 `auth.test.mjs`。全量门禁通过。未重打 Windows 二进制。
 - v2.6.2 加固媒体输出与评测解析：高光渲染与分享卡使用唯一同目录临时文件 + 原子替换（渲染失败清理且绝不发布半截 mp4），媒体 GC 不再把 match ID 含 `tmp` 的文件误当临时垃圾，评测 JSON 提取选择内容最充分的嵌入 JSON 而非第一个括号标记。新增 `test_deep_audit_262.py` 覆盖四种情况；全量门禁通过。未重打 Windows 二进制。
 - v2.6.1 为深挖审计跟进：Web Coding 预览 CSP 增加 `sandbox allow-scripts`（新标签页直接打开也与应用同源隔离），脚本演示页转义选手 ID 并兜底沙箱 `localStorage`，新增 `storage.js` 在存储不可用时安全降级，Webhook/CLI/MCP/doctor 统一经 `outbound.open_no_redirect` 拒绝重定向，MCP/CLI 编码标识符且 CLI 导出净化文件名，另补 `db.open_schema` 与死代码清理及回归测试。全量门禁通过。未重打 Windows 二进制。
 - v2.6.0 完成全仓质量审计：有界重试改用 `tenacity`，SSE 解析改用 `httpx-sse`，HTML 标题/DOM 判分改用 BeautifulSoup，显示列宽折行改用 `wcwidth`，密码哈希改用 Argon2id（`argon2-cffi`）并保留 v2.5.0 旧 `scrypt` 哈希的一次性校验与登录自动升级。共享 `model_wire.py` 统一 OpenAI/Anthropic/Gemini 协议（Gemini 思考分片不再混入正文）；`engine/seat_game.py` 收拢六款引擎的座位/弃权/终局逻辑；`evaluation/models.py` 消除 catalog 与 tasks_v2 导入环；`archive.find_by_source` 成为唯一来源查询；`GET /me` 归位 `auth_routes.py`；删除死代码与未接线云存储空壳（`storage.py` 只做本地/共享卷原子写）。`npm run check` 改为递归检查全部 JS；新增 `test_audit_v260.py` 守回归；全量门禁通过。未重打 Windows 二进制。

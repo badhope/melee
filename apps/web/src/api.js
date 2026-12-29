@@ -322,6 +322,21 @@ export function winnerLabel(winner) {
   return teamLabel(winner)
 }
 
+/** Build a same-site page URL while carrying api/token/lang query params. */
+export function pageUrl(path, extra = {}) {
+  const url = new URL(path, location.href)
+  const keep = new URLSearchParams(location.search)
+  for (const key of ['api', 'token', 'lang']) {
+    const value = keep.get(key)
+    if (value) url.searchParams.set(key, value)
+  }
+  for (const [key, value] of Object.entries(extra)) {
+    if (value === null || value === undefined || value === '') url.searchParams.delete(key)
+    else url.searchParams.set(key, String(value))
+  }
+  return `${url.pathname.split('/').pop()}${url.search}${url.hash}`
+}
+
 // 把 api / token / match / lang 参数带到同站其它页面，免得手动再填。
 export function propagateQuery() {
   const params = new URLSearchParams(location.search)

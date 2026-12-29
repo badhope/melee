@@ -4,6 +4,17 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [2.6.3] — 2026-12-29
+
+### 修复 — 深挖审计：Accept-Language 权重、幂等并发竞态、登录跳转与事件流生命周期
+
+- **Accept-Language 权重**：`language.parse_accept_language` 现在解析 `q` 值、忽略 `q=0`，按权重选择支持的语言（同权重保持请求顺序），不再盲信请求头顺序；非法或越界权重被忽略。
+- **幂等并发**：`idempotency.begin` 把清理、查询与占位插入放进 `BEGIN IMMEDIATE` 事务，两个并发的首次请求同 key 会串行化，第二个返回约定的 409 `IdempotencyInFlight`，而不是抛 SQLite 主键冲突。
+- **登录开放重定向加固**：`apps/web/src/auth.js` 的 `safeNext` 用固定 origin 的 `URL` 校验目标，拒绝协议相对路径、反斜杠、控制字符、非 http(s) 协议与 `login.html`；`/\evil.example` 这类值登录后无法跳出院站。
+- **SSE / 事件流生命周期**：`sse.js` 防止重复 error 事件叠加多个重连定时器，并在关闭时清理等待中的定时器；`main.js` 与 `webcoding.js` 在快速切台时关闭晚到的旧事件流，避免两场比赛事件混在一起；`overlay.js` 按 seq 去重并在重连后清除错误标记。
+- **前端细节与清理**：`pageUrl` 让观战/3D/Web Coding 快捷跳转携带 `api`/`token`/`lang`；`shareLink` 的事件深链保留 API/分享 origin；`eval.js` 榜单刷新保留当前排序；Web Coding 切场保留查询参数；触控横滑在忽略目标上重置状态；移除 `roster.py` 未使用的 `cursor` 与 `rehydrate.py`/`control.py` 重复的局部 `sqlite3` 导入。
+- **测试**：新增 `services/match/tests/test_deep_audit_263.py`（q 值矩阵、幂等执行中/冲突/重放/abort、并发 begin 串行化）与 `apps/web/test/auth.test.mjs`（safeNext 矩阵）。全量门禁通过；未重打 Windows 二进制。
+
 ## [2.6.2] — 2026-12-29
 
 ### 修复 — 媒体原子写、媒体 GC 误删与更稳的 JSON 提取

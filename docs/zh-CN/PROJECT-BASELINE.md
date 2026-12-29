@@ -2,7 +2,7 @@
 
 > 这是全团队唯一的信息锚点。基线版本以远程 `main` 已发布的提交为准；工作树里的未提交改动只能标为“进行中”，不能写成已交付。
 >
-> 远端基线：tag `v2.6.2`（深挖审计修复：媒体原子写、安全 GC 与 JSON 提取；发布提交以 tag 为准，精确 hash 以 `git rev-parse v2.6.2` 为准）
+> 远端基线：tag `v2.6.3`（深挖审计修复：Accept-Language q 值、幂等并发、登录跳转与事件流生命周期；发布提交以 tag 为准，精确 hash 以 `git rev-parse v2.6.3` 为准）
 > 基线日期：2026-12-28
 > 维护规则：每次发版同时更新本文件、`CHANGELOG.md` 与 `services/match/version.py`；三处版本必须一致。
 
@@ -11,8 +11,9 @@
 | 项 | 当前值 | 说明 |
 |---|---|---|
 | 产品定位 | AI 原生可视化对抗观赛平台 | 不做“谁更强”的排行榜，核心是“这一局发生了什么、为什么、教练能否改变” |
-| 已发布版本 | `2.6.2` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v2.6.2`（由发布流程同步，以远端 tag 为准）。在 2.6.1 深挖修复之上：`atomic_write_bytes` 使分享卡/剪辑/LocalStorage 原子写并清理失败临时文件；`gc_media` 仅把真正的 `.tmp-`/`.tmp` 当临时文件（match ID 含 `tmp` 不再误删）；评测 `_scan_json` 选择内容最充分的嵌入 JSON；新增 `test_deep_audit_262.py`（4 项）。未重打 Windows 二进制，安装包仍未签名 |
-| 工作树状态 | clean | 2.6.2 发布提交后工作树 clean |
+| 已发布版本 | `2.6.3` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v2.6.3`（由发布流程同步，以远端 tag 为准）。在 2.6.2 之上：`parse_accept_language` 按 q 权重解析并忽略 q=0；`idempotency.begin` 用 `BEGIN IMMEDIATE` 串行化并发；`safeNext` 拦截反斜杠/协议相对开放重定向；SSE 重连去重、watch/webcoding 关闭晚到旧流、overlay 去重；快捷跳转保留查询参数、评测轮询保留排序；新增 `test_deep_audit_263.py` 与 `auth.test.mjs`。未重打 Windows 二进制，安装包仍未签名 |
+| 工作树状态 | clean | 2.6.3 发布提交后工作树 clean |
+| 2.6.3 门禁 | 1617 passed / 1 skipped | 行覆盖率 93.24%、分支覆盖率 86.16%；UI 审计 Chromium 49/49（本机未装 Firefox/WebKit，记为 SKIP）、对比度 26/26、i18n 23/0、无障碍 10 页 0 问题、前端 gzip 体积 265.8/720 KiB（html 26.9、css 36.7、js 202.2）、外部验收 38/0（35 个赛制）、复杂场景韧性 15/0、前端单测 65/65、视觉回归 4 图零差异、安装器模板 v2.6.3；ruff/bandit/licenses/contract/CVE（1 条 moderate：Pillow GHSA-rr9w-vmjp-9cg9）/Docker/installer 全过；ALL GREEN（日志 `/tmp/melee-verify-263.log`） |
 | 2.6.2 门禁 | 1606 passed / 1 skipped | 行覆盖率 93.19%、分支覆盖率 86.12%；UI 审计 Chromium 49/49（本机未装 Firefox/WebKit，记为 SKIP）、对比度 26/26、i18n 23/0、无障碍 10 页 0 问题、前端 gzip 体积 264.8/720 KiB（html 26.9、css 36.7、js 201.2）、外部验收 38/0（35 个赛制）、复杂场景韧性 15/0、前端单测 62/62、视觉回归 4 图零差异、安装器模板 v2.6.2；ruff/bandit/licenses/contract/CVE（1 条 moderate：Pillow GHSA-rr9w-vmjp-9cg9）/Docker/installer 全过；ALL GREEN（日志 `/tmp/melee-verify-262.log`） |
 | 2.6.1 门禁 | 1602 passed / 1 skipped | 行覆盖率 93.19%、分支覆盖率 86.12%；UI 审计 Chromium 49/49（本机未装 Firefox/WebKit，记为 SKIP）、对比度 26/26、i18n 23/0、无障碍 10 页 0 问题、前端 gzip 体积 264.8/720 KiB（html 26.9、css 36.7、js 201.2）、外部验收 38/0（35 个赛制）、复杂场景韧性 15/0、前端单测 62/62、视觉回归 4 图零差异、安装器模板 v2.6.1；ruff/bandit/licenses/contract/CVE（1 条 moderate：Pillow GHSA-rr9w-vmjp-9cg9）/Docker/installer 全过；ALL GREEN（日志 `/tmp/melee-verify-261.log`） |
 | 2.6.0 门禁 | 1596 passed / 1 skipped | 行覆盖率 93.20%、分支覆盖率 86.15%；UI 审计 Chromium 49/49（本机未装 Firefox/WebKit，记为 SKIP）、对比度 26/26、i18n 23/0、无障碍 10 页 0 问题、前端 gzip 体积 264.5/720 KiB（html 26.9、css 36.7、js 200.9）、外部验收 38/0（35 个赛制）、复杂场景韧性 15/0、前端单测 60/60、视觉回归 4 图零差异、安装器模板 v2.6.0；ruff/bandit/licenses/contract/Docker/installer 通过；OSV 首次 503、重试通过（1 条 moderate：Pillow GHSA-rr9w-vmjp-9cg9）；ALL GREEN（`/tmp/melee-verify-260.log` + `/tmp/melee-verify-260-rest.log`） |
@@ -62,7 +63,14 @@
 
 ## 二、已交付功能清单
 
-以远程 `v2.6.2` 为准。
+以远程 `v2.6.3` 为准。
+
+### 2.0.10 深挖审计：语言权重、幂等竞态、登录跳转与事件流生命周期（2.6.3）
+
+- 语言：`parse_accept_language` 解析 `q` 权重，忽略 `q=0`/非法/越界权重，同权重保持请求头顺序（`test_deep_audit_263.py` 矩阵）。
+- 幂等：`begin` 用 `BEGIN IMMEDIATE` 包住清理/查询/占位插入，同 key 并发请求返回 409 `IdempotencyInFlight` 而非 SQLite 主键错误；新增执行中/冲突/重放/abort/并发测试。
+- 前端安全与生命周期：`safeNext` 用固定 origin 的 URL 校验（拒绝反斜杠/协议相对/控制字符/非 http(s)；`auth.test.mjs`）；SSE 重连定时器防重；watch/webcoding 快速切台关闭晚到事件流；overlay 按 seq 去重；`pageUrl` 携带 api/token/lang；评测刷新保留当前排序；触控横滑在忽略目标上重置。
+- 清理：移除 `roster.py` 未使用的 `cursor` 与 `rehydrate.py`/`control.py` 重复的局部 `sqlite3` 导入。
 
 ### 2.0.9 深挖审计续：媒体原子写、安全 GC 与 JSON 提取（2.6.2）
 

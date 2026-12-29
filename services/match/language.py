@@ -21,10 +21,30 @@ def normalize_lang(value: object, *, default: str = LANG_FALLBACK) -> str:
 
 
 def parse_accept_language(header: str) -> str:
-    """按出现顺序取第一个支持的语言；浏览器已按 q 值排好序。"""
-    for chunk in header.split(","):
-        tag = chunk.split(";")[0].strip()
-        code = normalize_lang(tag, default="")
-        if code in LANGS:
-            return code
-    return LANG_FALLBACK
+    """Pick the supported language with the highest q-value (ties keep order).
+
+    Browsers/HTTP clients do not guarantee Accept-Language is sorted by weight:
+    ``zh-CN;q=0.5, en;q=0.9`` must resolve to ``en``, and ``q=0`` explicitly
+    excludes a language.
+    """
+    candidates: list[tuple[float, int, str]] = []
+    for order, chunk in enumerate((header or "").split(",")):
+        parts = [part.strip() for part in chunk.split(";")]
+        code = normalize_lang(parts[0], default="")
+        if code not in LANGS:
+            continue
+        quality = 1.0
+        for param in parts[1:]:
+            if param.lower().startswith("q="):
+                try:
+                    quality = float(param[2:].strip())
+                except ValueError:
+                    quality = 0.0
+                break
+        if not (0 < quality <= 1):
+            continue
+        candidates.append((-quality, order, code))
+    if not candidates:
+        return LANG_FALLBACK
+    candidates.sort()
+    return candidates[0][2]

@@ -8,7 +8,12 @@ export async function shareLink(matchId, eventSeq) {
   let url = shareUrl(matchId)
   if (Number.isFinite(Number(eventSeq)) && Number(eventSeq) >= 0) {
     const seq = Number(eventSeq)
-    url = `${location.origin}/watch.html?match=${encodeURIComponent(matchId)}&event=${seq}`
+    // Keep the API/share origin from shareUrl() so split-origin deployments
+    // do not hand out a watch link pointing at the static host.
+    const watch = new URL('/watch.html', new URL(shareUrl(matchId)).origin)
+    watch.searchParams.set('match', matchId)
+    watch.searchParams.set('event', String(seq))
+    url = watch.href
   }
   try {
     if (navigator.share) {

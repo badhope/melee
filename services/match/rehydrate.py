@@ -119,8 +119,6 @@ def _replay_action(game: Any, state: dict[str, Any], event: dict[str, Any]) -> d
 
 def known_matches(db_path: str | Path) -> list[str]:
     """列出日志里出现过的所有 matchId，供跨副本发现。"""
-    import sqlite3
-
     conn = connect(str(db_path))
     try:
         rows = conn.execute("SELECT DISTINCT match_id FROM events ORDER BY match_id").fetchall()

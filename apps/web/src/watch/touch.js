@@ -207,7 +207,10 @@ export function createTouchControls({
       swipeStart = null
       return
     }
-    if (ignored(event.target)) return
+    if (ignored(event.target)) {
+      swipeStart = null
+      return
+    }
     const touch = event.touches[0]
     swipeStart = { x: touch.clientX, y: touch.clientY, at: performance.now(), id: touch.identifier }
   }

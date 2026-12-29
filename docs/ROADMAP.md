@@ -159,6 +159,17 @@ These are decisions, not backlog. Re-adding them needs a new rationale.
 
 ## Released
 
+### 2.6.3 — 2026-12-29
+
+**Deep audit: Accept-Language weights, idempotency concurrency, login redirects and stream lifecycle (patch).**
+
+| Item | Why | Acceptance |
+|---|---|---|
+| Accept-Language weights | Parsing took the first supported tag and ignored `q` values, so `zh;q=0.4, en;q=0.9` resolved to Chinese | Parser evaluates q-weights, ignores q=0/malformed weights, stable tie order; parametrized tests cover the matrix |
+| Idempotency race | Concurrent first requests with the same key could both see no row and the second INSERT raised a 500 instead of 409 | `BEGIN IMMEDIATE` serializes cleanup/check/insert; in-flight, conflict, replay, abort and 4-thread concurrency tests pass |
+| Login open redirect | `safeNext` accepted `/\evil.example`, which browsers resolve as protocol-relative | URL-based same-origin validation rejects backslashes, protocol-relative paths, control chars and non-http(s); Node test covers the matrix |
+| Frontend lifecycle | Duplicate SSE reconnect timers, stale stream handles after fast match switches, dropped query params on jumps, eval polling resetting sort | Guarded reconnect/timers, stale-stream close in watch/webcoding, `pageUrl` query carry, overlay dedupe, eval refresh uses current board query; frontend checks/tests green |
+
 ### 2.6.2 — 2026-12-29
 
 **Atomic media writes, safe media GC and robust JSON extraction (patch).**

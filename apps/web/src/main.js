@@ -4,7 +4,7 @@
 import { html } from '../vendor/lit-html.js'
 import { paint as litRender } from './paint.js'
 import {
-  api, apiBase, clipTicket, clipUrl, configure, downloadExport, el, gameMeta, propagateQuery, shotLabel, teamLabel, token, toast,
+  api, apiBase, clipTicket, clipUrl, configure, downloadExport, el, gameMeta, pageUrl, propagateQuery, shareUrl, shotLabel, teamLabel, token, toast,
 } from './api.js'
 import { connectEvents } from './sse.js'
 import { createView, reduce, replayView } from './view.js'
@@ -419,11 +419,12 @@ async function attach(matchId) {
     return
   }
 
-  closeStream = await connectEvents(matchId, {
+  const streamClose = await connectEvents(matchId, {
     baseUrl: API,
     // 首屏窗口之后的事件由 SSE 续传；重连时同样从当前末尾接上。
     after: events.length ? events[events.length - 1].seq : -1,
     onEvent: (event) => {
+      if (token !== attachToken || currentMatchId !== matchId) return
       appendEvent(event)
       emitEmbedEvent(event)
       if (event.type === 'match.ended') {
@@ -434,11 +435,13 @@ async function attach(matchId) {
       }
     },
     onError: () => {
+      if (token !== attachToken || currentMatchId !== matchId) return
       if (view.status === 'ended') return
       el('conn').textContent = t('watch.conn.reconnecting')
       el('conn').className = 'conn warn'
     },
     onOpen: () => {
+      if (token !== attachToken || currentMatchId !== matchId) return
       el('conn').textContent = t('watch.conn.connected')
       el('conn').className = 'conn ok'
       // 重连后必须补拉断线期间漏掉的事件。
@@ -448,6 +451,13 @@ async function attach(matchId) {
       backfill(matchId)
     },
   })
+  // 若等待换票期间用户已经切到另一场，这个晚到的连接必须自己关掉，
+  // 否则两场事件的 SSE 会同时推入同一份 events，且 closeStream 指向错的那条。
+  if (token !== attachToken || currentMatchId !== matchId) {
+    streamClose?.()
+    return
+  }
+  closeStream = streamClose
   startPresence(matchId)
 }
 
@@ -581,7 +591,10 @@ if (el('btnCopyEvent')) el('btnCopyEvent').addEventListener('click', async () =>
     toast(t('watch.copyEventLive'))
     return
   }
-  const url = `${location.origin}/watch.html?match=${encodeURIComponent(currentMatchId)}&event=${seq}`
+  const watch = new URL('/watch.html', new URL(shareUrl(currentMatchId)).origin)
+  watch.searchParams.set('match', currentMatchId)
+  watch.searchParams.set('event', String(seq))
+  const url = watch.href
   try {
     await navigator.clipboard.writeText(url)
     toast(t('watch.copyEventDone', { seq }))
@@ -592,20 +605,20 @@ if (el('btnCopyEvent')) el('btnCopyEvent').addEventListener('click', async () =>
 
 el('btnEmbed').addEventListener('click', async () => {
   if (!currentMatchId) return
-  const query = token() ? `?token=${encodeURIComponent(token())}` : ''
-  const url = `${location.origin}/embed/${encodeURIComponent(currentMatchId)}${query}`
+  const embedOrigin = new URL(shareUrl(currentMatchId)).origin
+  const url = new URL(`/embed/${encodeURIComponent(currentMatchId)}`, embedOrigin)
+  if (token()) url.searchParams.set('token', token())
   try {
-    await navigator.clipboard.writeText(url)
+    await navigator.clipboard.writeText(url.href)
     toast(t('watch.embedDone'))
   } catch {
-    toast(t('common.copyFailed', { url }), 'bad')
+    toast(t('common.copyFailed', { url: url.href }), 'bad')
   }
 })
 
 el('btnArena3d').addEventListener('click', () => {
   if (!currentMatchId) return
-  const query = token() ? `&token=${encodeURIComponent(token())}` : ''
-  location.href = `arena3d.html?match=${encodeURIComponent(currentMatchId)}${query}`
+  location.href = pageUrl('arena3d.html', { match: currentMatchId })
 })
 
 el('btnCoach').addEventListener('click', async () => {

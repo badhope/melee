@@ -21,6 +21,7 @@ export async function connectEvents(matchId, { onEvent, onOpen, onError, baseUrl
   let closed = false
   let source = null
   let attempt = 0
+  let reconnectTimer = null
   // 首屏只拉一段窗口时，后续事件从窗口末尾继续，不必从 seq 0 重放一遍。
   let cursor = after === null || after === undefined ? null : Number(after)
 
@@ -42,6 +43,10 @@ export async function connectEvents(matchId, { onEvent, onOpen, onError, baseUrl
 
     source.onopen = () => {
       attempt = 0
+      if (reconnectTimer) {
+        clearTimeout(reconnectTimer)
+        reconnectTimer = null
+      }
       onOpen?.()
     }
 
@@ -57,13 +62,16 @@ export async function connectEvents(matchId, { onEvent, onOpen, onError, baseUrl
 
     source.onerror = (event) => {
       onError?.(event)
-      if (closed) return
+      if (closed || reconnectTimer) return
       source?.close()
       source = null
       // 1s 起、上限 15s 的退避；每次都换新票据，断线久了也能接上。
       attempt += 1
       const delay = Math.min(15000, 1000 * 2 ** Math.min(attempt, 4))
-      setTimeout(open, delay)
+      reconnectTimer = setTimeout(() => {
+        reconnectTimer = null
+        open()
+      }, delay)
     }
   }
 
@@ -71,6 +79,10 @@ export async function connectEvents(matchId, { onEvent, onOpen, onError, baseUrl
 
   return () => {
     closed = true
+    if (reconnectTimer) {
+      clearTimeout(reconnectTimer)
+      reconnectTimer = null
+    }
     source?.close()
     source = null
   }

@@ -4,6 +4,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 The full history, including the early 0.x builds, lives in the [Chinese archive](docs/zh-CN/CHANGELOG.md). This file keeps the releases a reader is most likely to care about.
 
+## [2.6.3] — 2026-12-29
+
+### Fixed — Deep audit: HTTP language weights, idempotency race, login redirects and stream lifecycle
+
+- **Accept-Language weights:** `language.parse_accept_language` now parses `q` values, ignores `q=0`, and picks the highest weighted supported language (ties keep header order) instead of trusting header order. Malformed/out-of-range weights are ignored.
+- **Idempotency concurrency:** `idempotency.begin` wraps its cleanup + lookup + placeholder insert in `BEGIN IMMEDIATE`, so two concurrent first requests with the same key serialize and return the documented 409 `IdempotencyInFlight` instead of raising a SQLite primary-key error.
+- **Login open-redirect hardening:** `apps/web/src/auth.js` `safeNext` validates the target with `URL` against a fixed origin, rejecting protocol-relative paths, backslashes, control characters, non-http(s) schemes and `login.html`; a value like `/\evil.example` can no longer escape the site after login.
+- **SSE / stream lifecycle:** `sse.js` now guards against duplicate reconnect timers from repeated error events and cancels pending timers on close; `main.js` and `webcoding.js` discard late-resolving stream handles after a quick match switch so two matches' events cannot mix; `overlay.js` deduplicates by seq and clears the error flag after reconnect.
+- **Frontend polish & cleanup:** `pageUrl` carries `api`/`token`/`lang` across watch/arena3d/webcoding quick navigation; `shareLink` keeps the API/share origin for event deep links; `eval.js` board refresh preserves the selected sort; Web Coding attach keeps query params; touch swipe state resets on ignored targets; removed unused `cursor` in `roster.py` and duplicate local `sqlite3` imports in `rehydrate.py`/`control.py`.
+- **Tests:** new `services/match/tests/test_deep_audit_263.py` (q-value matrix, idempotency in-flight/conflict/replay/abort, concurrent begin serialization) and `apps/web/test/auth.test.mjs` (safeNext matrix). Full gates green; no Windows binary rebuilt.
+
 ## [2.6.2] — 2026-12-29
 
 ### Fixed — Atomic media writes, accurate media GC, robust JSON extraction

@@ -1293,8 +1293,9 @@ function ensurePolling() {
 
 async function refreshBoard() {
   try {
-    const query = boardTrack === 'all' ? '' : `?track=${encodeURIComponent(boardTrack)}`
-    board = await request(`/eval/leaderboard${query}`)
+    // Keep the user's current sort; polling used to reset the board to the
+    // default overall ordering after a run finished.
+    board = await request(`/eval/leaderboard${boardQuery()}`)
     renderBoard()
     updateKpis()
   } catch { /* board refresh is best-effort */ }

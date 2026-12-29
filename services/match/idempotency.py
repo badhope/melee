@@ -84,6 +84,10 @@ def begin(db_path: str | Path, scope: str, key: str, payload: Any) -> tuple[int,
     conn = _connect(db_path)
     try:
         now = time.time()
+        # Serialize the check+insert: two concurrent first requests both seeing
+        # "no row" used to let the second INSERT hit PRIMARY KEY and surface 500
+        # instead of the documented 409 IdempotencyInFlight.
+        conn.execute("BEGIN IMMEDIATE")
         conn.execute("DELETE FROM idempotency WHERE created_at < ?", (now - TTL_SECONDS,))
         row = conn.execute(
             "SELECT fingerprint, status, body FROM idempotency WHERE scope = ? AND key = ?",
@@ -95,6 +99,7 @@ def begin(db_path: str | Path, scope: str, key: str, payload: Any) -> tuple[int,
                 raise IdempotencyConflict(key)
             if status == 0:
                 raise IdempotencyInFlight(key)
+            conn.commit()
             return int(status), str(body)
         # status=0 占位：并发请求看到它就知道首次还在跑。
         conn.execute(
@@ -103,6 +108,9 @@ def begin(db_path: str | Path, scope: str, key: str, payload: Any) -> tuple[int,
         )
         conn.commit()
         return None
+    except Exception:
+        conn.rollback()
+        raise
     finally:
         conn.close()
 

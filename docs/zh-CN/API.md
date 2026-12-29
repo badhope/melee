@@ -381,7 +381,7 @@ Kaggle Game Arena、TextArena `turns` 快照和中性 `melee.episode/1` 都会�
 
 ### `POST /auth/register` / `POST /auth/login` / `POST /auth/logout`
 
-仅在 `MELEE_AUTH=account` 时可用。v2.6.2 暂不发送邮箱验证码，格式正确且未被占用的邮箱即可完成注册。
+仅在 `MELEE_AUTH=account` 时可用。v2.6.3 暂不发送邮箱验证码，格式正确且未被占用的邮箱即可完成注册。
 
 ```jsonc
 // POST /auth/register -> 201 + Set-Cookie: melee_session=...; HttpOnly; SameSite=Lax
