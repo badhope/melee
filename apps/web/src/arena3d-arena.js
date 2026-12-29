@@ -76,7 +76,7 @@ export function createHaloArena({ css, quality = 'high', textures = undefined })
   group.name = 'halo-arena'
 
   // ---- 深空微尘：只保留稀疏远景，避免抢主体 ----
-  const dustCount = quality === 'low' ? 90 : quality === 'medium' ? 170 : 260
+  const dustCount = quality === 'low' ? 80 : quality === 'medium' ? 170 : quality === 'ultra' ? 420 : 260
   const dustPositions = new Float32Array(dustCount * 3)
   for (let i = 0; i < dustCount; i += 1) {
     const angle = Math.random() * Math.PI * 2

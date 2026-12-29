@@ -1,7 +1,7 @@
 // 「环穹擂台」高清质感贴图包：擂台仍是真 3D 几何，黄铜 / 黑曜石地面 /
 // 蚀刻玻璃 / 身份石碑面板用生成式高清贴图 + 法线 / 粗糙度 / 静态 AO 补细节。
-// 贴图按画质分三档应用：low 保持程序化材质（零额外采样），medium 上基础色 +
-// 粗糙度 / AO / 蚀刻，high 再加全部法线贴图。
+// 贴图按画质分档应用：low 保持程序化材质（零额外采样），medium 上基础色 +
+// 粗糙度 / AO / 蚀刻，high 与 ultra 再加全部法线贴图并调各向异性过滤。
 import * as THREE from 'three'
 
 const BASE_URL = new URL('../assets/arena/', import.meta.url).href
@@ -32,8 +32,8 @@ export const ARENA_TEXTURE_FILES = {
   marbleRough: { file: 'marble-roughness.jpg', tier: 1, tile: true },
 }
 
-/** low=0 / medium=1 / high=2；未知值按 high 处理，与画质模块保持同一口径。 */
-export const ARENA_TEXTURE_RANK = { low: 0, medium: 1, high: 2 }
+/** low=0 / medium=1 / high=ultra=2；未知值按 high 处理，与画质模块保持同一口径。 */
+export const ARENA_TEXTURE_RANK = { low: 0, medium: 1, high: 2, ultra: 2 }
 
 let activePack = null
 let activeLevel = 'high'
@@ -50,6 +50,18 @@ export function setArenaTexturePack(pack, level = 'high') {
 
 export function setArenaTextureLevel(level) {
   activeLevel = rankOf(level) === 0 ? 'low' : rankOf(level) === 1 ? 'medium' : 'high'
+}
+
+/** 按画质档调整已加载贴图的各向异性过滤（ultra 拉满 GPU 上限，low 保持 1x）。 */
+export function setArenaTextureAnisotropy(value) {
+  const max = Math.max(1, Math.min(16, Number(value) || 1))
+  if (!activePack) return
+  for (const texture of Object.values(activePack)) {
+    if (!texture || typeof texture !== 'object' || !('anisotropy' in texture)) continue
+    if (texture.anisotropy === max) continue
+    texture.anisotropy = max
+    texture.needsUpdate = true
+  }
 }
 
 export function getArenaTextureLevel() {

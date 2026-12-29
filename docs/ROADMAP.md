@@ -159,6 +159,16 @@ These are decisions, not backlog. Re-adding them needs a new rationale.
 
 ## Released
 
+### 2.9.0 — 2026-12-29
+
+**Five-tier GPU-aware rendering: Low floor, Ultra ceiling, GPU classification and auto dynamic resolution (minor).**
+
+| Item | Why | Acceptance |
+|---|---|---|
+| Five tiers | The old three tiers capped at 2–3x and had no ceiling for strong GPUs or true floor for weak ones | low/medium/high/ultra profiles cover 1x direct render up to 2.5–4x supersampling + 4096 shadows + 4x MSAA + 16x anisotropy + stronger Bloom; ultra exposed in the selector with bilingual labels |
+| GPU capability detection | Auto could not tell SwiftShader/integrated/discrete/Apple GPUs apart | Probe unmasked renderer/vendor, MAX_TEXTURE_SIZE, MAX_SAMPLES, anisotropy, memory/cores, Save-Data, WebGPU; auto picks low for software/weak devices, medium for integrated/touch, ultra for discrete/Apple with 8 cores + 8 GB + 8K textures; debug exposes gpu info |
+| Dynamic resolution + low floor | Runtime load can rise after startup; low devices should not download heavy assets | Auto frame-time governor steps pixel ratio within tier bounds; low disposes composer/Bloom, skips texture pack, GLTFLoader and skyline downloads, and lazily loads them when switching up; manual tiers fixed |
+
 ### 2.8.0 — 2026-12-29
 
 **Open-source 3D ecosystem: official GLTFLoader + Kenney CC0 city/nature models reused from 现代富翁 · 环游四十格 (minor).**

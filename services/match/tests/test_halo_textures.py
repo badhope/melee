@@ -69,6 +69,7 @@ def test_halo_texture_module_declares_manifest_tiers_and_pbr_application():
     assert "export function applyArenaMaps" in src
     assert "export function setArenaTexturePack" in src
     assert "export function setArenaTextureLevel" in src
+    assert "export function setArenaTextureAnisotropy" in src
     assert "export function arenaTextureStatus" in src
     # 四类材质 + 法线 / 粗糙度 / 静态 AO。
     for key in (
@@ -127,7 +128,7 @@ def test_halo_textures_are_wired_into_shell_pods_and_arena_lifecycle():
     assert "PlaneGeometry(1.72, 2.2)" not in pod
 
     js = read(SRC / "arena3d.js")
-    assert "loadArenaTexturePack, setArenaTexturePack, setArenaTextureLevel, arenaTextureStatus" in js
+    assert "loadArenaTexturePack, setArenaTexturePack, setArenaTextureLevel, setArenaTextureAnisotropy, arenaTextureStatus, applyArenaMaps" in js
     assert "const texturesDisabled = ['0', 'off', 'false'].includes(String(params.get('textures') || '').toLowerCase())" in js
     assert "arenaTexturePack = await Promise.race([" in js
     assert "mountArenaShell()" in js
@@ -169,7 +170,8 @@ def test_arena_sky_backdrop_pbr_tables_and_physics_are_wired():
         "new THREE.PMREMGenerator(renderer)",
         "scene.background = null",
         "scene.environment = arenaEnvTexture",
-        "new EffectComposer(renderer)",
+        "new EffectComposer(renderer, target)",
+        "new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: wantMsaa })",
         "new UnrealBloomPass(",
         "new OutputPass()",
         "scene.backgroundRotation",

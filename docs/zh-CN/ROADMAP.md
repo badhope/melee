@@ -159,6 +159,16 @@
 
 ## 已发布
 
+### 2.9.0 — 2026-12-29
+
+**五档 GPU 感知渲染：Low 兜底、Ultra 拉满、GPU 分级与 auto 动态分辨率（minor）。**
+
+| 项 | 原因 | 验收 |
+|---|---|---|
+| 五档画质 | 旧三档上限只到 2–3x，强 GPU 没有天花板，弱设备也没有真正下限 | low/medium/high/ultra 覆盖 1x 直出到 2.5–4x 超采样 + 4096 阴影 + 4x MSAA + 16x 各向异性 + 更强 Bloom；选择器暴露 ultra 且双语文案齐全 |
+| GPU 能力探测 | auto 无法区分软件/集显/独显/Apple GPU | 探测 unmasked 渲染器/厂商、MAX_TEXTURE_SIZE、MAX_SAMPLES、各向异性、内存/核心、Save-Data、WebGPU；auto 给软件/弱设备 low、集显/触屏 medium、8 核 8G 8K 纹理的独显/Apple GPU ultra；debug 暴露 GPU 信息 |
+| 动态分辨率与 low 兜底 | 启动后负载可能升高；低端设备不应下载重资源 | auto 按帧耗时在档位区间内缓慢升降像素比；low 释放 composer/Bloom、跳过贴图包/GLTFLoader/天际线下载，切高档时懒加载；手动档固定不降 |
+
 ### 2.8.0 — 2026-12-29
 
 **开源 3D 生态：官方 GLTFLoader + 复用《现代富翁 · 环游四十格》的 Kenney CC0 城市/自然模型（minor）。**

@@ -63,7 +63,7 @@ def test_gltf_loader_is_vendored_with_its_local_dependencies():
 def test_skyline_module_loads_official_gltf_and_tints_models_with_tokens():
     source = (SRC / "arena3d-skyline.js").read_text(encoding="utf-8")
     for needle in (
-        "import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'",
+        "await import('three/addons/loaders/GLTFLoader.js')",
         "export function createStudioSkyline",
         "quality === 'low'",
         "compact",

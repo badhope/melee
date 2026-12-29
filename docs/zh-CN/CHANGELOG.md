@@ -4,6 +4,16 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [2.9.0] — 2026-12-29
+
+### 新增 — 五档 GPU 感知渲染：Ultra 拉满、Low 兜底、GPU 分级与 auto 动态分辨率
+
+- **五档画质（`auto / low / medium / high / ultra`）**：`arena3d-quality.js` 建模完整阶梯。`low` 是绝对下限（1x 像素比、无阴影、无 PBR 贴图、无 Bloom/MSAA/天际线、直出渲染，不下载贴图包、GLTFLoader 与模型）；`medium` 1–1.5x；`high` 2–3x，2048 软阴影、8x 各向异性、2x MSAA、全套 PBR；`ultra` 拉到 2.5–4x 超采样、4096 软阴影、16x 各向异性、4x MSAA、更强 Bloom（0.30/0.48/1.00）、420 星尘与 1.08 曝光。
+- **GPU 能力探测**：读取 `WEBGL_debug_renderer_info`（unmasked 渲染器/厂商）、`MAX_TEXTURE_SIZE`、`MAX_SAMPLES`、`EXT_texture_filter_anisotropic`、`navigator.deviceMemory` / `hardwareConcurrency`、指针类型、Save-Data 与 WebGPU 可用性。`classifyGpu` 区分 `software`（SwiftShader/llvmpipe → low）、`integrated`（medium）、`discrete` / `apple`（8 核 + 8GB + 8K 纹理 → ultra）与未知（high）；探测结果写入 `__arena3dDebug.quality.gpu` 与 `data-gpu-class`。
+- **auto 动态分辨率**：`auto` 模式下用平滑帧耗时调速，平均帧耗时超过 18/21ms 时缓慢降低像素比，低于 14.5/12ms 时缓慢回升，并限制在各档 `[minPixelRatio, pixelRatio]` 区间；auto 解析到任何档（包括 low）都生效。手动档位保持固定，选择 Ultra 就按最高画质渲染。
+- **真正的 Ultra 管线**：自定义 `WebGLRenderTarget({ type: HalfFloatType, samples })` 喂给 EffectComposer，实现 high/ultra 的 2x/4x MSAA；Bloom 强度/半径/阈值与色调映射曝光随档位变化；擂台贴图各向异性经 `setArenaTextureAnisotropy` 按档设置；low 直接释放 composer/Bloom Pass；天际线仅在 low 以上动态 import GLTFLoader；`loadArenaTexturesForCurrentQuality` 仅在 low 以上懒加载 22 张贴图包（low 后续切高时按需加载）。
+- **测试/文档**：`arena3d-quality.test.mjs` 扩展覆盖 GPU 分类、ultra 上限、环境映射与动态分辨率步进；新增 `services/match/tests/test_arena_performance.py` 锁住页面接线、low 资源跳过、MSAA/composer/Bloom/各向异性和双语文案。全量门禁通过；未重打 Windows 二进制。
+
 ## [2.8.0] — 2026-12-29
 
 ### 新增 — 开源 3D 生态：GLTFLoader + 复用《现代富翁 · 环游四十格》的 Kenney CC0 城市/自然模型

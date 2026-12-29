@@ -18,9 +18,9 @@ import { buildArenaScene } from './arena3d-scenes.js'
 import { buildSpecialScene, clearSpriteCache, createArenaPod, CAMERA_YAW, SPECIAL_FOCUS_Y, SPECIAL_SCENE_SIZES, setModelTextureScale, spriteCacheStats } from './arena3d-models.js'
 import { applyStagePack, fetchStagePack, stageFromQuery } from './stage-pack.js'
 import { createHaloArena } from './arena3d-arena.js'
-import { loadArenaTexturePack, setArenaTexturePack, setArenaTextureLevel, arenaTextureStatus, applyArenaMaps } from './arena3d-textures.js'
+import { loadArenaTexturePack, setArenaTexturePack, setArenaTextureLevel, setArenaTextureAnisotropy, arenaTextureStatus, applyArenaMaps } from './arena3d-textures.js'
 import { createSpring, stepSpring, springSettled, createBounce, stepBounce, createShockwave, stepShockwave } from './arena3d-physics.js'
-import { QUALITY_MODES, normalizeQualityMode, qualityEnvFromBrowser, qualitySettings, resolveQuality } from './arena3d-quality.js'
+import { QUALITY_MODES, normalizeQualityMode, qualityEnvFromBrowser, qualitySettings, resolveQuality, smoothFrameMs, dynamicResolutionStep } from './arena3d-quality.js'
 
 installFatalHandlers()
 setLang(resolveLang())
@@ -87,6 +87,12 @@ let keyLight = null
 let qualityMode = 'auto'
 let qualityLevel = 'high'
 let qualityProfile = qualitySettings('high', 1)
+let gpuEnv = null
+let adaptiveRatio = 1
+let frameMsAvg = 16.7
+let loopFrames = 0
+let adaptiveFrames = 0
+let composerMsaa = -1
 let rafPaused = false
 const QUALITY_STORAGE_KEY = 'melee.arena3d.quality'
 let view = createView()
@@ -291,6 +297,7 @@ function disposeArena() {
   composer?.dispose?.()
   composer = null
   bloomPass = null
+  composerMsaa = -1
   renderer?.dispose?.()
   renderer?.domElement?.remove?.()
   renderer = null
@@ -306,8 +313,28 @@ function hasWebgl2() {
   }
 }
 
+function probeWebglCaps() {
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2')
+    if (!gl) return {}
+    const debug = gl.getExtension('WEBGL_debug_renderer_info')
+    const rendererName = debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)
+    const vendorName = debug ? gl.getParameter(debug.UNMASKED_VENDOR_WEBGL) : gl.getParameter(gl.VENDOR)
+    const aniso = gl.getExtension('EXT_texture_filter_anisotropic') || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic')
+    return {
+      renderer: String(rendererName || ''),
+      vendor: String(vendorName || ''),
+      maxTextureSize: Number(gl.getParameter(gl.MAX_TEXTURE_SIZE) || 4096),
+      maxAnisotropy: aniso ? Number(gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 1) : 1,
+      maxSamples: Number(gl.getParameter(gl.MAX_SAMPLES) || 0),
+    }
+  } catch {
+    return {}
+  }
+}
+
 function browserQualityEnv() {
-  return qualityEnvFromBrowser(navigator, window.matchMedia ? window.matchMedia.bind(window) : null, hasWebgl2())
+  return qualityEnvFromBrowser(navigator, window.matchMedia ? window.matchMedia.bind(window) : null, hasWebgl2(), probeWebglCaps())
 }
 
 function initialQualityMode() {
@@ -345,27 +372,28 @@ function syncQualitySelect() {
   }
   select.value = qualityMode
   select.dataset.level = qualityLevel
-  select.title = `${t('arena3d.quality')} · ${t(`arena3d.quality.${qualityLevel}`)} · ${qualityProfile.pixelRatio.toFixed(2)}x`
+  select.title = `${t('arena3d.quality')} · ${t(`arena3d.quality.${qualityLevel}`)} · ${adaptiveRatio.toFixed(2)}x${qualityMode === 'auto' ? ' · auto' : ''}`
 }
 
-/** 套用画质档位：高画质提高像素比与纹理倍率，低画质关阴影降像素比。 */
+/** 套用画质档位：low 到 ultra 五档，GPU 能力决定 auto 档位，动态分辨率只在 auto 生效。 */
 function applyRenderQuality(mode, { persist = true, rebuild = true } = {}) {
   qualityMode = normalizeQualityMode(mode)
   const env = browserQualityEnv()
+  gpuEnv = env
   qualityLevel = resolveQuality(qualityMode, env)
-  qualityProfile = qualitySettings(qualityLevel, window.devicePixelRatio || 1)
+  qualityProfile = qualitySettings(qualityLevel, window.devicePixelRatio || 1, env)
+  adaptiveRatio = qualityProfile.pixelRatio
+  frameMsAvg = 16.7
+  loopFrames = 0
+  adaptiveFrames = 0
 
   if (renderer) {
-    renderer.setPixelRatio(qualityProfile.pixelRatio)
+    renderer.setPixelRatio(adaptiveRatio)
     renderer.setSize(window.innerWidth, window.innerHeight)
     renderer.shadowMap.enabled = qualityProfile.shadows
     renderer.shadowMap.type = shadowTypeFor(qualityProfile.shadowFilter)
     renderer.shadowMap.needsUpdate = Boolean(qualityProfile.shadows)
-  }
-  if (composer) {
-    if (typeof composer.setPixelRatio === 'function') composer.setPixelRatio(qualityProfile.pixelRatio)
-    composer.setSize(window.innerWidth, window.innerHeight)
-    if (bloomPass) bloomPass.enabled = qualityLevel !== 'low'
+    renderer.toneMappingExposure = qualityProfile.exposure || 1.04
   }
   if (keyLight) {
     keyLight.castShadow = qualityProfile.shadows
@@ -377,12 +405,18 @@ function applyRenderQuality(mode, { persist = true, rebuild = true } = {}) {
   }
   setModelTextureScale(qualityProfile.textureScale)
   setArenaTextureLevel(qualityLevel)
+  setArenaTextureAnisotropy(qualityProfile.anisotropy)
   applyArenaBackdrop()
+  setupComposer(true)
   if (stageHost) {
     stageHost.dataset.quality = qualityLevel
     stageHost.dataset.qualityMode = qualityMode
-    stageHost.dataset.pixelRatio = qualityProfile.pixelRatio.toFixed(2)
+    stageHost.dataset.pixelRatio = adaptiveRatio.toFixed(2)
     stageHost.dataset.shadows = qualityProfile.shadows ? 'on' : 'off'
+    stageHost.dataset.bloom = qualityProfile.bloom ? 'on' : 'off'
+    stageHost.dataset.msaa = String(qualityProfile.msaa || 0)
+    stageHost.dataset.anisotropy = String(qualityProfile.anisotropy || 1)
+    stageHost.dataset.gpuClass = env.gpuClass || 'unknown'
   }
   if (persist) {
     try {
@@ -396,24 +430,83 @@ function applyRenderQuality(mode, { persist = true, rebuild = true } = {}) {
     // 纹理超采样倍率与贴图档随画质变化：重建环穹外壳与当前场景，让贴图/文字同步切换。
     lastSceneKey = ''
     lastBoardKey = ''
-    mountArenaShell()
-    sync()
+    if (qualityLevel !== 'low' && !arenaTexturePack && !texturesDisabled) {
+      loadArenaTexturesForCurrentQuality().then(() => {
+        if (disposed) return
+        applyArenaBackdrop()
+        mountArenaShell()
+        sync()
+      })
+    } else {
+      mountArenaShell()
+      sync()
+    }
   }
 }
 
-/** 后期处理：轻微 Bloom 只提亮金色包边/自发光，低画质保持直出。 */
-function setupComposer() {
+/** 后期处理：按档位控制 Bloom 参数与 MSAA；low 直出，medium 起走 EffectComposer。 */
+function setupComposer(forceProfile = false) {
   if (!renderer || !scene || !camera) return
+  // low 档直出：不保留任何后期 RenderTarget / Bloom Pass，省下显存与带宽。
+  if (qualityLevel === 'low' && qualityProfile?.composer === false) {
+    if (composer) {
+      composer.dispose?.()
+      composer = null
+      bloomPass = null
+      composerMsaa = -1
+    }
+    return
+  }
+  const wantMsaa = Math.max(0, Math.min(8, Number(qualityProfile?.msaa) || 0))
+  if (composer && composerMsaa !== wantMsaa) {
+    composer.dispose?.()
+    composer = null
+    bloomPass = null
+    composerMsaa = -1
+  }
   if (!composer) {
-    composer = new EffectComposer(renderer)
+    const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: wantMsaa })
+    composer = new EffectComposer(renderer, target)
     composer.addPass(new RenderPass(scene, camera))
     bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.24, 0.4, 1.05)
     composer.addPass(bloomPass)
     composer.addPass(new OutputPass())
+    composerMsaa = wantMsaa
   }
-  if (typeof composer.setPixelRatio === 'function') composer.setPixelRatio(qualityProfile.pixelRatio)
+  if (typeof composer.setPixelRatio === 'function') composer.setPixelRatio(adaptiveRatio)
   composer.setSize(window.innerWidth, window.innerHeight)
-  if (bloomPass) bloomPass.enabled = qualityLevel !== 'low'
+  if (bloomPass) {
+    bloomPass.enabled = Boolean(qualityProfile?.bloom) && qualityLevel !== 'low'
+    if (qualityProfile) {
+      bloomPass.strength = qualityProfile.bloomStrength
+      bloomPass.radius = qualityProfile.bloomRadius
+      bloomPass.threshold = qualityProfile.bloomThreshold
+    }
+  }
+}
+
+/** 动态分辨率：仅 auto 模式启用，帧耗时偏高缓慢降像素比、回落时缓慢回升。 */
+function adaptResolution(rawDt) {
+  if (qualityMode !== 'auto' || !renderer || !qualityProfile) return
+  loopFrames += 1
+  if (loopFrames < 12) return
+  frameMsAvg = smoothFrameMs(frameMsAvg, rawDt * 1000, 0.1)
+  adaptiveFrames += 1
+  if (adaptiveFrames < 20) return
+  adaptiveFrames = 0
+  const next = dynamicResolutionStep(adaptiveRatio, frameMsAvg, {
+    min: qualityProfile.minPixelRatio ?? 0.75,
+    max: qualityProfile.pixelRatio,
+  })
+  if (Math.abs(next - adaptiveRatio) < 0.04) return
+  adaptiveRatio = next
+  renderer.setPixelRatio(adaptiveRatio)
+  if (composer) {
+    if (typeof composer.setPixelRatio === 'function') composer.setPixelRatio(adaptiveRatio)
+    composer.setSize(window.innerWidth, window.innerHeight)
+  }
+  if (stageHost) stageHost.dataset.pixelRatio = adaptiveRatio.toFixed(2)
+  syncQualitySelect()
 }
 
 /**
@@ -482,10 +575,31 @@ function exposeDebugApi() {
       return {
         mode: qualityMode,
         level: qualityLevel,
-        pixelRatio: qualityProfile.pixelRatio,
+        pixelRatio: adaptiveRatio,
+        maxPixelRatio: qualityProfile.pixelRatio,
+        minPixelRatio: qualityProfile.minPixelRatio,
+        adaptive: qualityMode === 'auto',
+        frameMs: Number(frameMsAvg.toFixed(1)),
+        fps: Number((1000 / Math.max(1, frameMsAvg)).toFixed(1)),
         shadows: qualityProfile.shadows,
         shadowMapSize: qualityProfile.shadowMapSize,
+        shadowFilter: qualityProfile.shadowFilter,
         textureScale: qualityProfile.textureScale,
+        textureAnisotropy: qualityProfile.anisotropy,
+        bloom: qualityProfile.bloom,
+        bloomStrength: qualityProfile.bloomStrength,
+        msaa: qualityProfile.msaa,
+        skyline: qualityProfile.skyline,
+        exposure: qualityProfile.exposure,
+        gpu: gpuEnv ? {
+          renderer: gpuEnv.gpuRenderer,
+          vendor: gpuEnv.gpuVendor,
+          gpuClass: gpuEnv.gpuClass,
+          maxTextureSize: gpuEnv.maxTextureSize,
+          maxAnisotropy: gpuEnv.maxAnisotropy,
+          maxSamples: gpuEnv.maxSamples,
+          webgpu: gpuEnv.webgpu,
+        } : null,
         paused: rafPaused,
         canvasWidth: renderer?.domElement?.width || 0,
         canvasHeight: renderer?.domElement?.height || 0,
@@ -538,11 +652,15 @@ function onResize() {
   camera.aspect = window.innerWidth / window.innerHeight
   camera.updateProjectionMatrix()
   // 跨屏拖动/缩放窗口时设备像素比可能变化，像素比跟着档位重算。
-  qualityProfile = qualitySettings(qualityLevel, window.devicePixelRatio || 1)
-  renderer.setPixelRatio(qualityProfile.pixelRatio)
+  qualityProfile = qualitySettings(qualityLevel, window.devicePixelRatio || 1, gpuEnv || {})
+  adaptiveRatio = qualityProfile.pixelRatio
+  renderer.setPixelRatio(adaptiveRatio)
   renderer.setSize(window.innerWidth, window.innerHeight)
-  composer?.setSize(window.innerWidth, window.innerHeight)
-  if (stageHost) stageHost.dataset.pixelRatio = qualityProfile.pixelRatio.toFixed(2)
+  if (composer) {
+    if (typeof composer.setPixelRatio === 'function') composer.setPixelRatio(adaptiveRatio)
+    composer.setSize(window.innerWidth, window.innerHeight)
+  }
+  if (stageHost) stageHost.dataset.pixelRatio = adaptiveRatio.toFixed(2)
   syncQualitySelect()
   if (Math.abs(camera.aspect - previous) > 0.01) {
     updateCameraFit()
@@ -554,6 +672,24 @@ function onResize() {
 function updateCameraFit() {
   const aspect = camera?.aspect || 1.6
   cameraFitScale = Math.min(2.5, Math.max(1, 1.55 / Math.max(aspect, 0.1)))
+}
+
+/** 按需加载贴图包：low 档直接跳过（省 2.7MB 与解码/显存），切到 medium 以上再懒加载。 */
+async function loadArenaTexturesForCurrentQuality() {
+  if (texturesDisabled || qualityLevel === 'low') {
+    arenaTexturePack = null
+    return false
+  }
+  if (arenaTexturePack) return true
+  const textureStart = performance.now()
+  arenaTexturePack = await Promise.race([
+    loadArenaTexturePack(),
+    new Promise((resolve) => { setTimeout(() => resolve(null), 6000) }),
+  ])
+  arenaTextureLoadMs = Math.round(performance.now() - textureStart)
+  setArenaTexturePack(arenaTexturePack, qualityLevel)
+  setArenaTextureAnisotropy(qualityProfile.anisotropy)
+  return Boolean(arenaTexturePack)
 }
 
 async function loadMatch() {
@@ -584,17 +720,7 @@ async function loadMatch() {
     if (sceneInfo.finished) view.status = 'ended'
     else if (sceneInfo.status === 'live' && view.status === 'waiting') view.status = 'live'
     lastBoardKey = ''
-    const textureStart = performance.now()
-    if (texturesDisabled) {
-      arenaTexturePack = null
-    } else {
-      arenaTexturePack = await Promise.race([
-        loadArenaTexturePack(),
-        new Promise((resolve) => { setTimeout(() => resolve(null), 6000) }),
-      ])
-    }
-    arenaTextureLoadMs = Math.round(performance.now() - textureStart)
-    setArenaTexturePack(arenaTexturePack, qualityLevel)
+    await loadArenaTexturesForCurrentQuality()
     applyArenaBackdrop()
     mountArenaShell()
     loading = false
@@ -1661,11 +1787,12 @@ function loop() {
   }
   controls?.update()
   if ((tweens.length || activeBouncers.size || shockwaves.length) && qualityProfile.shadows) renderer.shadowMap.needsUpdate = true
+  if (qualityMode === 'auto') adaptResolution(rawDt)
   if (renderer) {
     // EffectComposer 会多次调用 renderer.render（各后期 Pass），默认 autoReset 会让
     // renderer.info 只剩最后一个全屏四边形。这里手动归零，debug.stats 才能反映整帧负载。
     renderer.info.reset()
-    if (composer && qualityLevel !== 'low') composer.render()
+    if (composer && qualityProfile.composer !== false && qualityLevel !== 'low') composer.render()
     else renderer.render(scene, camera)
   }
 }

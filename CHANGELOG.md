@@ -4,6 +4,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 The full history, including the early 0.x builds, lives in the [Chinese archive](docs/zh-CN/CHANGELOG.md). This file keeps the releases a reader is most likely to care about.
 
+## [2.9.0] — 2026-12-29
+
+### Added — Five-tier GPU-aware rendering: Ultra ceiling, Low floor, GPU classification and auto dynamic resolution
+
+- **Five quality tiers (`auto / low / medium / high / ultra`):** `arena3d-quality.js` now models the full ladder. `low` is the absolute floor (1x pixel ratio, no shadows, no PBR textures, no Bloom/MSAA/skyline, direct render, no texture pack or GLTFLoader/model download); `medium` is 1–1.5x; `high` is 2–3x with 2048 soft shadows, 8x anisotropy, 2x MSAA and full PBR; `ultra` pushes to 2.5–4x supersampling, 4096 soft shadows, 16x anisotropy, 4x MSAA, stronger Bloom (0.30/0.48/1.00), 420 dust particles and exposure 1.08.
+- **GPU capability detection:** probes `WEBGL_debug_renderer_info` (unmasked renderer/vendor), `MAX_TEXTURE_SIZE`, `MAX_SAMPLES`, `EXT_texture_filter_anisotropic`, `navigator.deviceMemory` / `hardwareConcurrency`, pointer type, Save-Data and WebGPU availability. `classifyGpu` separates `software` (SwiftShader/llvmpipe → low), `integrated` (medium), `discrete` / `apple` (8 cores + 8 GB + 8K textures → ultra) and unknown (high); the detected class and caps are shown in `__arena3dDebug.quality.gpu` and `data-gpu-class`.
+- **Auto dynamic resolution:** in `auto` mode a smoothed frame-time governor steps the pixel ratio down when the average exceeds 18/21 ms and recovers under 14.5/12 ms, clamped to each tier's `[minPixelRatio, pixelRatio]`; it runs at every auto-resolved tier including low. Manual tiers stay fixed so choosing Ultra always renders at maximum quality.
+- **Real Ultra pipeline:** custom `WebGLRenderTarget({ type: HalfFloatType, samples })` feeds EffectComposer for 2x/4x MSAA on high/ultra; Bloom strength/radius/threshold and tone-mapping exposure now follow the tier; arena texture anisotropy follows the tier via `setArenaTextureAnisotropy`; low disposes composer/Bloom passes entirely; skyline dynamically imports GLTFLoader only above low and `loadArenaTexturesForCurrentQuality` lazily loads the 22-texture pack only above low (low switches to high later load on demand).
+- **Tests / docs:** `arena3d-quality.test.mjs` expanded to cover GPU classification, ultra caps, environment mapping and dynamic-resolution steps; new `services/match/tests/test_arena_performance.py` locks the page wiring, low-tier resource skipping, MSAA/composer/Bloom/anisotropy and i18n labels. Full gates green; no Windows binary rebuilt.
+
 ## [2.8.0] — 2026-12-29
 
 ### Added — Open-source 3D ecosystem: GLTFLoader + CC0 Kenney city/nature models reused from 现代富翁 · 环游四十格

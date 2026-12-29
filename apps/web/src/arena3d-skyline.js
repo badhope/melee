@@ -2,7 +2,6 @@
 // 里的 Kenney City Kit Commercial / Nature Kit（CC0）GLB 模型，经 Three.js 官方 GLTFLoader 加载。
 // 模型作为舞台后景的微缩城市陈设，统一染成演播室冷暖色并让窗格轻微自发光。
 import * as THREE from 'three'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
 const MODEL_ROOT = new URL('../assets/arena/models/', import.meta.url)
 const CITY_DIR = 'kenney-city-kit/'
@@ -64,7 +63,6 @@ export function createStudioSkyline({ css, quality = 'high', compact = false } =
   if (quality === 'low') {
     return { group, ready: Promise.resolve(false), dispose() {} }
   }
-  const loader = new GLTFLoader()
   const cityLayout = compact ? CITY_LAYOUT_COMPACT : CITY_LAYOUT
   const treeLayout = compact ? TREE_LAYOUT_COMPACT : TREE_LAYOUT
   const floorY = compact ? -0.385 : FLOOR_Y
@@ -75,10 +73,14 @@ export function createStudioSkyline({ css, quality = 'high', compact = false } =
   const baseUrl = new URL('./', MODEL_ROOT).href
   let disposed = false
 
-  const ready = Promise.all(files.map(async (file) => {
-    const scene = await loadModel(loader, baseUrl + file)
-    return [file, scene]
-  })).then((entries) => {
+  // GLTFLoader 与模型只在 medium 以上按需拉取：low 档连这 120KB 加载器与 1MB 模型都不下载。
+  const ready = (async () => {
+    const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js')
+    const loader = new GLTFLoader()
+    const entries = await Promise.all(files.map(async (file) => {
+      const scene = await loadModel(loader, baseUrl + file)
+      return [file, scene]
+    }))
     if (disposed) {
       for (const [, scene] of entries) disposeScene(scene)
       return false
@@ -130,7 +132,7 @@ export function createStudioSkyline({ css, quality = 'high', compact = false } =
     for (const item of cityLayout) addInstance(models.get(CITY_DIR + item.file), item)
     for (const item of treeLayout) addInstance(models.get(TREE_DIR + item.file), item, { tree: true })
     return true
-  }).catch(() => false)
+  })().catch(() => false)
 
   function disposeScene(scene) {
     scene?.traverse?.((child) => {

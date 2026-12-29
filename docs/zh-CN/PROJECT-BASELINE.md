@@ -2,7 +2,7 @@
 
 > 这是全团队唯一的信息锚点。基线版本以远程 `main` 已发布的提交为准；工作树里的未提交改动只能标为“进行中”，不能写成已交付。
 >
-> 远端基线：tag `v2.8.0`（开源 3D 生态：官方 Three.js GLTFLoader + 复用《现代富翁 · 环游四十格》的 9 个 Kenney CC0 城市/自然模型；发布提交以 tag 为准，精确 hash 以 `git rev-parse v2.8.0` 为准）
+> 远端基线：tag `v2.9.0`（五档 GPU 感知渲染：Low 兜底、Ultra 拉满、GPU 分级与 auto 动态分辨率；发布提交以 tag 为准，精确 hash 以 `git rev-parse v2.9.0` 为准）
 > 基线日期：2026-12-29
 > 维护规则：每次发版同时更新本文件、`CHANGELOG.md` 与 `services/match/version.py`；三处版本必须一致。
 
@@ -11,8 +11,9 @@
 | 项 | 当前值 | 说明 |
 |---|---|---|
 | 产品定位 | AI 原生可视化对抗观赛平台 | 不做“谁更强”的排行榜，核心是“这一局发生了什么、为什么、教练能否改变” |
-| 已发布版本 | `2.8.0` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v2.8.0`。在 2.7.0 之上：vendor Three.js r187 GLTFLoader + BufferGeometryUtils + SkeletonUtils（MIT），index/watch 补 importmap，复用自有开源项目《现代富翁 · 环游四十格》的 9 个 Kenney CC0 GLB + 共享 colormap + 许可证，新增 `arena3d-skyline.js` 搭染色微缩城市天际线（主舞台 11 栋楼 + 6 棵树，首页/观战迷你舞台紧凑版 5 + 2）；低画质跳过、异步加载不阻塞首帧、reduced-motion 就绪后补帧。全量门禁通过；未重打 Windows 二进制 |
-| 工作树状态 | clean | 2.8.0 发布提交后工作树 clean |
+| 已发布版本 | `2.9.0` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v2.9.0`。在 2.8.0 之上：五档画质（low/medium/high/ultra）+ GPU 能力探测（unmasked 渲染器、MAX_TEXTURE_SIZE、MAX_SAMPLES、各向异性、内存/核心、Save-Data、WebGPU），ultra 上限 2.5–4x 超采样 / 4096 软阴影 / 4x MSAA / 16x 各向异性 / 更强 Bloom，low 下限跳过贴图包 + GLTFLoader + 天际线并释放 composer，MSAA 与 bloom 参数化 composer，auto 模式在档位区间内动态分辨率升降。全量门禁通过；未重打 Windows 二进制 |
+| 工作树状态 | clean | 2.9.0 发布提交后工作树 clean |
+| 2.9.0 门禁 | 1627 passed / 1 skipped | 行覆盖率 93.22%、分支覆盖率 86.14%；UI 审计 Chromium 49/49（本机未装 Firefox/WebKit，记为 SKIP）、对比度 26/26、i18n 23/0、无障碍 10 页 0 问题、前端 gzip 体积 275.3/720 KiB（html 27.0、css 36.8、js 211.5）、外部验收 38/0（35 个赛制）、复杂场景韧性 15/0、前端单测 67/67、视觉回归 4 图零差异、安装器模板 v2.9.0；ruff/bandit/licenses/contract/CVE（1 条 moderate：Pillow GHSA-rr9w-vmjp-9cg9）/Docker/installer 全过；ALL GREEN（日志 `/tmp/melee-verify-290.log`） |
 | 2.8.0 门禁 | 1623 passed / 1 skipped | 行覆盖率 93.24%、分支覆盖率 86.16%；UI 审计 Chromium 49/49（本机未装 Firefox/WebKit，记为 SKIP）、对比度 26/26、i18n 23/0、无障碍 10 页 0 问题、前端 gzip 体积 271.8/720 KiB（html 27.0、css 36.8、js 208.0）、外部验收 38/0（35 个赛制）、复杂场景韧性 15/0、前端单测 65/65、视觉回归 4 图零差异（首页基线已更新为含 CC0 天际线版本）、安装器模板 v2.8.0；ruff/bandit/licenses/contract/CVE（1 条 moderate：Pillow GHSA-rr9w-vmjp-9cg9）/Docker/installer 全过；ALL GREEN（日志 `/tmp/melee-verify-280.log`） |
 | 2.7.0 门禁 | 1617 passed / 1 skipped | 行覆盖率 93.22%、分支覆盖率 86.11%；UI 审计 Chromium 49/49（本机未装 Firefox/WebKit，记为 SKIP）、对比度 26/26、i18n 23/0、无障碍 10 页 0 问题、前端 gzip 体积 268.5/720 KiB（html 26.9、css 36.7、js 204.9）、外部验收 38/0（35 个赛制）、复杂场景韧性 15/0、前端单测 65/65、视觉回归 4 图零差异（首页新迷你舞台基线已更新）、安装器模板 v2.7.0；ruff/bandit/licenses/contract/CVE（1 条 moderate：Pillow GHSA-rr9w-vmjp-9cg9）/Docker/installer 全过；ALL GREEN（日志 `/tmp/melee-verify-270.log`） |
 | 2.6.3 门禁 | 1617 passed / 1 skipped | 行覆盖率 93.24%、分支覆盖率 86.16%；UI 审计 Chromium 49/49（本机未装 Firefox/WebKit，记为 SKIP）、对比度 26/26、i18n 23/0、无障碍 10 页 0 问题、前端 gzip 体积 265.8/720 KiB（html 26.9、css 36.7、js 202.2）、外部验收 38/0（35 个赛制）、复杂场景韧性 15/0、前端单测 65/65、视觉回归 4 图零差异、安装器模板 v2.6.3；ruff/bandit/licenses/contract/CVE（1 条 moderate：Pillow GHSA-rr9w-vmjp-9cg9）/Docker/installer 全过；ALL GREEN（日志 `/tmp/melee-verify-263.log`） |
