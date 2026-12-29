@@ -4,6 +4,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 The full history, including the early 0.x builds, lives in the [Chinese archive](docs/zh-CN/CHANGELOG.md). This file keeps the releases a reader is most likely to care about.
 
+## [2.10.0] — 2026-12-29
+
+### Added — Real cannon-es rigid-body physics + richer studio VFX (beams, embers, arch sparks, cinematic grade)
+
+- **cannon-es physics engine:** vendored `cannon-es` 0.20.0 (MIT) with its LICENSE and NOTICE entry. A new `arena3d-rigid.js` runs a real `CANNON.World` (gravity 11.5, fixed 1/60 steps, plane collider at table height, instanced foil meshes) with pooled rigid bodies: end-of-match victory confetti (76/44/18 foil pieces on ultra/high/medium) and capture shards when live grid games lose 1–3 pieces in one step. Bodies bounce, tumble and settle under gravity; `reducedMotion` disables emission; `low` never imports the module or downloads cannon-es.
+- **More visual effects:** new `arena3d-vfx.js` adds volumetric light shafts (3 ultra / 2 high / 1 medium), floating gold/cyan ember point clouds (180/90/42), and flowing sparks along the portal arch (36/24/0), all token-coloured and quality-scaled with an empty low-tier fallback. `arena3d-arena.js` drives `vfx.update(now)` and disposes it with the shell.
+- **Cinematic grade pass:** a `ShaderPass` (`GRADE_SHADER`) after Bloom adds quality-scaled vignette, film grain and ultra-only edge chromatic aberration before OutputPass; low stays direct. New profile fields `vignette` / `grain` / `chroma` and debug getters `__arena3dDebug.rigid` + `viewState` expose physics readiness/active bodies and match status.
+- **Tests / verification:** new `services/match/tests/test_arena_physics_vfx.py` (6 tests) locks the cannon-es vendor/license, rigid module API, dynamic-import-only-above-low wiring, VFX integration, grade pass uniforms, and low-floor guarantees; `arena3d-quality.test.mjs` asserts the new grade fields. Browser-verified live chess capture burst (medium active 32) and ended-match confetti (high active 44) with zero errors. Full gates green; no Windows binary rebuilt.
+
 ## [2.9.0] — 2026-12-29
 
 ### Added — Five-tier GPU-aware rendering: Ultra ceiling, Low floor, GPU classification and auto dynamic resolution

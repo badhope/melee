@@ -3,6 +3,7 @@
 import * as THREE from 'three'
 import { applyArenaMaps, pickArenaTexture } from './arena3d-textures.js'
 import { createStudioSkyline } from './arena3d-skyline.js'
+import { createStudioVfx } from './arena3d-vfx.js'
 
 const ARENA_RADIUS = 9.0
 const HALO_RADIUS = 4.65
@@ -239,6 +240,10 @@ export function createHaloArena({ css, quality = 'high', textures = undefined })
   const skyline = createStudioSkyline({ css, quality })
   group.add(skyline.group)
 
+  // 氛围视觉层：体积光束 + 漂浮余烬 + 拱门轨道火花（按档位增减）。
+  const vfx = createStudioVfx({ css, quality })
+  group.add(vfx.group)
+
   // 地面内圈光轨（缓慢反向旋转）。
   const innerTrack = new THREE.Mesh(
     new THREE.TorusGeometry(6.65, 0.018, 6, 96),
@@ -430,6 +435,7 @@ export function createHaloArena({ css, quality = 'high', textures = undefined })
 
   function update(now) {
     const seconds = now * 0.001
+    vfx.update(now)
     dust.rotation.y = seconds * 0.004
     innerTrack.rotation.z = seconds * 0.03
     core.rotation.y = seconds * 0.42
@@ -471,6 +477,7 @@ export function createHaloArena({ css, quality = 'high', textures = undefined })
     update,
     dispose() {
       skyline.dispose()
+      vfx.dispose()
       group.traverse((child) => {
         child.geometry?.dispose?.()
         const materials = Array.isArray(child.material) ? child.material : [child.material]

@@ -4,6 +4,15 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [2.10.0] — 2026-12-29
+
+### 新增 — 真实 cannon-es 刚体物理 + 更丰富的演播室 VFX（体积光、余烬、拱门火花、电影调色）
+
+- **cannon-es 物理引擎**：vendor `cannon-es` 0.20.0（MIT）并附 LICENSE 与 NOTICE 登记。新增 `arena3d-rigid.js` 运行真实 `CANNON.World`（重力 11.5、1/60 固定步长、桌面高度平面碰撞体、实例化金箔网格）与对象池刚体：终局胜利礼花（ultra/high/medium 分别 76/44/18 片金箔）与直播棋类单步消失 1–3 枚棋子时的吃子碎屑。刚体受重力抛洒、翻滚、落地弹跳并停留淡出；`reducedMotion` 不发射；`low` 档既不 import 模块也不下载 cannon-es。
+- **更多视觉效果**：新增 `arena3d-vfx.js` 加入体积光束（ultra 3 / high 2 / medium 1）、金/青漂浮余烬点云（180/90/42）与沿拱门流动的火花（36/24/0），全部使用主题令牌并按画质增减，low 返回空组。`arena3d-arena.js` 驱动 `vfx.update(now)` 并随外壳释放。
+- **电影感调色 Pass**：Bloom 之后新增 `ShaderPass`（`GRADE_SHADER`），按档叠加暗角、轻胶片颗粒和 ultra 专属边缘轻微色散，在 OutputPass 之前执行；low 保持直出。新增画质字段 `vignette` / `grain` / `chroma`，调试接口新增 `__arena3dDebug.rigid` 与 `viewState` 暴露物理就绪/活跃刚体数与对局状态。
+- **测试/实测**：新增 `services/match/tests/test_arena_physics_vfx.py`（6 项）锁住 cannon-es vendor/许可证、刚体模块 API、仅 low 以上动态加载、VFX 接线、调色 Pass uniforms 与 low 下限；`arena3d-quality.test.mjs` 补充新调色字段断言。浏览器实测直播象棋吃子碎屑（medium 活跃 32 个刚体）与终局礼花（high 活跃 44 个）均触发且零报错。全量门禁通过；未重打 Windows 二进制。
+
 ## [2.9.0] — 2026-12-29
 
 ### 新增 — 五档 GPU 感知渲染：Ultra 拉满、Low 兜底、GPU 分级与 auto 动态分辨率

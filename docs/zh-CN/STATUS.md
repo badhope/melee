@@ -1,5 +1,7 @@
 # 项目状态
 
+- v2.10.0 补齐物理引擎与更多视觉效果：vendor cannon-es 0.20.0（MIT）驱动真实刚体层 `arena3d-rigid.js`，实现终局礼花与直播吃子碎屑，仅 low 以上动态加载；新增 `arena3d-vfx.js` 提供体积光束、漂浮余烬与拱门轨道火花；`ShaderPass` 电影调色加入暗角/胶片颗粒/ultra 边缘色散；调试接口暴露 `rigid` 与 `viewState`。浏览器实测直播吃子碎屑与终局礼花均触发且零报错；全量门禁通过。未重打 Windows 二进制。
+
 - v2.9.0 把赛场渲染做成五档 GPU 感知阶梯：`low`（1x 直出，无 PBR/Bloom/MSAA/天际线，跳过贴图包 + GLTFLoader/模型下载并释放 composer）→ `medium` → `high`（2–3x、2048 阴影、2x MSAA、8x 各向异性）→ `ultra`（2.5–4x、4096 软阴影、4x MSAA、16x 各向异性、更强 Bloom、420 星尘）。auto 通过 unmasked 渲染器/厂商 + MAX_TEXTURE_SIZE/MAX_SAMPLES/各向异性/内存/核心/Save-Data/WebGPU 判定 GPU 分级，并在 auto 模式按帧耗时动态升降分辨率；手动档位固定不降。全量门禁通过；未重打 Windows 二进制。
 
 - v2.8.0 接入开源 3D 资产管线：Three.js r187 GLTFLoader（+ BufferGeometryUtils / SkeletonUtils），index/watch 补 importmap；从自有开源项目《现代富翁 · 环游四十格》复用 9 个 Kenney CC0 GLB（7 栋 City Kit Commercial 建筑 + 2 棵 Nature Kit 树）。新增 `arena3d-skyline.js` 在演播室拱门后搭令牌染色的微缩城市天际线，首页/观战迷你舞台用紧凑版；低画质跳过加载、异步不阻塞首帧、reduced-motion 载入后补帧、dispose 释放克隆资源。全量门禁通过；未重打 Windows 二进制。

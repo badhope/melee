@@ -159,6 +159,16 @@ These are decisions, not backlog. Re-adding them needs a new rationale.
 
 ## Released
 
+### 2.10.0 — 2026-12-29
+
+**Real cannon-es rigid-body physics + richer studio VFX (minor).**
+
+| Item | Why | Acceptance |
+|---|---|---|
+| cannon-es physics | Only tiny spring tweens existed; captures/endings lacked physical motion | cannon-es 0.20.0 vendored (MIT, LICENSE + NOTICE); pooled instanced bodies with real gravity, plane collider and bounce; victory confetti (76/44/18) and live capture bursts (1–3 removed pieces); reduced-motion disables; low never downloads the module or engine |
+| Studio VFX | Stage needed more atmosphere beyond Bloom | New arena3d-vfx.js: volumetric beams (3/2/1), floating gold/cyan embers (180/90/42), arch sparks (36/24/0); token-coloured, low returns empty group, updates/disposes with shell |
+| Cinematic grade | Flat contrast and no filmic finish on high tiers | ShaderPass after Bloom adds quality-scaled vignette/grain and ultra-only edge chroma; low stays direct; browser test proves live burst (medium active 32) and ended confetti (high active 44) zero errors |
+
 ### 2.9.0 — 2026-12-29
 
 **Five-tier GPU-aware rendering: Low floor, Ultra ceiling, GPU classification and auto dynamic resolution (minor).**

@@ -80,6 +80,9 @@ export function qualitySettings(level, dpr = 1, env = {}) {
     anisotropy: 1,
     composer: true,
     dust: 170,
+    vignette: 0,
+    grain: 0,
+    chroma: 0,
     adaptive: false,
   }
   if (level === 'low') {
@@ -118,6 +121,7 @@ export function qualitySettings(level, dpr = 1, env = {}) {
       msaa: 0,
       anisotropy: Math.min(4, maxAniso),
       dust: 170,
+      vignette: 0.2,
     }
   }
   if (level === 'ultra') {
@@ -139,6 +143,9 @@ export function qualitySettings(level, dpr = 1, env = {}) {
       anisotropy: Math.min(16, maxAniso),
       dust: 420,
       exposure: 1.08,
+      vignette: 0.42,
+      grain: 0.028,
+      chroma: 0.0022,
     }
   }
   return {
@@ -158,6 +165,8 @@ export function qualitySettings(level, dpr = 1, env = {}) {
     msaa: 2,
     anisotropy: Math.min(8, maxAniso),
     dust: 260,
+    vignette: 0.32,
+    grain: 0.016,
   }
 }
 

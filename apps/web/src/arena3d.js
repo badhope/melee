@@ -6,6 +6,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { api, configure, el, gameMeta, token } from './api.js'
 import { readStored, writeStored } from './storage.js'
 import { connectEvents } from './sse.js'
@@ -44,6 +45,11 @@ let camera = null
 let controls = null
 let composer = null
 let bloomPass = null
+let gradePass = null
+let rigidEffects = null
+let rigidModulePromise = null
+let rigidQuality = ''
+let lastWinCelebratedKey = ''
 let boardGroup = null
 let stageGroup = null
 let pieceLayer = null
@@ -112,6 +118,46 @@ function css(name) {
 }
 
 const TEAM_COLORS = ['--a3-team-1', '--a3-team-2', '--a3-team-3', '--a3-team-4', '--a3-team-5', '--a3-team-6', '--a3-team-7', '--a3-team-8'].map(css)
+const reducedMotionQuery = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null
+
+// 电影感调色 Pass：暗角 + 轻胶片颗粒 + 边缘轻微色散；强度随画质档变化。
+const GRADE_SHADER = {
+  uniforms: {
+    tDiffuse: { value: null },
+    uTime: { value: 0 },
+    uVignette: { value: 0.3 },
+    uGrain: { value: 0.016 },
+    uChroma: { value: 0 },
+  },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `
+    uniform sampler2D tDiffuse;
+    uniform float uTime;
+    uniform float uVignette;
+    uniform float uGrain;
+    uniform float uChroma;
+    varying vec2 vUv;
+    float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    void main(){
+      vec2 c = vUv - 0.5;
+      float r2 = dot(c, c);
+      vec3 col;
+      if (uChroma > 0.0001) {
+        vec2 off = c * r2 * uChroma;
+        col.r = texture2D(tDiffuse, vUv + off).r;
+        col.g = texture2D(tDiffuse, vUv).g;
+        col.b = texture2D(tDiffuse, vUv - off).b;
+      } else {
+        col = texture2D(tDiffuse, vUv).rgb;
+      }
+      float vig = 1.0 - smoothstep(0.16, 0.62, r2) * uVignette;
+      col *= vig;
+      float n = hash(vUv * vec2(1024.0, 640.0) + uTime * 60.0) - 0.5;
+      col += n * uGrain * (1.0 - clamp(max(col.r, max(col.g, col.b)), 0.0, 1.0) * 0.45);
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `,
+}
 
 document.title = t('arena3d.title')
 
@@ -294,9 +340,11 @@ function disposeArena() {
   }
   arenaShell?.dispose?.()
   arenaShell = null
+  disposeRigidEffects()
   composer?.dispose?.()
   composer = null
   bloomPass = null
+  gradePass = null
   composerMsaa = -1
   renderer?.dispose?.()
   renderer?.domElement?.remove?.()
@@ -408,6 +456,7 @@ function applyRenderQuality(mode, { persist = true, rebuild = true } = {}) {
   setArenaTextureAnisotropy(qualityProfile.anisotropy)
   applyArenaBackdrop()
   setupComposer(true)
+  syncRigidForQuality()
   if (stageHost) {
     stageHost.dataset.quality = qualityLevel
     stageHost.dataset.qualityMode = qualityMode
@@ -453,6 +502,7 @@ function setupComposer(forceProfile = false) {
       composer.dispose?.()
       composer = null
       bloomPass = null
+      gradePass = null
       composerMsaa = -1
     }
     return
@@ -462,6 +512,7 @@ function setupComposer(forceProfile = false) {
     composer.dispose?.()
     composer = null
     bloomPass = null
+    gradePass = null
     composerMsaa = -1
   }
   if (!composer) {
@@ -470,6 +521,8 @@ function setupComposer(forceProfile = false) {
     composer.addPass(new RenderPass(scene, camera))
     bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.24, 0.4, 1.05)
     composer.addPass(bloomPass)
+    gradePass = new ShaderPass(GRADE_SHADER)
+    composer.addPass(gradePass)
     composer.addPass(new OutputPass())
     composerMsaa = wantMsaa
   }
@@ -482,6 +535,12 @@ function setupComposer(forceProfile = false) {
       bloomPass.radius = qualityProfile.bloomRadius
       bloomPass.threshold = qualityProfile.bloomThreshold
     }
+  }
+  if (gradePass) {
+    gradePass.enabled = qualityLevel !== 'low'
+    gradePass.uniforms.uVignette.value = qualityProfile?.vignette ?? 0
+    gradePass.uniforms.uGrain.value = qualityProfile?.grain ?? 0
+    gradePass.uniforms.uChroma.value = qualityProfile?.chroma ?? 0
   }
 }
 
@@ -507,6 +566,60 @@ function adaptResolution(rawDt) {
   }
   if (stageHost) stageHost.dataset.pixelRatio = adaptiveRatio.toFixed(2)
   syncQualitySelect()
+}
+
+function disposeRigidEffects() {
+  if (rigidEffects) {
+    scene?.remove(rigidEffects.group)
+    rigidEffects.dispose?.()
+    rigidEffects = null
+  }
+  rigidQuality = ''
+  if (stageHost) stageHost.dataset.physics = 'off'
+}
+
+/** 动态加载 cannon-es 物理层：low 档不 import，medium+ 才下载并启用。 */
+async function ensureRigidEffects(level) {
+  try {
+    if (!rigidModulePromise) rigidModulePromise = import('./arena3d-rigid.js')
+    const mod = await rigidModulePromise
+    if (disposed || qualityLevel === 'low' || qualityLevel !== level) return
+    disposeRigidEffects()
+    rigidEffects = mod.createRigidEffects({
+      css,
+      quality: level,
+      reducedMotion: Boolean(reducedMotionQuery?.matches),
+    })
+    rigidQuality = level
+    scene?.add(rigidEffects.group)
+    if (stageHost) stageHost.dataset.physics = 'ready'
+    tryCelebrate()
+  } catch {
+    /* 物理层是增强效果：加载失败不影响主舞台 */
+  }
+}
+
+function syncRigidForQuality() {
+  if (qualityLevel === 'low') {
+    disposeRigidEffects()
+    return
+  }
+  if (rigidEffects && rigidQuality === qualityLevel) return
+  ensureRigidEffects(qualityLevel)
+}
+
+/** 终局礼花只在 ended 状态触发一次；同一场重复 sync 不会反复抛洒。 */
+function tryCelebrate() {
+  if (!view || view.status !== 'ended') {
+    lastWinCelebratedKey = ''
+    return
+  }
+  if (!rigidEffects) return
+  const key = `${matchId}:${view.winner || ''}`
+  if (key === lastWinCelebratedKey) return
+  lastWinCelebratedKey = key
+  const n = rigidEffects.celebrate()
+  if (stageHost) stageHost.dataset.physics = n > 0 ? 'celebrate' : 'reduced'
 }
 
 /**
@@ -591,6 +704,9 @@ function exposeDebugApi() {
         msaa: qualityProfile.msaa,
         skyline: qualityProfile.skyline,
         exposure: qualityProfile.exposure,
+        vignette: qualityProfile.vignette,
+        grain: qualityProfile.grain,
+        chroma: qualityProfile.chroma,
         gpu: gpuEnv ? {
           renderer: gpuEnv.gpuRenderer,
           vendor: gpuEnv.gpuVendor,
@@ -604,6 +720,18 @@ function exposeDebugApi() {
         canvasWidth: renderer?.domElement?.width || 0,
         canvasHeight: renderer?.domElement?.height || 0,
         spriteCache: spriteCacheStats(),
+      }
+    },
+    get viewState() {
+      return { status: view?.status || '', winner: view?.winner || '', game: view?.gameKind || '', events: events.length }
+    },
+    get rigid() {
+      return {
+        engine: 'cannon-es',
+        ready: Boolean(rigidEffects),
+        quality: rigidQuality,
+        active: rigidEffects?.activeCount?.() ?? 0,
+        reducedMotion: Boolean(reducedMotionQuery?.matches),
       }
     },
     get textures() {
@@ -793,6 +921,7 @@ function sync() {
   }
   if (!special) updatePlayers(view.players || [])
   updateArenaState(special)
+  tryCelebrate()
   setHud()
   renderCoachForm()
   renderTrace()
@@ -1226,14 +1355,25 @@ function setBoard(board) {
     }
   }
 
+  const removedPieces = []
   for (const [key, group] of old.entries()) {
     if (used.has(key) || nextMap.get(key) === group) continue
     if (group.userData.removing) continue
+    removedPieces.push({ key, group })
     group.userData.removing = true
     tweenScale(group, 0.01, 300, () => {
       if (group.parent) group.parent.remove(group)
       disposeObject(group)
     })
+  }
+  // 吃子物理碎屑：live 状态单步消失 1–3 枚棋子时触发；跳转/重置导致的大量消失不触发。
+  if (rigidEffects && view.status === 'live' && removedPieces.length > 0 && removedPieces.length <= 3) {
+    for (const item of removedPieces) {
+      const look = pieceLook(item.group.userData.glyph, view.gameKind)
+      const token = look === 'light' ? '--a3-white-soft' : look === 'red' ? '--a3-red' : '--a3-cyan'
+      rigidEffects.burst(item.group.position.x, item.group.position.z, css(token), 7)
+    }
+    if (stageHost) stageHost.dataset.physics = 'burst'
   }
   pieceMap = nextMap
 }
@@ -1781,6 +1921,8 @@ function loop() {
     scene.backgroundRotation.y = (now * 0.000004) % (Math.PI * 2)
   }
   const seconds = now * 0.001
+  if (rigidEffects) rigidEffects.update(rawDt)
+  if (gradePass) gradePass.uniforms.uTime.value = seconds
   for (const item of specialSpinners) {
     item.node.rotation.y = item.baseRot + seconds * (item.speed || 0)
     if (item.bob) item.node.position.y = item.baseY + Math.sin(seconds * (item.bobSpeed || 1) + (item.phase || 0)) * item.bob
