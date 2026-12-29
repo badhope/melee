@@ -1,5 +1,7 @@
 # Status
 
+- v2.12.0 adds a Theatre.js-style stage director: pure `arena3d-sequence.js` with intro/winner/capture keyframe tracks, additive track summing and cue bursts drives camera FOV, exposure, key light and VFX intensity through `applyStageState()`; official Three r187 SMAAPass adds anti-aliasing on medium (MSAA off), high/ultra keep MSAA and low stays direct; `arena3d-vfx.js` exposes `setIntensity`. Full gates green; no Windows binary rebuilt.
+
 - v2.11.0 adds special-scene physics cues and closer framing: pure `arena3d-cues.js` diffs public state for Coup, Secret Mafia, Battleship, Liar's Dice and Codenames and drives cannon-es bursts plus a decaying FOV/exposure impact pulse; Web Coding desks scale up with a closer preset and Texas Hold'em gets a tighter camera. Phase-0 notes cover 15 cloned open-source references; full gates green; no Windows binary rebuilt.
 
 - v2.10.0 adds physics and richer VFX: vendored cannon-es 0.20.0 (MIT) powers a real rigid-body layer (`arena3d-rigid.js`) for end-of-match confetti and live capture shards, dynamically imported only above low; new `arena3d-vfx.js` adds volumetric beams, floating embers and portal-arch sparks; a `ShaderPass` cinematic grade adds vignette/film grain/ultra-only chroma; debug exposes `rigid` and `viewState`. Browser tests prove live capture burst and ended-match confetti with zero errors; full gates green. No Windows binary rebuilt.

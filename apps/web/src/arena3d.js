@@ -7,6 +7,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
+import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js'
 import { api, configure, el, gameMeta, token } from './api.js'
 import { readStored, writeStored } from './storage.js'
 import { connectEvents } from './sse.js'
@@ -23,6 +24,7 @@ import { loadArenaTexturePack, setArenaTexturePack, setArenaTextureLevel, setAre
 import { createSpring, stepSpring, springSettled, createBounce, stepBounce, createShockwave, stepShockwave } from './arena3d-physics.js'
 import { QUALITY_MODES, normalizeQualityMode, qualityEnvFromBrowser, qualitySettings, resolveQuality, smoothFrameMs, dynamicResolutionStep } from './arena3d-quality.js'
 import { cueSnapshot, specialCues, rotateStagePoint } from './arena3d-cues.js'
+import { getStageSequence, sampleSequence, sampleTracksSum, sequenceCues as sequenceCrossedCues } from './arena3d-sequence.js'
 
 installFatalHandlers()
 setLang(resolveLang())
@@ -47,6 +49,7 @@ let controls = null
 let composer = null
 let bloomPass = null
 let gradePass = null
+let smaaPass = null
 let rigidEffects = null
 let rigidModulePromise = null
 let rigidQuality = ''
@@ -56,6 +59,11 @@ let specialCueKind = ''
 let cameraBaseFov = 42
 let impactPulse = 0
 let impactActive = false
+let keyLightBase = 1.55
+const activeStageSequences = []
+let stageTrackState = {}
+let introStagePlayed = false
+const playedStageSequences = []
 let boardGroup = null
 let stageGroup = null
 let pieceLayer = null
@@ -227,6 +235,7 @@ function initThree() {
   const hemi = new THREE.HemisphereLight(css('--a3-hemi'), css('--a3-ground'), 0.32)
   scene.add(hemi)
   keyLight = new THREE.DirectionalLight(css('--a3-key'), 1.55)
+  keyLightBase = keyLight.intensity
   keyLight.position.set(9, 17, 8)
   keyLight.shadow.camera.left = -17
   keyLight.shadow.camera.right = 17
@@ -510,6 +519,7 @@ function setupComposer(forceProfile = false) {
       composer = null
       bloomPass = null
       gradePass = null
+      smaaPass = null
       composerMsaa = -1
     }
     return
@@ -520,6 +530,7 @@ function setupComposer(forceProfile = false) {
     composer = null
     bloomPass = null
     gradePass = null
+    smaaPass = null
     composerMsaa = -1
   }
   if (!composer) {
@@ -530,6 +541,8 @@ function setupComposer(forceProfile = false) {
     composer.addPass(bloomPass)
     gradePass = new ShaderPass(GRADE_SHADER)
     composer.addPass(gradePass)
+    smaaPass = new SMAAPass()
+    composer.addPass(smaaPass)
     composer.addPass(new OutputPass())
     composerMsaa = wantMsaa
   }
@@ -548,6 +561,11 @@ function setupComposer(forceProfile = false) {
     gradePass.uniforms.uVignette.value = qualityProfile?.vignette ?? 0
     gradePass.uniforms.uGrain.value = qualityProfile?.grain ?? 0
     gradePass.uniforms.uChroma.value = qualityProfile?.chroma ?? 0
+  }
+  if (smaaPass) {
+    // MSAA 已开启的高/极致档不需要 SMAA；medium 没有 MSAA，用 SMAA 补抗锯齿。
+    smaaPass.enabled = Boolean(qualityProfile?.smaa) && wantMsaa === 0 && qualityLevel !== 'low'
+    if (stageHost) stageHost.dataset.smaa = smaaPass.enabled ? 'on' : 'off'
   }
 }
 
@@ -630,6 +648,75 @@ function triggerImpact(strength = 0.5) {
   if (stageHost) stageHost.dataset.impact = impactPulse.toFixed(2)
 }
 
+function playStageSequence(id, options = {}) {
+  if (reducedMotionQuery?.matches) return false
+  const sequence = getStageSequence(id)
+  if (!sequence) return false
+  if (id === 'intro' && introStagePlayed && !options.force) return false
+  if (id === 'intro') introStagePlayed = true
+  if (!options.stacking) {
+    const existing = activeStageSequences.findIndex((item) => item.id === id)
+    if (existing >= 0) activeStageSequences.splice(existing, 1)
+  }
+  activeStageSequences.push({ id, sequence, elapsed: 0 })
+  if (!playedStageSequences.includes(id)) playedStageSequences.push(id)
+  if (stageHost) stageHost.dataset.sequence = activeStageSequences.map((item) => item.id).join(',')
+  return true
+}
+
+function handleStageCue(cue) {
+  if (!cue || reducedMotionQuery?.matches) return
+  if (cue.type === 'burst' && rigidEffects && cue.payload) {
+    const payload = cue.payload
+    rigidEffects.burst(Number(payload.x) || 0, Number(payload.z) || 0, css(payload.colorToken || '--a3-gold'), Number(payload.count) || 7, {
+      scale: Number(payload.scale) || 1,
+      spread: Number(payload.spread) || 0.4,
+      up: Number(payload.up) || 2.6,
+      ttl: Number(payload.ttl) || 2.4,
+      y: 0.5,
+    })
+  }
+}
+
+function stepStageSequences(dt) {
+  const delta = Math.max(0, Number(dt) || 0)
+  const samples = []
+  for (let i = activeStageSequences.length - 1; i >= 0; i -= 1) {
+    const item = activeStageSequences[i]
+    const from = item.elapsed
+    item.elapsed += delta
+    const to = Math.min(item.elapsed, item.sequence.duration)
+    const cueFrom = from === 0 ? -0.0001 : from
+    if (delta > 0) for (const cue of sequenceCrossedCues(item.sequence, cueFrom, to)) handleStageCue(cue)
+    if (item.elapsed >= item.sequence.duration) activeStageSequences.splice(i, 1)
+    samples.push({ values: sampleSequence(item.sequence, to) })
+  }
+  stageTrackState = sampleTracksSum(samples)
+  if (stageHost) {
+    if (activeStageSequences.length) stageHost.dataset.sequence = activeStageSequences.map((item) => item.id).join(',')
+    else delete stageHost.dataset.sequence
+  }
+}
+
+function applyStageState() {
+  const tracks = stageTrackState || {}
+  const fov = cameraBaseFov + (Number(tracks.fovOffset) || 0) - impactPulse * 1.8
+  if (camera && Math.abs(camera.fov - fov) > 0.001) {
+    camera.fov = fov
+    camera.updateProjectionMatrix()
+  }
+  if (renderer) {
+    const amplitude = Math.max(0.2, 1 + impactPulse * 0.18 + (Number(tracks.exposure) || 0))
+    renderer.toneMappingExposure = (qualityProfile.exposure || 1.04) * amplitude
+  }
+  if (keyLight) keyLight.intensity = keyLightBase * Math.max(0.2, 1 + (Number(tracks.light) || 0))
+  arenaShell?.setVfxIntensity?.(Math.max(0.15, 1 + (Number(tracks.vfx) || 0)))
+  if (stageHost) {
+    if (impactPulse > 0.01) stageHost.dataset.impact = impactPulse.toFixed(2)
+    else if (stageHost.dataset.impact) delete stageHost.dataset.impact
+  }
+}
+
 function cueWorldPoint(cue) {
   if (!cue?.target) return null
   if (Number.isFinite(cue.target.seat)) {
@@ -671,6 +758,7 @@ function applySpecialCues(kind) {
     if (fired > 0) {
       if (stageHost) stageHost.dataset.physics = 'burst'
       if (maxImpact > 0) triggerImpact(maxImpact)
+      playStageSequence('capture', { stacking: true })
     }
   }
   specialCueState = next
@@ -689,6 +777,7 @@ function tryCelebrate() {
   lastWinCelebratedKey = key
   const n = rigidEffects.celebrate()
   if (stageHost) stageHost.dataset.physics = n > 0 ? 'celebrate' : 'reduced'
+  if (n > 0) playStageSequence('winner')
 }
 
 /**
@@ -771,6 +860,7 @@ function exposeDebugApi() {
         bloom: qualityProfile.bloom,
         bloomStrength: qualityProfile.bloomStrength,
         msaa: qualityProfile.msaa,
+        smaa: Boolean(qualityProfile.smaa),
         skyline: qualityProfile.skyline,
         exposure: qualityProfile.exposure,
         vignette: qualityProfile.vignette,
@@ -813,6 +903,13 @@ function exposeDebugApi() {
         cameraSpring: Boolean(cameraTween),
         impact: Number(impactPulse.toFixed(2)),
         backdrop: backdropState,
+      }
+    },
+    get sequence() {
+      return {
+        active: activeStageSequences.map((item) => item.id),
+        played: [...playedStageSequences],
+        tracks: { ...stageTrackState },
       }
     },
     get lifecycle() {
@@ -925,6 +1022,7 @@ async function loadMatch() {
     sync()
     attachCoachForm()
     el('a3Loading').hidden = true
+    playStageSequence('intro')
     if (view.status !== 'ended') {
       closeStream = await connectEvents(matchId, {
         after: events.length ? events[events.length - 1].seq : -1,
@@ -1447,6 +1545,7 @@ function setBoard(board) {
       rigidEffects.burst(item.group.position.x, item.group.position.z, css(token), 7)
     }
     if (stageHost) stageHost.dataset.physics = 'burst'
+    playStageSequence('capture', { stacking: true })
   }
   pieceMap = nextMap
 }
@@ -1994,24 +2093,10 @@ function loop() {
     scene.backgroundRotation.y = (now * 0.000004) % (Math.PI * 2)
   }
   const seconds = now * 0.001
-  if (impactPulse > 0 || impactActive) {
-    if (impactPulse > 0.003) impactPulse *= Math.exp(-rawDt * 8.5)
-    else impactPulse = 0
-    if (camera) {
-      camera.fov = cameraBaseFov - impactPulse * 1.8
-      camera.updateProjectionMatrix()
-    }
-    if (renderer) renderer.toneMappingExposure = (qualityProfile.exposure || 1.04) * (1 + impactPulse * 0.18)
-    impactActive = impactPulse > 0
-    if (!impactActive) {
-      if (camera) {
-        camera.fov = cameraBaseFov
-        camera.updateProjectionMatrix()
-      }
-      if (renderer) renderer.toneMappingExposure = qualityProfile.exposure || 1.04
-      if (stageHost) delete stageHost.dataset.impact
-    }
-  }
+  if (impactPulse > 0.003) impactPulse *= Math.exp(-rawDt * 8.5)
+  else impactPulse = 0
+  stepStageSequences(rawDt)
+  applyStageState()
   if (rigidEffects) rigidEffects.update(rawDt)
   if (gradePass) gradePass.uniforms.uTime.value = seconds
   for (const item of specialSpinners) {

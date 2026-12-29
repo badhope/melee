@@ -71,11 +71,14 @@ def test_camera_impact_pulse_scales_fov_and_exposure_then_restores():
     for needle in (
         "function triggerImpact(strength = 0.5)",
         "impactPulse = Math.max(impactPulse, value)",
-        "stageHost.dataset.impact = impactPulse.toFixed(2)",
-        "camera.fov = cameraBaseFov - impactPulse * 1.8",
-        "renderer.toneMappingExposure = (qualityProfile.exposure || 1.04) * (1 + impactPulse * 0.18)",
-        "impactPulse *= Math.exp(-rawDt * 8.5)",
-        "delete stageHost.dataset.impact",
+        "if (impactPulse > 0.01) stageHost.dataset.impact = impactPulse.toFixed(2)",
+        "const fov = cameraBaseFov + (Number(tracks.fovOffset) || 0) - impactPulse * 1.8",
+        "const amplitude = Math.max(0.2, 1 + impactPulse * 0.18 + (Number(tracks.exposure) || 0))",
+        "renderer.toneMappingExposure = (qualityProfile.exposure || 1.04) * amplitude",
+        "if (keyLight) keyLight.intensity = keyLightBase * Math.max(0.2, 1 + (Number(tracks.light) || 0))",
+        "arenaShell?.setVfxIntensity?.(Math.max(0.15, 1 + (Number(tracks.vfx) || 0)))",
+        "if (impactPulse > 0.003) impactPulse *= Math.exp(-rawDt * 8.5)",
+        "else if (stageHost.dataset.impact) delete stageHost.dataset.impact",
         "impact: Number(impactPulse.toFixed(2))",
     ):
         assert needle in js, needle

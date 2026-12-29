@@ -99,3 +99,8 @@
 - 已有 cannon-es 扩展 `burst(x,z,color,count,options)` 参数化；新增 `triggerImpact` 镜头冲击（FOV 推近 + 曝光脉冲，自动衰减）。
 - 镜头：Web Coding 2 人工作台放大 16%、场景尺寸补 `6.6`、专属近机位；德州扑克近机位。
 - 测试：`apps/web/test/arena3d-cues.test.mjs`（7 项）+ `services/match/tests/test_arena_special_physics.py`（5 项）。
+## 4. v2.12.0 采用记录（2026-12-30）
+- **Theatre.js → `apps/web/src/arena3d-sequence.js`**：实现与 Theatre 同构的「关键帧轨道 + 缓动 + cue」模型（标量/向量轨道、叠加求和、cue 跨帧检测），内置 `intro / winner / capture` 三条预设；不引 React/Studio，不复制 AGPL 代码。
+- **pmndrs/postprocessing 评估**：6.39.6 构建 `build/index.js` 635KB raw / 约 158KB gzip（zlib）。完整引入会放大解析与首屏成本；本轮采用官方 Three r187 `SMAAPass` + `SMAAShader`（MIT，约 65KB raw）补 medium 档抗锯齿，Bloom/调色沿用现有自定义 Pass；`VFX.setIntensity` 为后续效果链留好统一入口。若以后要上 DOF/SSAO 再按需评估整包。
+- **SMAA**：`SMAAPass` 在 `medium`（msaa=0、smaa=true）启用，`high`(2x)/`ultra`(4x) 保持 MSAA，`low` 直出；`data-smaa` 与 `__arena3dDebug.quality.smaa` 暴露。
+- **测试**：`apps/web/test/arena3d-sequence.test.mjs`（4 项）、`services/match/tests/test_arena_stage_sequence.py`（5 项）；浏览器实测 Coup 终局 medium/high/ultra 的 `intro`+`winner` 序列与 SMAA 开关，零控制台/页面报错。

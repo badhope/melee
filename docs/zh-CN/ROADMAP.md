@@ -159,6 +159,17 @@
 
 ## 已发布
 
+### 2.12.0 — 2026-12-30
+
+**Theatre.js 式舞台导演序列、SMAA 抗锯齿与序列驱动的 VFX/灯光（minor）。**
+
+| 项 | 原因 | 验收 |
+|---|---|---|
+| 舞台序列引擎 | 相机/灯光/VFX 此前是散落的一次性补间 | 新增纯函数 `arena3d-sequence.js`：缓动、标量/向量轨道采样、叠加求和、cue 跨越；预设 intro（1.6 秒）、winner（3.2 秒，FOV −1.8°，金色 burst cue）、capture（0.9 秒），结束全部归零 |
+| 统一舞台状态 | 各通道需同步运动并与冲击脉冲叠加 | `applyStageState()` 用序列 + 衰减冲击驱动相机 FOV、曝光、主光与 `arenaShell.setVfxIntensity`；reduced-motion 跳过；debug `sequence` + `data-sequence` |
+| medium 档 SMAA | medium 没有 MSAA，边缘有锯齿 | vendor Three r187 `SMAAPass` + `SMAAShader`（MIT，NOTICE）；仅 `qualityProfile.smaa` 且 MSAA 为 0 时启用；high/ultra 保持 MSAA，low 直出；暴露 `data-smaa` |
+| postprocessing 评估 | 借鉴 pmndrs/postprocessing 效果链但避免臃肿 | 评估 6.39.6（635KB raw／约 158KB gzip，zlib）；采用官方 SMAA pass + 现有 Bloom/调色；新增 VFX `setIntensity` 通道 |
+
 ### 2.11.0 — 2026-12-30
 
 **非棋类关键事件物理 cue、镜头冲击与 Web Coding / 德州扑克近机位（minor）。**

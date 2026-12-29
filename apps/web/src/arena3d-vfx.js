@@ -26,8 +26,9 @@ export function createStudioVfx({ css, quality = 'high' } = {}) {
   const group = new THREE.Group()
   group.name = 'studio-vfx'
   if (quality === 'low') {
-    return { group, update() {}, dispose() {} }
+    return { group, update() {}, setIntensity() {}, dispose() {} }
   }
+  let vfxIntensity = 1
 
   const gold = css('--a3-gold')
   const cyan = css('--a3-cyan')
@@ -115,7 +116,7 @@ export function createStudioVfx({ css, quality = 'high' } = {}) {
   function update(now) {
     const seconds = now * 0.001
     for (const beam of beams) {
-      beam.mesh.material.opacity = beam.baseOpacity * (0.86 + Math.sin(seconds * 0.7 + beam.phase) * 0.14)
+      beam.mesh.material.opacity = Math.max(0, beam.baseOpacity * vfxIntensity * (0.86 + Math.sin(seconds * 0.7 + beam.phase) * 0.14))
     }
     const arr = emberGeo.attributes.position.array
     const top = 7.6
@@ -129,7 +130,7 @@ export function createStudioVfx({ css, quality = 'high' } = {}) {
       arr[i * 3 + 2] += Math.cos(seconds * 0.7 + phase * 1.3) * 0.0018
     }
     emberGeo.attributes.position.needsUpdate = true
-    emberMat.opacity = 0.52 + Math.sin(seconds * 1.1) * 0.08
+    emberMat.opacity = Math.min(1, Math.max(0, (0.52 + Math.sin(seconds * 1.1) * 0.08) * vfxIntensity))
     if (archSparks) {
       const a = archSparks.geometry.attributes.position.array
       const radius = 4.62
@@ -140,7 +141,7 @@ export function createStudioVfx({ css, quality = 'high' } = {}) {
         a[i * 3 + 2] = 0
       }
       archSparks.geometry.attributes.position.needsUpdate = true
-      archSparks.material.opacity = 0.65 + Math.sin(seconds * 2.1) * 0.2
+      archSparks.material.opacity = Math.min(1, Math.max(0, (0.65 + Math.sin(seconds * 2.1) * 0.2) * vfxIntensity))
     }
   }
 
@@ -154,5 +155,11 @@ export function createStudioVfx({ css, quality = 'high' } = {}) {
     group.clear()
   }
 
-  return { group, update, dispose }
+  function setIntensity(value) {
+    const next = Number(value)
+    if (!Number.isFinite(next)) return
+    vfxIntensity = Math.max(0.1, Math.min(2.2, next))
+  }
+
+  return { group, update, setIntensity, dispose }
 }

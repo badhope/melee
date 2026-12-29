@@ -4,6 +4,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 The full history, including the early 0.x builds, lives in the [Chinese archive](docs/zh-CN/CHANGELOG.md). This file keeps the releases a reader is most likely to care about.
 
+## [2.12.0] — 2026-12-30
+
+### Added — Theatre.js-style stage sequences, SMAA anti-aliasing and sequence-driven VFX/lighting
+
+- **Declarative stage director (`arena3d-sequence.js`):** a zero-dependency keyframe engine inspired by Theatre.js — easing library, scalar/vector track sampling, additive track summing and cue crossing. Three presets ship: `intro` (wide FOV/stage lights come up over 1.6 s), `winner` (3.2 s exposure + light + VFX swell with a −1.8° FOV push-in and a gold stage burst cue at 0.06 s) and `capture` (0.9 s light/VFX lift on every capture/special cue).
+- **One runtime for all stage channels:** `arena3d.js` plays `intro` after loading, `winner` alongside end-of-match celebration and `capture` on grid captures and special-scene cues; `applyStageState()` combines sequence tracks with the decaying impact pulse to drive camera FOV, tone-mapping exposure, key-light intensity and `arenaShell.setVfxIntensity()`. `reducedMotion` skips all sequences; `__arena3dDebug.sequence` exposes active/played/tracks and `data-sequence` mirrors active IDs.
+- **SMAA via official Three r187 addon:** vendored `SMAAPass.js` + `SMAAShader.js` (MIT, NOTICE updated) and enabled it on the `medium` tier where MSAA is off; high/ultra keep MSAA 2x/4x and low stays direct. `data-smaa` / `__arena3dDebug.quality.smaa` expose the state. Evaluated pmndrs/postprocessing 6.39.6 (zlib, 635 KB raw / ~158 KB gzip build) and adopted its effect-chain idea with the lighter official SMAA pass plus the existing Bloom/cinematic grade.
+- **VFX intensity channel:** `arena3d-vfx.js` gains `setIntensity(0.1–2.2)` used by sequence tracks for beams, embers and arch sparks; low tier keeps a no-op API.
+- **Tests / verification:** new `services/match/tests/test_arena_stage_sequence.py` (5 tests) and `apps/web/test/arena3d-sequence.test.mjs` (4 tests); browser-verified medium/high/ultra on Coup end-state: `intro`+`winner` active, tracks reaching fovOffset −1.54 / exposure +0.143 / light +0.50 / vfx +0.59 at 1 s, SMAA on only medium, zero console/page errors. Full gates green; no Windows binary rebuilt.
+
 ## [2.11.0] — 2026-12-30
 
 ### Added — Special-scene physics cues, camera impact and closer Web Coding / poker framing

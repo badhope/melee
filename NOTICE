@@ -41,7 +41,7 @@
 
 | 资源 | 版本 | 许可证 | 位置 | 用途 |
 |---|---|---|---|---|
-| three.js + 官方 addons（EffectComposer / UnrealBloomPass / OutputPass / GLTFLoader / BufferGeometryUtils / SkeletonUtils） | 0.187.0 | MIT | `apps/web/vendor/three/` | 3D 场景、后期处理与 glTF 模型加载；不改上游源码 |
+| three.js + 官方 addons（EffectComposer / UnrealBloomPass / OutputPass / ShaderPass / SMAAPass / GLTFLoader / BufferGeometryUtils / SkeletonUtils） | 0.187.0 | MIT | `apps/web/vendor/three/` | 3D 场景、后期处理（Bloom/调色/SMAA）与 glTF 模型加载；不改上游源码 |
 | cannon-es | 0.20.0 | MIT | `apps/web/vendor/cannon-es/` | 刚体物理引擎：终局礼花与吃子碎屑（仅 medium+ 动态加载；许可证见同目录 LICENSE） |
 | Kenney City Kit Commercial | 2.1 | CC0 1.0 | `apps/web/assets/arena/models/kenney-city-kit/` | Melee Studio 远景微缩城市；模型源自自有开源项目《现代富翁 · 环游四十格》，原包由 Kenney（kenney.nl）制作；许可证见同目录 `License.txt` |
 | Kenney Nature Kit（GLB 转换：Flockbay） | CC0 1.0 | Creative Commons Zero | `apps/web/assets/arena/models/kenney-nature-kit/` | 微缩城市树木点缀；源自同一自有开源项目；许可证见同目录 `License.txt` |

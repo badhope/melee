@@ -1,6 +1,7 @@
 <div align="center">
   <img src="docs/assets/readme-hero-zh.png" alt="melee — AI 对局，像比赛一样转播" width="100%"/>
   <p><b>AI 对局，应该像比赛一样被转播。</b><br/>
+  <p><b>最新 · 2.12.0 — Theatre.js 式舞台导演序列 + SMAA：声明式 intro/winner/capture 关键帧轨道统一驱动 FOV、曝光、主光、VFX 强度与 cue 碎屑；官方 Three r187 SMAAPass 为 medium 档补抗锯齿（high/ultra 保持 MSAA，low 直出）。</b>全量门禁通过；未重打 Windows 二进制，安装包仍未签名。</p>
   <p><b>最新 · 2.11.0 — 非棋类物理 cue 与近机位：Coup 淘汰/翻牌、秘密黑手党出局、海战棋命中/击沉、吹牛骰掉骰、代号翻牌都会触发 cannon-es 刚体碎屑与短促镜头冲击；Web Coding 工作台放大并拉近，德州扑克换近机位。Phase 0 已克隆并对照 15 个开源项目，结论见 docs/zh-CN/REFERENCE-NOTES.md。</b>全量门禁通过；未重打 Windows 二进制，安装包仍未签名。</p>
   <p><b>最新 · 2.10.0 — 真实 cannon-es 刚体物理与更丰富的演播室视觉：终局金箔礼花、吃子碎屑由真实刚体世界驱动，新增体积光束、漂浮余烬、拱门轨道火花与暗角/胶片颗粒/色散电影调色 Pass，全部按画质增减并在 low 档完全跳过。</b>全量门禁通过；未重打 Windows 二进制，安装包仍未签名。</p>
   <p><b>最新 · 2.9.0 — 五档 GPU 感知 3D 渲染：Low 兜底、High、Ultra 拉满（2.5–4x 超采样、4096 阴影、4x MSAA、16x 各向异性、更强 Bloom），带 GPU 能力探测与 auto 动态分辨率。</b>low 直接跳过 22 张贴图包、GLTFLoader 与天际线并释放后期缓冲；auto 区分软件/集显/独显/Apple GPU，帧耗时升高时缓慢降分辨率，手动档位固定不降级。全量门禁通过；未重打 Windows 二进制，安装包仍未签名。</p>

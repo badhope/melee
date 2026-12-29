@@ -475,6 +475,9 @@ export function createHaloArena({ css, quality = 'high', textures = undefined })
     group,
     setScene,
     update,
+    setVfxIntensity(value) {
+      vfx.setIntensity?.(value)
+    },
     dispose() {
       skyline.dispose()
       vfx.dispose()

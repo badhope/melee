@@ -159,6 +159,17 @@ These are decisions, not backlog. Re-adding them needs a new rationale.
 
 ## Released
 
+### 2.12.0 — 2026-12-30
+
+**Theatre.js-style stage sequences, SMAA anti-aliasing and sequence-driven VFX/lighting (minor).**
+
+| Item | Why | Acceptance |
+|---|---|---|
+| Stage sequence engine | Camera/light/VFX cues were scattered one-off tweens | New pure `arena3d-sequence.js`: easing, scalar/vector track sampling, additive summing, cue crossing; presets intro (1.6 s), winner (3.2 s, FOV −1.8°, gold burst cue), capture (0.9 s) all return to zero |
+| Unified stage state | Channels must move together and compose with impact pulse | `applyStageState()` drives camera FOV, exposure, key light and `arenaShell.setVfxIntensity` from sequence + decaying impact; reduced-motion skips all; debug `sequence` + `data-sequence` |
+| SMAA medium tier | Medium had no MSAA and looked aliased | Vendored Three r187 `SMAAPass` + `SMAAShader` (MIT, NOTICE); enabled only when `qualityProfile.smaa` and MSAA is 0; high/ultra keep MSAA, low direct; `data-smaa` exposed |
+| Postprocessing evaluation | Match pmndrs/postprocessing effect-chain idea without bloating | Evaluated 6.39.6 (635 KB raw / ~158 KB gzip, zlib); adopted official SMAA pass + existing Bloom/grade; VFX `setIntensity` channel added |
+
 ### 2.11.0 — 2026-12-30
 
 **Special-scene physics cues, camera impact and closer Web Coding / Texas Hold'em framing (minor).**

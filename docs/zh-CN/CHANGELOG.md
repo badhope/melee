@@ -4,6 +4,16 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [2.12.0] — 2026-12-30
+
+### 新增 — Theatre.js 式舞台导演序列、SMAA 抗锯齿与序列驱动的 VFX/灯光
+
+- **声明式舞台导演（`arena3d-sequence.js`）**：借鉴 Theatre.js 的零依赖关键帧引擎——缓动库、标量/向量轨道采样、轨道叠加求和与 cue 跨越检测。内置三条预设：`intro`（1.6 秒宽 FOV + 舞台灯光渐亮）、`winner`（3.2 秒曝光/主光/VFX 抬升 + FOV −1.8° 推近，并在 0.06 秒触发一次舞台中心金色 burst cue）、`capture`（每次吃子/特殊 cue 的 0.9 秒主光/VFX 轻抬）。
+- **统一驱动所有舞台通道**：`arena3d.js` 在加载完成后播放 `intro`，终局庆祝时同帧播放 `winner`，棋盘吃子与特殊场景 cue 播放 `capture`；`applyStageState()` 把序列轨道与衰减中的冲击脉冲合成，驱动相机 FOV、色调映射曝光、主光强度与 `arenaShell.setVfxIntensity()`。`reducedMotion` 跳过全部序列；`__arena3dDebug.sequence` 暴露 active/played/tracks，`data-sequence` 同步活跃序列 ID。
+- **官方 Three r187 SMAA**：vendor `SMAAPass.js` + `SMAAShader.js`（MIT，NOTICE 已更新），仅在无 MSAA 的 `medium` 档启用；high/ultra 继续使用 2x/4x MSAA，low 直出。`data-smaa` / `__arena3dDebug.quality.smaa` 可查。评估过 pmndrs/postprocessing 6.39.6（zlib，构建 635KB raw／约 158KB gzip），最终采用其效果链思路 + 更轻的官方 SMAA Pass + 现有 Bloom/电影调色。
+- **VFX 强度通道**：`arena3d-vfx.js` 新增 `setIntensity(0.1–2.2)`，序列轨道可调光束、余烬与拱门火花；low 档保留空操作接口。
+- **测试/实测**：新增 `services/match/tests/test_arena_stage_sequence.py`（5 项）与 `apps/web/test/arena3d-sequence.test.mjs`（4 项）；浏览器实测 Coup 终局 medium/high/ultra：`intro`+`winner` 同时活跃，1 秒时轨道达 fovOffset −1.54 / exposure +0.143 / light +0.50 / vfx +0.59，SMAA 仅 medium 开启，零控制台/页面报错。全量门禁通过；未重打 Windows 二进制。
+
 ## [2.11.0] — 2026-12-30
 
 ### 新增 — 非棋类关键事件刚体 cue、镜头冲击与 Web Coding / 德州扑克近机位

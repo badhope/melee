@@ -1,5 +1,7 @@
 # 项目状态
 
+- v2.12.0 新增 Theatre.js 式舞台导演：纯函数 `arena3d-sequence.js` 的 intro/winner/capture 关键帧轨道、叠加求和与 cue 碎屑驱动相机 FOV、曝光、主光与 VFX 强度（`applyStageState()`）；官方 Three r187 SMAAPass 为 medium（无 MSAA）补抗锯齿，high/ultra 保持 MSAA、low 直出；`arena3d-vfx.js` 暴露 `setIntensity`。全量门禁通过；未重打 Windows 二进制。
+
 - v2.11.0 补齐非棋类场景物理 cue 与近机位：纯函数 `arena3d-cues.js` 对 Coup、秘密黑手党、海战棋、吹牛骰、代号做公开状态差分，触发 cannon-es 碎屑与衰减的 FOV/曝光冲击脉冲；Web Coding 工作台放大并换近机位，德州扑克换更近机位。Phase 0 已对照 15 个开源参考仓库；全量门禁通过；未重打 Windows 二进制。
 
 - v2.10.0 补齐物理引擎与更多视觉效果：vendor cannon-es 0.20.0（MIT）驱动真实刚体层 `arena3d-rigid.js`，实现终局礼花与直播吃子碎屑，仅 low 以上动态加载；新增 `arena3d-vfx.js` 提供体积光束、漂浮余烬与拱门轨道火花；`ShaderPass` 电影调色加入暗角/胶片颗粒/ultra 边缘色散；调试接口暴露 `rigid` 与 `viewState`。浏览器实测直播吃子碎屑与终局礼花均触发且零报错；全量门禁通过。未重打 Windows 二进制。
