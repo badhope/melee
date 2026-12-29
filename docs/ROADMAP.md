@@ -159,6 +159,17 @@ These are decisions, not backlog. Re-adding them needs a new rationale.
 
 ## Released
 
+### 2.11.0 — 2026-12-30
+
+**Special-scene physics cues, camera impact and closer Web Coding / Texas Hold'em framing (minor).**
+
+| Item | Why | Acceptance |
+|---|---|---|
+| Non-board key-event cues | Dedicated scenes had state changes but no physics outside grid captures | New `arena3d-cues.js` diffs public state for Coup, Secret Mafia, Battleship, Liar's Dice, Codenames; `arena3d.js` maps seat/local targets and calls extended `rigidEffects.burst(...options)`; reduced-motion silent; max 4 cues per state step |
+| Camera impact pulse | Big moments deserved a punch without breaking OrbitControls | `triggerImpact` pulses FOV −1.8° and exposure +18% with exponential decay and exact restore; exposed via `__arena3dDebug.physics.impact` / `data-impact` |
+| Closer framing | Web Coding laptops and poker table read too small | Web Coding size 6.6, 2-player desk scale 1.16 (3p 1.02 / 4p 0.92), closer camera; poker dedicated closer camera; screenshots rechecked at 1280×720 |
+| Reference study | Adopt proven open-source patterns instead of guessing | 15 repos shallow-cloned to `_references/` (not committed), notes in `docs/zh-CN/REFERENCE-NOTES.md`, phased plan in `docs/zh-CN/REFERENCE-UPGRADE-PLAN.md` |
+
 ### 2.10.0 — 2026-12-29
 
 **Real cannon-es rigid-body physics + richer studio VFX (minor).**

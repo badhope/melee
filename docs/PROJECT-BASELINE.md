@@ -2,8 +2,8 @@
 
 > 这是全团队唯一的信息锚点。基线版本以远程 `main` 已发布的提交为准；工作树里的未提交改动只能标为“进行中”，不能写成已交付。
 >
-> 远端基线：tag `v2.10.0`（Real cannon-es rigid-body physics + studio VFX: confetti/capture shards, beams, embers, arch sparks and cinematic grade; release commit follows the tag, exact hash via `git rev-parse v2.10.0`）
-> 基线日期：2026-12-29
+> 远端基线：tag `v2.11.0`（Special-scene physics cues, camera impact and closer Web Coding / poker framing; Phase-0 reference notes for 15 open-source projects; release commit follows the tag, exact hash via `git rev-parse v2.11.0`）
+> 基线日期：2026-12-30
 > 维护规则：每次发版同时更新本文件、`CHANGELOG.md` 与 `services/match/version.py`；三处版本必须一致。
 
 ## 1. 当前核心状态
@@ -11,8 +11,9 @@
 | 项 | 当前值 | 说明 |
 |---|---|---|
 | 产品定位 | AI 原生可视化对抗观赛平台 | 不是模型排行榜，也不是通用评测集；核心是“一场对抗如何发生、为什么发生、教练能否改变它” |
-| 已发布版本 | `2.10.0` | Three platforms (`main` + `v2.10.0`). Over 2.9.0: cannon-es 0.20.0 (MIT) rigid-body layer (`arena3d-rigid.js`) with victory confetti and live capture shards, dynamically imported only above low; new `arena3d-vfx.js` (volumetric beams, embers, arch sparks); `ShaderPass` cinematic grade (vignette/film grain/ultra chroma); debug `rigid`/`viewState` getters. Full gates green; no Windows binary rebuilt |
-| Working tree | clean | clean after the 2.10.0 release commit |
+| 已发布版本 | `2.11.0` | Three platforms (`main` + `v2.11.0`). Over 2.10.0: `arena3d-cues.js` diffs Coup/Mafia/Battleship/Liars/Codenames state for cannon-es bursts, camera-impact FOV/exposure pulse, Web Coding desk scale + closer cameras, docs/zh-CN/REFERENCE-NOTES.md from 15 cloned references. Full gates green; no Windows binary rebuilt |
+| 2.11.0 gate | 1641 passed / 1 skipped | Lines 93.24%, branches 86.13%; UI audit Chromium 49/49 (Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 23/0, accessibility 0 problems across 10 pages, web gzip budget 286.4/720 KiB (html 27.0, css 36.8, js 222.6), acceptance 38/0 (35 games), resilience 15/0, frontend 74/74, visual regression 4 shots zero diff, installer template v2.11.0; ruff/bandit/licenses/contract/CVE(1 moderate Pillow GHSA-rr9w-vmjp-9cg9)/Docker/installer passed; ALL GREEN (`/tmp/melee-verify-2110.log`) |
+| Working tree | clean | clean after the 2.11.0 release commit |
 | 2.10.0 gate | 1635 passed / 1 skipped | Lines 93.24%, branches 86.16%; UI audit Chromium 49/49 (Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 23/0, accessibility 0 problems across 10 pages, web gzip budget 282.1/720 KiB (html 27.0, css 36.8, js 218.3), acceptance 38/0 (35 games), resilience 15/0, frontend 67/67, visual regression 4 shots zero diff, installer template v2.10.0; ruff/bandit/licenses/contract/CVE(1 moderate Pillow GHSA-rr9w-vmjp-9cg9)/Docker/installer passed; ALL GREEN (`/tmp/melee-verify-2100.log`) |
 | 2.9.0 gate | 1627 passed / 1 skipped | Lines 93.22%, branches 86.14%; UI audit Chromium 49/49 (Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 23/0, accessibility 0 problems across 10 pages, web gzip budget 275.3/720 KiB (html 27.0, css 36.8, js 211.5), acceptance 38/0 (35 games), resilience 15/0, frontend 67/67, visual regression 4 shots zero diff, installer template v2.9.0; ruff/bandit/licenses/contract/CVE(1 moderate Pillow GHSA-rr9w-vmjp-9cg9)/Docker/installer passed; ALL GREEN (`/tmp/melee-verify-290.log`) |
 | 2.8.0 gate | 1623 passed / 1 skipped | Lines 93.24%, branches 86.16%; UI audit Chromium 49/49 (Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 23/0, accessibility 0 problems across 10 pages, web gzip budget 271.8/720 KiB (html 27.0, css 36.8, js 208.0), acceptance 38/0 (35 games), resilience 15/0, frontend 65/65, visual regression 4 shots zero diff (home baselines refreshed with the CC0 skyline), installer template v2.8.0; ruff/bandit/licenses/contract/CVE(1 moderate Pillow GHSA-rr9w-vmjp-9cg9)/Docker/installer passed; ALL GREEN (`/tmp/melee-verify-280.log`) |

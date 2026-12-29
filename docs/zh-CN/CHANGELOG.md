@@ -4,6 +4,16 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [2.11.0] — 2026-12-30
+
+### 新增 — 非棋类关键事件刚体 cue、镜头冲击与 Web Coding / 德州扑克近机位
+
+- **非棋类关键事件物理**：新增纯函数模块 `arena3d-cues.js`，对五个专用场景的公开状态做快照与差分，把真实瞬间交给 cannon-es：Coup 淘汰/翻牌、秘密黑手党夜晚击杀/白天投票出局、海战棋命中/击沉、吹牛骰掉骰、代号翻牌/翻出刺客。`arena3d.js` 把座位/局部坐标解析成世界坐标后调用扩展的 `rigidEffects.burst(x, z, color, count, options)`（可按 cue 调 `scale / spread / up / ttl`），刚体碎屑不再只限棋盘吃子。
+- **镜头冲击**：淘汰/击沉/刺客等 cue 触发 `triggerImpact(strength)`——短促 FOV 推近 + 曝光脉冲，指数衰减后恢复基础 FOV/曝光；`reducedMotion` 下静默，`__arena3dDebug.physics.impact` / `data-impact` 暴露脉冲值；cue 同时写 `data-physics="burst"` 供自动化验收。
+- **取景拉近**：Web Coding Arena 专用场景尺寸补 `6.6`，2 人工作台放大 16%（3 人 1.02、4 人 0.92），并加专属近机位；德州扑克加独立近机位，牌面、筹码与筹码数更易读。
+- **参考项目研究（Phase 0）**：浅克隆并对照 15 个开源项目（`_references/`，不进仓库），产出 `docs/zh-CN/REFERENCE-NOTES.md` 与 `docs/zh-CN/REFERENCE-UPGRADE-PLAN.md`；本版先采用 Theatre.js 的「事件 → 序列 cue」思路做零依赖纯函数，并扩展 cannon-es。
+- **测试/实测**：新增 `services/match/tests/test_arena_special_physics.py`（5 项）与 `apps/web/test/arena3d-cues.test.mjs`（7 项）；浏览器实测 Coup（seq 97，impact 0.32）、代号（seq 19）、秘密黑手党（seq 34，impact 0.78）、吹牛骰（seq 17，impact 0.56）、海战棋（seq 26，impact 0.44）均触发碎屑且零页面报错；Web Coding 与德州扑克取景已重拍检查。全量门禁通过；未重打 Windows 二进制。
+
 ## [2.10.0] — 2026-12-29
 
 ### 新增 — 真实 cannon-es 刚体物理 + 更丰富的演播室 VFX（体积光、余烬、拱门火花、电影调色）

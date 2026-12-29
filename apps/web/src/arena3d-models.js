@@ -53,6 +53,7 @@ export const SPECIAL_SCENE_SIZES = {
   morris: 6.9,
   tak: 6.9,
   coup: 8.2,
+  webcoding: 6.6,
 }
 
 export const SPECIAL_FOCUS_Y = {
@@ -2853,6 +2854,8 @@ function buildWebCoding(group, model, ctx) {
     const desk = new THREE.Group()
     desk.position.set(x, 0, z)
     desk.rotation.y = -x * 0.055
+    // 双人工作台桌面偏小：2 人时放大 16%，3/4 人逐级收一点避免相互穿插。
+    desk.scale.setScalar(count <= 2 ? 1.16 : count === 3 ? 1.02 : 0.92)
     // Sculpted coding desk
     const top = new THREE.Mesh(
       new THREE.BoxGeometry(2.8, 0.16, 1.45),

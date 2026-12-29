@@ -157,15 +157,22 @@ export function createRigidEffects({ css, quality = 'high', reducedMotion = fals
     return emit(list)
   }
 
-  /** 吃子/落子碎屑：在格子位置炸开少量金/青色碎片。 */
-  function burst(x, z, color = null, count = 7) {
+  /** 吃子/关键事件碎屑：在舞台位置炸开少量金/青色碎片；options 可按事件调大/调散。 */
+  function burst(x, z, color = null, count = 7, options = {}) {
+    const opts = options && typeof options === 'object' ? options : {}
     const n = quality === 'ultra' ? Math.ceil(count * 1.5) : quality === 'high' ? count : Math.max(2, Math.floor(count * 0.6))
     const tint = color ? new THREE.Color(color) : null
+    const lift = Number.isFinite(opts.up) ? opts.up : 2.6
+    const ttl = Number.isFinite(opts.ttl) ? opts.ttl : 2.2
+    const scaleBase = Number.isFinite(opts.scale) ? opts.scale : 1
+    const spread = Number.isFinite(opts.spread) ? opts.spread : 0.24
+    const outward = Number.isFinite(opts.outward) ? opts.outward : 1.8
+    const y = Number.isFinite(opts.y) ? opts.y : 0.42
     const list = []
     for (let i = 0; i < n; i += 1) {
       list.push({
-        x, y: 0.42, z, spread: 0.24, outward: 1.8, up: 2.6 + Math.random() * 1.2,
-        ttl: 2.2 + Math.random() * 0.9, scale: 0.45 + Math.random() * 0.5,
+        x, y, z, spread, outward, up: lift + Math.random() * 0.9,
+        ttl: ttl + Math.random() * 0.6, scale: scaleBase * (0.55 + Math.random() * 0.6),
         tint: tint && i % 2 === 0 ? tint : null,
       })
     }

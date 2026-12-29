@@ -2,8 +2,8 @@
 
 > 这是全团队唯一的信息锚点。基线版本以远程 `main` 已发布的提交为准；工作树里的未提交改动只能标为“进行中”，不能写成已交付。
 >
-> 远端基线：tag `v2.10.0`（真实 cannon-es 刚体物理 + 演播室视觉特效：礼花/吃子碎屑、体积光、余烬、拱门火花与电影调色；发布提交以 tag 为准，精确 hash 以 `git rev-parse v2.10.0` 为准）
-> 基线日期：2026-12-29
+> 远端基线：tag `v2.11.0`（非棋类关键事件物理 cue、镜头冲击与 Web Coding / 德州扑克近机位；Phase 0 15 个开源参考项目笔记；发布提交以 tag 为准，精确 hash 以 `git rev-parse v2.11.0` 为准）
+> 基线日期：2026-12-30
 > 维护规则：每次发版同时更新本文件、`CHANGELOG.md` 与 `services/match/version.py`；三处版本必须一致。
 
 ## 一、当前核心状态
@@ -11,8 +11,9 @@
 | 项 | 当前值 | 说明 |
 |---|---|---|
 | 产品定位 | AI 原生可视化对抗观赛平台 | 不做“谁更强”的排行榜，核心是“这一局发生了什么、为什么、教练能否改变” |
-| 已发布版本 | `2.10.0` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v2.10.0`。在 2.9.0 之上：cannon-es 0.20.0（MIT）刚体层 `arena3d-rigid.js`（终局礼花 + 直播吃子碎屑，仅 low 以上动态加载）；新增 `arena3d-vfx.js`（体积光束、余烬、拱门火花）；ShaderPass 电影调色（暗角/胶片颗粒/ultra 色散）；debug 新增 `rigid`/`viewState`。全量门禁通过；未重打 Windows 二进制 |
-| 工作树状态 | clean | 2.10.0 发布提交后工作树 clean |
+| 已发布版本 | `2.11.0` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v2.11.0`。在 2.10.0 之上：`arena3d-cues.js` 对 Coup / 黑手党 / 海战棋 / 吹牛骰 / 代号做状态差分并触发 cannon-es 碎屑；镜头冲击 FOV/曝光脉冲；Web Coding 桌面放大 + 近机位、德州扑克近机位；`docs/zh-CN/REFERENCE-NOTES.md` 记录 15 个参考仓库对照。全量门禁通过；未重打 Windows 二进制 |
+| 2.11.0 门禁 | 1641 passed / 1 skipped | 行覆盖率 93.24%、分支覆盖率 86.13%；UI 审计 Chromium 49/49（本机未装 Firefox/WebKit，记为 SKIP）、对比度 26/26、i18n 23/0、无障碍 10 页 0 问题、前端 gzip 体积 286.4/720 KiB（html 27.0、css 36.8、js 222.6）、外部验收 38/0（35 个赛制）、复杂场景韧性 15/0、前端单测 74/74、视觉回归 4 图零差异、安装器模板 v2.11.0；ruff/bandit/licenses/contract/CVE（1 条 moderate：Pillow GHSA-rr9w-vmjp-9cg9）/Docker/installer 全过；ALL GREEN（日志 `/tmp/melee-verify-2110.log`） |
+| 工作树状态 | clean | 2.11.0 发布提交后工作树 clean |
 | 2.10.0 门禁 | 1635 passed / 1 skipped | 行覆盖率 93.24%、分支覆盖率 86.16%；UI 审计 Chromium 49/49（本机未装 Firefox/WebKit，记为 SKIP）、对比度 26/26、i18n 23/0、无障碍 10 页 0 问题、前端 gzip 体积 282.1/720 KiB（html 27.0、css 36.8、js 218.3）、外部验收 38/0（35 个赛制）、复杂场景韧性 15/0、前端单测 67/67、视觉回归 4 图零差异、安装器模板 v2.10.0；ruff/bandit/licenses/contract/CVE（1 条 moderate：Pillow GHSA-rr9w-vmjp-9cg9）/Docker/installer 全过；ALL GREEN（日志 `/tmp/melee-verify-2100.log`） |
 | 2.9.0 门禁 | 1627 passed / 1 skipped | 行覆盖率 93.22%、分支覆盖率 86.14%；UI 审计 Chromium 49/49（本机未装 Firefox/WebKit，记为 SKIP）、对比度 26/26、i18n 23/0、无障碍 10 页 0 问题、前端 gzip 体积 275.3/720 KiB（html 27.0、css 36.8、js 211.5）、外部验收 38/0（35 个赛制）、复杂场景韧性 15/0、前端单测 67/67、视觉回归 4 图零差异、安装器模板 v2.9.0；ruff/bandit/licenses/contract/CVE（1 条 moderate：Pillow GHSA-rr9w-vmjp-9cg9）/Docker/installer 全过；ALL GREEN（日志 `/tmp/melee-verify-290.log`） |
 | 2.8.0 门禁 | 1623 passed / 1 skipped | 行覆盖率 93.24%、分支覆盖率 86.16%；UI 审计 Chromium 49/49（本机未装 Firefox/WebKit，记为 SKIP）、对比度 26/26、i18n 23/0、无障碍 10 页 0 问题、前端 gzip 体积 271.8/720 KiB（html 27.0、css 36.8、js 208.0）、外部验收 38/0（35 个赛制）、复杂场景韧性 15/0、前端单测 65/65、视觉回归 4 图零差异（首页基线已更新为含 CC0 天际线版本）、安装器模板 v2.8.0；ruff/bandit/licenses/contract/CVE（1 条 moderate：Pillow GHSA-rr9w-vmjp-9cg9）/Docker/installer 全过；ALL GREEN（日志 `/tmp/melee-verify-280.log`） |

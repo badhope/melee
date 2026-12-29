@@ -4,6 +4,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 The full history, including the early 0.x builds, lives in the [Chinese archive](docs/zh-CN/CHANGELOG.md). This file keeps the releases a reader is most likely to care about.
 
+## [2.11.0] — 2026-12-30
+
+### Added — Special-scene physics cues, camera impact and closer Web Coding / poker framing
+
+- **Non-board key-event physics:** new pure module `arena3d-cues.js` snapshots and diffs public game state for five dedicated scenes and turns real moments into cannon-es bursts: Coup elimination/reveal, Secret Mafia night kill/day vote-out, Battleship hit/sunk, Liar's Dice lost die, and Codenames reveal/assassin. `arena3d.js` resolves seat/local target coordinates and calls the extended `rigidEffects.burst(x, z, color, count, options)` (per-cue `scale / spread / up / ttl`) so the effects are no longer limited to grid captures.
+- **Camera impact:** elimination/sink/assassin cues trigger `triggerImpact(strength)` — a short FOV punch plus exposure pulse that decays exponentially and restores the base FOV/exposure; `reducedMotion` silences it and `__arena3dDebug.physics.impact` / `data-impact` expose the pulse. Cues also set `data-physics="burst"` for automated checks.
+- **Closer framing:** Web Coding Arena gets a smaller stage radius (6.6), 2-player desks scale up 16% (3-player 1.02, 4-player 0.92) and a dedicated closer broadcast preset; Texas Hold'em gets its own closer preset so cards, chips and stack labels are easier to read.
+- **Reference study (Phase 0):** cloned and reviewed 15 open-source references (`_references/`, not committed) into `docs/zh-CN/REFERENCE-NOTES.md` and `docs/zh-CN/REFERENCE-UPGRADE-PLAN.md`; this version adopts the Theatre.js event→sequence cue idea as a zero-dependency pure module and extends cannon-es.
+- **Tests / verification:** new `services/match/tests/test_arena_special_physics.py` (5 tests) and `apps/web/test/arena3d-cues.test.mjs` (7 tests); browser-verified special bursts in Coup (seq 97, impact 0.32), Codenames (seq 19), Secret Mafia (seq 34, impact 0.78), Liar's Dice (seq 17, impact 0.56) and Battleship (seq 26, impact 0.44) with zero page errors; camera screenshots rechecked for webcoding/poker. Full gates green; no Windows binary rebuilt.
+
 ## [2.10.0] — 2026-12-29
 
 ### Added — Real cannon-es rigid-body physics + richer studio VFX (beams, embers, arch sparks, cinematic grade)

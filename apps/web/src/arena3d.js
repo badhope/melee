@@ -22,6 +22,7 @@ import { createHaloArena } from './arena3d-arena.js'
 import { loadArenaTexturePack, setArenaTexturePack, setArenaTextureLevel, setArenaTextureAnisotropy, arenaTextureStatus, applyArenaMaps } from './arena3d-textures.js'
 import { createSpring, stepSpring, springSettled, createBounce, stepBounce, createShockwave, stepShockwave } from './arena3d-physics.js'
 import { QUALITY_MODES, normalizeQualityMode, qualityEnvFromBrowser, qualitySettings, resolveQuality, smoothFrameMs, dynamicResolutionStep } from './arena3d-quality.js'
+import { cueSnapshot, specialCues, rotateStagePoint } from './arena3d-cues.js'
 
 installFatalHandlers()
 setLang(resolveLang())
@@ -50,6 +51,11 @@ let rigidEffects = null
 let rigidModulePromise = null
 let rigidQuality = ''
 let lastWinCelebratedKey = ''
+let specialCueState = null
+let specialCueKind = ''
+let cameraBaseFov = 42
+let impactPulse = 0
+let impactActive = false
 let boardGroup = null
 let stageGroup = null
 let pieceLayer = null
@@ -216,6 +222,7 @@ function initThree() {
   scene.fog = new THREE.FogExp2(css('--a3-space'), 0.012)
 
   camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 160)
+  cameraBaseFov = camera.fov
   scene.add(new THREE.AmbientLight(css('--a3-ambient'), 0.14))
   const hemi = new THREE.HemisphereLight(css('--a3-hemi'), css('--a3-ground'), 0.32)
   scene.add(hemi)
@@ -608,6 +615,68 @@ function syncRigidForQuality() {
   ensureRigidEffects(qualityLevel)
 }
 
+function resetSpecialCues() {
+  specialCueState = null
+  specialCueKind = ''
+}
+
+/** 非棋类关键事件触发的短促镜头冲击：轻微 FOV 推近 + 曝光提亮，自动衰减。 */
+function triggerImpact(strength = 0.5) {
+  if (reducedMotionQuery?.matches) return
+  const value = Math.max(0, Math.min(1, Number(strength) || 0))
+  if (value <= 0) return
+  impactPulse = Math.max(impactPulse, value)
+  impactActive = true
+  if (stageHost) stageHost.dataset.impact = impactPulse.toFixed(2)
+}
+
+function cueWorldPoint(cue) {
+  if (!cue?.target) return null
+  if (Number.isFinite(cue.target.seat)) {
+    const anchor = seatAnchors.get(cue.target.seat)
+    if (!anchor) return null
+    return { x: anchor.x, z: anchor.z }
+  }
+  if (Array.isArray(cue.target.local)) {
+    return rotateStagePoint(Number(cue.target.local[0]) || 0, Number(cue.target.local[1]) || 0, CAMERA_YAW)
+  }
+  return null
+}
+
+/** 对比本步前后快照：淘汰/命中/翻牌/掉骰 → 刚体碎屑 + 镜头冲击。 */
+function applySpecialCues(kind) {
+  const next = cueSnapshot(view, kind)
+  if (!next) {
+    resetSpecialCues()
+    return
+  }
+  if (specialCueKind === kind && specialCueState && rigidEffects) {
+    const cues = specialCues(specialCueState, next, kind)
+    let fired = 0
+    let maxImpact = 0
+    for (const cue of cues) {
+      const point = cueWorldPoint(cue)
+      if (!point) continue
+      const emitted = rigidEffects.burst(point.x, point.z, css(cue.colorToken), cue.count, {
+        scale: cue.scale,
+        spread: cue.spread,
+        up: cue.up,
+        ttl: cue.ttl,
+        y: 0.5,
+      })
+      if (!emitted) continue
+      fired += emitted
+      maxImpact = Math.max(maxImpact, Number(cue.impact) || 0)
+    }
+    if (fired > 0) {
+      if (stageHost) stageHost.dataset.physics = 'burst'
+      if (maxImpact > 0) triggerImpact(maxImpact)
+    }
+  }
+  specialCueState = next
+  specialCueKind = kind
+}
+
 /** 终局礼花只在 ended 状态触发一次；同一场重复 sync 不会反复抛洒。 */
 function tryCelebrate() {
   if (!view || view.status !== 'ended') {
@@ -742,6 +811,7 @@ function exposeDebugApi() {
         bouncers: activeBouncers.size,
         shockwaves: shockwaves.length,
         cameraSpring: Boolean(cameraTween),
+        impact: Number(impactPulse.toFixed(2)),
         backdrop: backdropState,
       }
     },
@@ -897,7 +967,9 @@ function sync() {
     if (podGroup) podGroup.visible = false
     stageHost.dataset.scene = special.kind
     stageHost.dataset.sceneItems = String(special.items ?? 0)
+    applySpecialCues(special.kind)
   } else {
+    resetSpecialCues()
     if (lastSceneKey) {
       lastSceneKey = ''
       lastSpecialKind = ''
@@ -938,6 +1010,7 @@ function rebuildSpecial(model) {
   seatAnchors.clear()
   lastPlayersKey = ''
   const kindChanged = lastSpecialKind !== model.kind
+  if (kindChanged) resetSpecialCues()
   lastSpecialKind = model.kind
   boardSize = SPECIAL_SCENE_SIZES[model.kind] || 8
   sceneFocusY = SPECIAL_FOCUS_Y[model.kind] ?? 0.1
@@ -1921,6 +1994,24 @@ function loop() {
     scene.backgroundRotation.y = (now * 0.000004) % (Math.PI * 2)
   }
   const seconds = now * 0.001
+  if (impactPulse > 0 || impactActive) {
+    if (impactPulse > 0.003) impactPulse *= Math.exp(-rawDt * 8.5)
+    else impactPulse = 0
+    if (camera) {
+      camera.fov = cameraBaseFov - impactPulse * 1.8
+      camera.updateProjectionMatrix()
+    }
+    if (renderer) renderer.toneMappingExposure = (qualityProfile.exposure || 1.04) * (1 + impactPulse * 0.18)
+    impactActive = impactPulse > 0
+    if (!impactActive) {
+      if (camera) {
+        camera.fov = cameraBaseFov
+        camera.updateProjectionMatrix()
+      }
+      if (renderer) renderer.toneMappingExposure = qualityProfile.exposure || 1.04
+      if (stageHost) delete stageHost.dataset.impact
+    }
+  }
   if (rigidEffects) rigidEffects.update(rawDt)
   if (gradePass) gradePass.uniforms.uTime.value = seconds
   for (const item of specialSpinners) {
@@ -2005,6 +2096,14 @@ function presetPose(name) {
     if (lastSpecialKind === 'gops' || lastSpecialKind === 'kuhn') {
       // 这两个桌台的选手分坐 ±X 两侧，从 +X 看会把人和标签叠在一起；改从左前方斜看。
       return { pos: orbitPosition(-0.58, r * 2.7, r * 1.45, focus), target: [0, focus, 0] }
+    }
+    if (lastSpecialKind === 'webcoding') {
+      // 双屏工作台比圆桌小：拉近并略抬机位，让模型名与 38/40 分数读得出来。
+      return { pos: orbitPosition(CAMERA_YAW + 0.7, r * 2.05, r * 1.28, focus + 0.62), target: [0, focus + 0.48, 0] }
+    }
+    if (lastSpecialKind === 'poker') {
+      // 牌桌筹码与公共牌集中在中央，沿用广播方向但比通用专属桌台近一档。
+      return { pos: orbitPosition(CAMERA_YAW + 0.86, r * 2.28, r * 1.38, focus + 0.18), target: [0, focus + 0.1, 0] }
     }
     if (lastSpecialKind) {
       return { pos: orbitPosition(CAMERA_YAW + 0.95, r * 2.8, r * 1.6, focus), target: [0, focus, 0] }

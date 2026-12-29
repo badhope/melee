@@ -159,6 +159,17 @@
 
 ## 已发布
 
+### 2.11.0 — 2026-12-30
+
+**非棋类关键事件物理 cue、镜头冲击与 Web Coding / 德州扑克近机位（minor）。**
+
+| 项 | 原因 | 验收 |
+|---|---|---|
+| 非棋类关键事件 cue | 专用场景此前只有状态变化，没有棋盘吃子之外的物理效果 | 新增 `arena3d-cues.js` 对 Coup、秘密黑手党、海战棋、吹牛骰、代号做公开状态差分；`arena3d.js` 映射座位/局部坐标并调用扩展 `rigidEffects.burst(...options)`；reduced-motion 静默；每步最多 4 条 cue |
+| 镜头冲击脉冲 | 大场面需要冲击感但不能破坏 OrbitControls | `triggerImpact` 推近 FOV 1.8° + 曝光 +18%，指数衰减并精确恢复；debug `physics.impact` 与 `data-impact` 暴露 |
+| 近机位取景 | Web Coding 双屏与德州扑克牌桌偏小 | Web Coding 尺寸 6.6，2 人桌放大 1.16（3 人 1.02 / 4 人 0.92），专属近机位；德州扑克专属近机位；1280×720 截图复检 |
+| 参考项目研究 | 学成熟开源方案而不是靠猜 | 15 个仓库浅克隆到 `_references/`（不入库），笔记 `docs/zh-CN/REFERENCE-NOTES.md`，分阶段计划 `docs/zh-CN/REFERENCE-UPGRADE-PLAN.md` |
+
 ### 2.10.0 — 2026-12-29
 
 **真实 cannon-es 刚体物理 + 更丰富的演播室视觉特效（minor）。**
