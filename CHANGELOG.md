@@ -4,6 +4,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 The full history, including the early 0.x builds, lives in the [Chinese archive](docs/zh-CN/CHANGELOG.md). This file keeps the releases a reader is most likely to care about.
 
+## [2.8.0] — 2026-12-29
+
+### Added — Open-source 3D ecosystem: GLTFLoader + CC0 Kenney city/nature models reused from 现代富翁 · 环游四十格
+
+- **Official GLTFLoader:** vendored Three.js r187 `GLTFLoader.js` with its required `BufferGeometryUtils.js` and `SkeletonUtils.js` (MIT) under `apps/web/vendor/three/addons/`, added the shared `three/addons/` import map to `index.html` and `watch.html` (the arena page already had it), and loaded real glTF assets instead of only procedural geometry.
+- **CC0 model reuse from an own open-source project:** copied nine Kenney GLBs (7 City Kit Commercial buildings + 2 Nature Kit trees) and their shared `Textures/colormap.png` + `License.txt` from the local open-source game《现代富翁 · 环游四十格》/《行商记》 into `apps/web/assets/arena/models/` (CC0 1.0; no new restrictions). A new `arena3d-skyline.js` builds a compact miniature skyline behind the studio arch: building heights normalized by bounding box, dark blue/cyan facade tints via `--a3-skyline-*` tokens, soft emissive window maps, tree accents, low-quality bypass and async load with no first-frame blocking.
+- **Arena + home/watch stages:** the full Melee Studio arena adds 11 buildings + 6 trees around the rear rim; the home hero and watch 3D pane reuse a compact 5-building + 2-tree skyline inside the mini stage (`compact: true`). In reduced-motion mode the mini stage schedules one `renderOnce()` when the async models resolve; `skyline.dispose()` releases cloned geometries/materials/textures on teardown.
+- **Tests / docs:** new `services/match/tests/test_arena_skyline.py` checks the 9 GLB files + colormap + CC0 licenses, the vendored GLTFLoader dependency chain, token-only colors, low-quality fallback, import maps and skyline disposal in both stages. Full gates green; no Windows binary rebuilt.
+
 ## [2.7.0] — 2026-12-29
 
 ### Changed — Melee Studio 3D stage overhaul: rebuilt arena, real chess pieces, post-processing and new home stage

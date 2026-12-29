@@ -2,6 +2,7 @@
 // 舞台只负责环境与氛围，棋盘、专属桌台和选手舱由 arena3d.js / arena3d-models.js 提供。
 import * as THREE from 'three'
 import { applyArenaMaps, pickArenaTexture } from './arena3d-textures.js'
+import { createStudioSkyline } from './arena3d-skyline.js'
 
 const ARENA_RADIUS = 9.0
 const HALO_RADIUS = 4.65
@@ -234,6 +235,10 @@ export function createHaloArena({ css, quality = 'high', textures = undefined })
   archGlow.scale.set(16, 9, 1)
   halo.add(archGlow)
 
+  // 远景微缩城市：复用自有开源项目《现代富翁 · 环游四十格》的 Kenney CC0 GLB 模型。
+  const skyline = createStudioSkyline({ css, quality })
+  group.add(skyline.group)
+
   // 地面内圈光轨（缓慢反向旋转）。
   const innerTrack = new THREE.Mesh(
     new THREE.TorusGeometry(6.65, 0.018, 6, 96),
@@ -465,6 +470,7 @@ export function createHaloArena({ css, quality = 'high', textures = undefined })
     setScene,
     update,
     dispose() {
+      skyline.dispose()
       group.traverse((child) => {
         child.geometry?.dispose?.()
         const materials = Array.isArray(child.material) ? child.material : [child.material]

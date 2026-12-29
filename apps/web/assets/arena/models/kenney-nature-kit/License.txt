@@ -1,0 +1,8 @@
+Kenney Nature Kit (CC0 1.0 Public Domain)
+https://kenney.nl/assets/nature-kit
+
+Models used (GLB conversions via Flockbay, CC0-1.0):
+- tree-default.glb  <- Kenney Nature Kit: Tree Default   https://flockbay.com/assets/tree-default/
+- tree-pine-a.glb   <- Kenney Nature Kit: Tree Pine Default A https://flockbay.com/assets/tree-pine-default-a/
+
+CC0 1.0 Universal: no permission or attribution required; free for commercial use.

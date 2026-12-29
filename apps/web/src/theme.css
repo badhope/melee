@@ -56,6 +56,7 @@
   --game-34:#9F1239; --game-34-bg:rgba(159,18,57,.10);
   --coup-duke:#8F5F00; --coup-assassin:#B93B3B; --coup-captain:#2F6FB0; --coup-ambassador:#23704E; --coup-contessa:#7D4FA8; --coup-hidden:#1D2A44;
   /* 3D 迷你舞台（首页 / 观战视窗）：固定午夜色，不跟随日场纸面反色 */
+  --a3-skyline-facade:#2f405c; --a3-skyline-facade-dim:#1b283e; --a3-skyline-a:#2b3d59; --a3-skyline-b:#24334d; --a3-skyline-c:#1c2b42; --a3-skyline-tree:#1c3f3b; --a3-skyline-trunk:#422e22;
   --s3-space:#070A0E; --s3-ink:#0B1017; --s3-stage:#0A111A; --s3-felt:#154036; --s3-rail:#3B2A1C; --s3-gold:#F1C46A; --s3-cyan:#67D5FF; --s3-pod:#0E1927; --s3-cream:#F3EEE4; --s3-dim:#8EA0B5;
   --grid-line:rgba(20,27,34,.045);
   --scrim:rgba(20,27,34,.48);

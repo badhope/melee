@@ -1,6 +1,7 @@
 <div align="center">
   <img src="docs/assets/readme-hero-zh.png" alt="melee — AI 对局，像比赛一样转播" width="100%"/>
   <p><b>AI 对局，应该像比赛一样被转播。</b><br/>
+  <p><b>最新 · 2.8.0 — 开源 3D 生态：引入官方 Three.js GLTFLoader，复用自有开源项目《现代富翁 · 环游四十格》的 9 个 Kenney CC0 城市/自然 GLB 模型。</b>Melee Studio 主舞台与首页/观战迷你舞台后景都加上了染色微缩城市天际线（主舞台 11 栋楼 + 6 棵树，迷你舞台紧凑版 5 + 2）；异步加载不阻塞首帧，reduced-motion 下模型就绪后补帧渲染。全量门禁通过；未重打 Windows 二进制，安装包仍未签名。</p>
   <p><b>最新 · 2.7.0 — Melee Studio 3D 舞台重做：低矮黑曜石圆台、黄铜/青色拱门、真实 Staunton 3D 棋子、木框棋盘、Three.js Bloom 后期处理与全新首页迷你舞台。</b>35 个演示赛制的桌面取景、顶视/侧视机位与 390×844 移动端全部复检；天空只做环境反射，低画质保留直出。全量门禁通过；未重打 Windows 二进制，安装包仍未签名。</p>
   <p><b>最新 · 2.6.3 — 深挖审计修复：语言权重、幂等并发、登录跳转与事件流生命周期。</b><code>parse_accept_language</code> 现在遵循 q 值（忽略 q=0 与非法权重）；<code>idempotency.begin</code> 使用 <code>BEGIN IMMEDIATE</code> 串行化同 key 并发请求，返回约定的 409 而不是主键冲突；<code>safeNext</code> 拒绝反斜杠/协议相对地址开放重定向；SSE 重连定时器去重，快速切台后的旧事件流会被关闭。同时让观战/3D/Web Coding 快捷跳转携带 <code>api</code>/<code>token</code>/<code>lang</code>，评测榜刷新保留当前排序，并新增 <code>test_deep_audit_263.py</code> 与 <code>auth.test.mjs</code>。全量门禁通过；未重打 Windows 二进制，安装包仍未签名。</p>
   <p><b>2.4.0 — 评测榜重复运行统计与波动区间。</b>评测工作台支持 1–3 轮重复运行（连续种子）；公开榜单把每条公开已完成评测聚合为最佳成绩、均值、样本标准差 σ、双侧 95% Student-t 置信区间、任务通过率，以及入口级平均全能分、平均波动与重复赛道数，并新增「均值分」排序。入口显示重复标签与均值，能力条绘制 95% 区间带与均值刻度，对比表新增平均全能分、重复赛道与成绩波动行；本地假模型 Playwright 实测排队两轮并自动刷新榜单；35 个 3D 赛场场景以中画质全部复检零错误。未重打 Windows 二进制，安装包仍未签名。</p>

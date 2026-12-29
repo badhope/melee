@@ -2,6 +2,7 @@
 // 只依赖 three core，不加载 OrbitControls；自己处理指针 / 键盘 / 缩放 / 离屏暂停。
 // 颜色全部来自 theme.css 的 --s3-* 令牌（JS 里不写死颜色字面量）。
 import * as THREE from '../vendor/three/three.module.js'
+import { createStudioSkyline } from './arena3d-skyline.js'
 
 const RO = typeof ResizeObserver === 'function' ? ResizeObserver : null
 const IO = typeof IntersectionObserver === 'function' ? IntersectionObserver : null
@@ -201,6 +202,12 @@ export function mountMiniStage(container, options = {}) {
   )
   archInner.position.set(0, -0.2, -3.66)
   root.add(archInner)
+
+  // 远景微缩城市：复用《现代富翁 · 环游四十格》中的 Kenney CC0 模型（GLTFLoader 加载）。
+  const skyline = createStudioSkyline({ css: (name) => cssVar(name, ''), quality: 'medium', compact: true })
+  root.add(skyline.group)
+  container.dataset.skyline = 'loading'
+  skyline.ready.then((ok) => { container.dataset.skyline = ok ? 'ready' : 'fallback'; renderOnce() })
 
   const markers = new THREE.Group()
   markers.position.set(0, 1.28, 0)
@@ -617,6 +624,7 @@ export function mountMiniStage(container, options = {}) {
     },
     dispose() {
       stop()
+      skyline.dispose()
       if (resizeObserver) resizeObserver.disconnect()
       else window.removeEventListener('resize', resize)
       if (intersectionObserver) intersectionObserver.disconnect()

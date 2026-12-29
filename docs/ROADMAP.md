@@ -159,6 +159,16 @@ These are decisions, not backlog. Re-adding them needs a new rationale.
 
 ## Released
 
+### 2.8.0 — 2026-12-29
+
+**Open-source 3D ecosystem: official GLTFLoader + Kenney CC0 city/nature models reused from 现代富翁 · 环游四十格 (minor).**
+
+| Item | Why | Acceptance |
+|---|---|---|
+| GLTFLoader | The arena only built procedural primitives; real glTF assets could not load | Three r187 GLTFLoader + BufferGeometryUtils + SkeletonUtils vendored; import maps added to index/watch; arena and mini stage load models without console errors |
+| Reuse own open-source models | 现代富翁 · 环游四十格 already ships 9 CC0 Kenney GLBs and colormap; reinventing city props wastes that asset library | Models + shared Textures/colormap.png + License.txt copied to apps/web/assets/arena/models/; skyline module normalizes heights, tints with --a3-skyline-* tokens and emits soft window glow |
+| Arena + mini stage | Background depth is thin behind the portal arch; home hero should match | Arena: 11 buildings + 6 trees around rear rim; mini stage: compact 5 + 2; low quality bypass; async load never blocks first frame and rerenders once in reduced-motion; dispose cleans cloned resources |
+
 ### 2.7.0 — 2026-12-29
 
 **Melee Studio 3D stage overhaul: rebuilt arena, real chess pieces, post-processing and home stage (minor).**

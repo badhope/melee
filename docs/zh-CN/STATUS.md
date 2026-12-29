@@ -1,5 +1,7 @@
 # 项目状态
 
+- v2.8.0 接入开源 3D 资产管线：Three.js r187 GLTFLoader（+ BufferGeometryUtils / SkeletonUtils），index/watch 补 importmap；从自有开源项目《现代富翁 · 环游四十格》复用 9 个 Kenney CC0 GLB（7 栋 City Kit Commercial 建筑 + 2 棵 Nature Kit 树）。新增 `arena3d-skyline.js` 在演播室拱门后搭令牌染色的微缩城市天际线，首页/观战迷你舞台用紧凑版；低画质跳过加载、异步不阻塞首帧、reduced-motion 载入后补帧、dispose 释放克隆资源。全量门禁通过；未重打 Windows 二进制。
+
 - v2.7.0 把 3D 观感重做为 Melee Studio：低矮黑曜石圆台配黄铜/玻璃包边与后景拱门，紧凑 PBR 桌面，Staunton 风格车削/挤出真实 3D 棋子与木框棋盘，轻量黑曜石选手舱配队伍核心光球，中/高画质启用 Three.js r187 EffectComposer + UnrealBloomPass + OutputPass（低画质直出），天空只做 PMREM 反射，35 赛制演示库重新取景，首页迷你舞台重做。桌面、顶视/侧视与 390×844 移动端实测通过；全量门禁通过。未重打 Windows 二进制。
 
 - v2.6.3 完成新一轮深挖审计：`parse_accept_language` 按 q 值选语言，`idempotency.begin` 用 `BEGIN IMMEDIATE` 串行化并发，前端 `safeNext` 拦截反斜杠/协议相对地址开放重定向，SSE 重连去重，观战与 Web Coding 快速切台会关闭晚到的旧事件流；页面跳转保留查询参数，评测榜刷新保留当前排序，叠加层按 seq 去重；新增 `test_deep_audit_263.py` 与 `auth.test.mjs`。全量门禁通过。未重打 Windows 二进制。

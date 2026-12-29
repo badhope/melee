@@ -2,7 +2,7 @@
 
 > 这是全团队唯一的信息锚点。基线版本以远程 `main` 已发布的提交为准；工作树里的未提交改动只能标为“进行中”，不能写成已交付。
 >
-> 远端基线：tag `v2.7.0`（Melee Studio 3D stage overhaul: rebuilt arena, real 3D chess pieces, Bloom post-processing and home mini stage; release commit follows the tag, exact hash via `git rev-parse v2.7.0`）
+> 远端基线：tag `v2.8.0`（Open-source 3D ecosystem: official Three.js GLTFLoader + nine Kenney CC0 city/nature models reused from 现代富翁 · 环游四十格; release commit follows the tag, exact hash via `git rev-parse v2.8.0`）
 > 基线日期：2026-12-29
 > 维护规则：每次发版同时更新本文件、`CHANGELOG.md` 与 `services/match/version.py`；三处版本必须一致。
 
@@ -11,8 +11,9 @@
 | 项 | 当前值 | 说明 |
 |---|---|---|
 | 产品定位 | AI 原生可视化对抗观赛平台 | 不是模型排行榜，也不是通用评测集；核心是“一场对抗如何发生、为什么发生、教练能否改变它” |
-| 已发布版本 | `2.7.0` | Three platforms (`main` + `v2.7.0`). Over 2.6.3: rebuilt Melee Studio 3D arena (low obsidian dais, compact PBR table, brass/cyan portal arch, floor tracks), real Staunton chess pieces on a wood-framed board, light-obsidian pod mounts with core orbs, Three.js r187 EffectComposer + UnrealBloomPass + OutputPass (medium/high; low stays direct), reflection-only PMREM sky, camera framing covering all 35 demo games, rebuilt home mini stage. Full gates green; no Windows binary rebuilt |
-| 工作树状态 | clean | clean after the 2.7.0 release commit |
+| 已发布版本 | `2.8.0` | Three platforms (`main` + `v2.8.0`). Over 2.7.0: vendored Three.js r187 GLTFLoader + BufferGeometryUtils + SkeletonUtils (MIT), import maps for index/watch, nine Kenney CC0 GLBs + shared colormap + licenses copied from the local open-source《现代富翁 · 环游四十格》, new `arena3d-skyline.js` builds a token-tinted miniature skyline (11 buildings + 6 trees in the arena, compact 5 + 2 in the home/watch mini stage) with low-quality bypass, non-blocking load and reduced-motion re-render. Full gates green; no Windows binary rebuilt |
+| Working tree | clean | clean after the 2.8.0 release commit |
+| 2.8.0 gate | 1623 passed / 1 skipped | Lines 93.24%, branches 86.16%; UI audit Chromium 49/49 (Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 23/0, accessibility 0 problems across 10 pages, web gzip budget 271.8/720 KiB (html 27.0, css 36.8, js 208.0), acceptance 38/0 (35 games), resilience 15/0, frontend 65/65, visual regression 4 shots zero diff (home baselines refreshed with the CC0 skyline), installer template v2.8.0; ruff/bandit/licenses/contract/CVE(1 moderate Pillow GHSA-rr9w-vmjp-9cg9)/Docker/installer passed; ALL GREEN (`/tmp/melee-verify-280.log`) |
 | 2.7.0 gate | 1617 passed / 1 skipped | Lines 93.22%, branches 86.11%; UI audit Chromium 49/49 (Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 23/0, accessibility 0 problems across 10 pages, web gzip budget 268.5/720 KiB (html 26.9, css 36.7, js 204.9), acceptance 38/0 (35 games), resilience 15/0, frontend 65/65, visual regression 4 shots zero diff (home baselines refreshed for the new mini stage), installer template v2.7.0; ruff/bandit/licenses/contract/CVE(1 moderate Pillow GHSA-rr9w-vmjp-9cg9)/Docker/installer passed; ALL GREEN (`/tmp/melee-verify-270.log`) |
 | 2.6.3 gate | 1617 passed / 1 skipped | Lines 93.24%, branches 86.16%; UI audit Chromium 49/49 (Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 23/0, accessibility 0 problems across 10 pages, web gzip budget 265.8/720 KiB (html 26.9, css 36.7, js 202.2), acceptance 38/0 (35 games), resilience 15/0, frontend 65/65, visual regression 4 shots zero diff, installer template v2.6.3; ruff/bandit/licenses/contract/CVE(1 moderate Pillow GHSA-rr9w-vmjp-9cg9)/Docker/installer passed; ALL GREEN (`/tmp/melee-verify-263.log`) |
 | 2.6.2 gate | 1606 passed / 1 skipped | Lines 93.19%, branches 86.12%; UI audit Chromium 49/49 (Firefox/WebKit not installed locally, recorded as SKIP), contrast 26/26, i18n 23/0, accessibility 0 problems across 10 pages, web gzip budget 264.8/720 KiB (html 26.9, css 36.7, js 201.2), acceptance 38/0 (35 games), resilience 15/0, frontend 62/62, visual regression 4 shots zero diff, installer template v2.6.2; ruff/bandit/licenses/contract/CVE(1 moderate Pillow GHSA-rr9w-vmjp-9cg9)/Docker/installer passed; ALL GREEN (`/tmp/melee-verify-262.log`) |
@@ -384,6 +385,8 @@
 | lit-html | 3.3.3，BSD-3-Clause | `apps/web/vendor/lit-html.js` | 零构建模板渲染 | 不引入前端框架/打包器 |
 | three.js | 0.187.0，MIT | `apps/web/vendor/three/` | 3D 场景图、材质、相机、WebGL 渲染 | 不引入游戏引擎；不改第三方源码 |
 | OrbitControls | 0.187.0，MIT | `apps/web/vendor/three/addons/controls/OrbitControls.js` | 镜头拖拽/缩放/平移 | 不替代自有镜头预设逻辑 |
+| GLTFLoader / BufferGeometryUtils / SkeletonUtils | 0.187.0, MIT | `apps/web/vendor/three/addons/{loaders,utils}/` | 加载真实 glTF 模型（MIT，vendored） | 与 three r187 同版本；不改上游源码 |
+| Kenney City Kit Commercial / Nature Kit | 2.1 / CC0 1.0 | `apps/web/assets/arena/models/` + `NOTICE` | Melee Studio 远景微缩城市（9 个 GLB + colormap）；复用自有开源项目《现代富翁 · 环游四十格》 | 无需署名；保留 License.txt 原证 |
 | Three.js postprocessing | 0.187.0, MIT | `apps/web/vendor/three/addons/{postprocessing,shaders}/` | EffectComposer / RenderPass / UnrealBloomPass / OutputPass 与配套 shader（MIT，vendored） | 仅 medium/high 启用 Bloom；low 直出；不改上游源码 |
 | TextArena | 0.7.4，MIT，可选 | `services/match/engine/` 适配层 | 确定性赛制环境 | 不作为运行时强依赖；不改上游规则 |
 | python-chess | GPL-3.0，仅测试 | `services/match/tests/` | 读回 PGN 验证 | 不进运行时/镜像 |

@@ -4,6 +4,15 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [2.8.0] — 2026-12-29
+
+### 新增 — 开源 3D 生态：GLTFLoader + 复用《现代富翁 · 环游四十格》的 Kenney CC0 城市/自然模型
+
+- **官方 GLTFLoader 入 vendor**：引入 Three.js r187 `GLTFLoader.js` 及依赖 `BufferGeometryUtils.js`、`SkeletonUtils.js`（MIT），放在 `apps/web/vendor/three/addons/`；在 `index.html`、`watch.html` 补齐 `three/addons/` importmap（arena3d 页原本已有），真正用 glTF 模型替代纯手搭几何。
+- **复用自有开源项目的 CC0 模型**：把本地开源游戏《现代富翁 · 环游四十格》/《行商记》里的 9 个 Kenney GLB（7 栋 City Kit Commercial 建筑 + 2 棵 Nature Kit 树）、共享贴图 `Textures/colormap.png` 和 `License.txt` 复制进 `apps/web/assets/arena/models/`（CC0 1.0，无新增限制）。新增 `arena3d-skyline.js` 在演播室拱门后搭微缩城市天际线：按包围盒归一高度、用 `--a3-skyline-*` 令牌染深蓝/青色立面、窗格轻微自发光、树木点缀、低画质不加载、异步加载不阻塞首帧。
+- **主舞台 + 首页/观战迷你舞台**：完整 Melee Studio 擂台在后缘放 11 栋楼 + 6 棵树；首页主视觉和观战 3D 视窗用紧凑版 5 栋楼 + 2 棵树（`compact: true`）。reduced-motion 下迷你舞台等异步模型就绪后补一帧 `renderOnce()`；`skyline.dispose()` 在销毁时释放克隆几何/材质/贴图。
+- **测试/文档**：新增 `services/match/tests/test_arena_skyline.py` 校验 9 个 GLB + 共享贴图 + CC0 许可证、GLTFLoader 依赖链、JS 无硬编码颜色、低画质回退、importmap 与两处舞台的销毁逻辑。全量门禁通过；未重打 Windows 二进制。
+
 ## [2.7.0] — 2026-12-29
 
 ### 变更 — Melee Studio 3D 舞台重做：新擂台、真实 3D 棋子、后期处理与首页新主视觉

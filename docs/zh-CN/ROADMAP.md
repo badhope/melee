@@ -159,6 +159,16 @@
 
 ## 已发布
 
+### 2.8.0 — 2026-12-29
+
+**开源 3D 生态：官方 GLTFLoader + 复用《现代富翁 · 环游四十格》的 Kenney CC0 城市/自然模型（minor）。**
+
+| 项 | 原因 | 验收 |
+|---|---|---|
+| GLTFLoader | 舞台此前只用手搭几何，接不了真实 glTF 资产 | vendor Three r187 GLTFLoader + BufferGeometryUtils + SkeletonUtils；index/watch 补 importmap；主舞台与迷你舞台加载零控制台错误 |
+| 复用自有开源模型 | 《现代富翁 · 环游四十格》已有 9 个 CC0 Kenney GLB 与共享贴图，重复手搭城市道具浪费现成资产 | 模型 + `Textures/colormap.png` + `License.txt` 复制到 `apps/web/assets/arena/models/`；天际线模块归一高度、用 `--a3-skyline-*` 令牌染色、窗格轻微发光 |
+| 主舞台 + 迷你舞台 | 拱门后景层次偏薄，首页主视觉也应呼应 | 主舞台后缘 11 栋楼 + 6 棵树；迷你舞台紧凑版 5 + 2；低画质跳过；异步加载不阻塞首帧、reduced-motion 就绪后补一帧；dispose 清理克隆资源 |
+
 ### 2.7.0 — 2026-12-29
 
 **Melee Studio 3D 舞台重做：新擂台、真实 3D 棋子、后期处理与首页新主视觉（minor）。**
