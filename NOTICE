@@ -45,3 +45,9 @@
 | cannon-es | 0.20.0 | MIT | `apps/web/vendor/cannon-es/` | 刚体物理引擎：终局礼花与吃子碎屑（仅 medium+ 动态加载；许可证见同目录 LICENSE） |
 | Kenney City Kit Commercial | 2.1 | CC0 1.0 | `apps/web/assets/arena/models/kenney-city-kit/` | Melee Studio 远景微缩城市；模型源自自有开源项目《现代富翁 · 环游四十格》，原包由 Kenney（kenney.nl）制作；许可证见同目录 `License.txt` |
 | Kenney Nature Kit（GLB 转换：Flockbay） | CC0 1.0 | Creative Commons Zero | `apps/web/assets/arena/models/kenney-nature-kit/` | 微缩城市树木点缀；源自同一自有开源项目；许可证见同目录 `License.txt` |
+
+## 服务端 vendored 审计规则
+
+| 资源 | 版本 | 许可证 | 位置 | 用途 |
+|---|---|---|---|---|
+| axe-core（`axe.min.js` + 规则元数据目录 `axe_rules.json`） | 4.14.1 | MPL-2.0 | `services/match/engine/vendor/axe-core/`、`services/match/engine/axe_rules.json` | 可选浏览器模式的全量 axe 审计；静态模式复用其规则 ID/impact/help 元数据（MPL-2.0，同目录附 LICENSE 与 LICENSE-3RD-PARTY.txt） |

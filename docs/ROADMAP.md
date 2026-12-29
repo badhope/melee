@@ -159,6 +159,17 @@ These are decisions, not backlog. Re-adding them needs a new rationale.
 
 ## Released
 
+### 2.13.0 — 2026-12-30
+
+**axe-core-catalog objective accessibility scoring for Web Coding (minor).**
+
+| Item | Why | Acceptance |
+|---|---|---|
+| 105-rule catalog + static engine | Accessibility dimension was keyword heuristics | `engine/web_a11y.py` + `axe_rules.json` (axe-core 4.14.1, MPL-2.0): 60 rules evaluated statically, 45 layout/dynamic rules reported as `incomplete` with explicit reason; Lighthouse weights for standalone 0–100 score |
+| Optional real axe browser mode | Prefer running real axe rules where a browser exists | Vendored `axe.min.js` + licenses; `MELEE_A11Y_BROWSER=1` runs offline Playwright audit (`mode=browser`, `engine=axe-core-browser`); any unavailability degrades to static with `browser-runtime-unavailable` |
+| Impact penalties + details | Rule IDs must explain and reproduce scores | `evaluate_submission()` returns compact `accessibilityAudit` with violationIds/impacts/help/count/passes/incompleteCount; penalties critical 2.4 / serious 1.4 / moderate 0.7 / minor 0.3; `score_submission()` contract preserved |
+| Verifiers + UI | Audit must reach results and viewers | Verifiers add `accessibility_audit` check and mode in detail; Web Coding cards/modal show mode, violation count and rule IDs; tests cover 37 rule fixtures, monotonicity, fallback and real browser cross-check |
+
 ### 2.12.0 — 2026-12-30
 
 **Theatre.js-style stage sequences, SMAA anti-aliasing and sequence-driven VFX/lighting (minor).**

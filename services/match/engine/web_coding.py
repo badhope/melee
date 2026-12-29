@@ -13,6 +13,7 @@ from typing import Any
 from bs4 import BeautifulSoup
 
 from .base import AppliedEffect, Game, Move, MoveResult
+from .web_a11y import audit_accessibility, audit_summary
 
 PROMPTS: list[dict[str, Any]] = [
     {
@@ -82,8 +83,18 @@ def _title_of(html: str, fallback: str) -> str:
     return (text or fallback)[:80]
 
 
-def score_submission(html: str, prompt: dict[str, Any]) -> dict[str, int]:
-    """Deterministic 0–10 scores across design, interaction, accessibility and brief fit."""
+def _grade(total: int) -> str:
+    return "S" if total >= 34 else "A" if total >= 28 else "B" if total >= 22 else "C"
+
+
+def evaluate_submission(html: str, prompt: dict[str, Any], *, a11y_mode: str | None = None) -> dict[str, Any]:
+    """Score one submission with deterministic heuristics + objective a11y audit.
+
+    Design / interaction / brief stay heuristic and deterministic. Accessibility
+    starts from the legacy 0–10 structural heuristic and subtracts impact-weighted
+    axe-core rule penalties (critical 2.4 / serious 1.4 / moderate 0.7 / minor 0.3);
+    the audit summary records mode, rule IDs, passes and explicit degradation.
+    """
     text = html.lower()
     soup = BeautifulSoup(html, "html.parser")
     design = 0
@@ -109,16 +120,19 @@ def score_submission(html: str, prompt: dict[str, Any]) -> dict[str, int]:
     interaction += 1 if ("aria-pressed" in text or "aria-live" in text or "data-theme" in text) else 0
     interaction = min(10, interaction)
 
-    accessibility = 0
-    accessibility += 2 if "name=\"viewport\"" in text or "name='viewport'" in text else 0
-    accessibility += 1 if "<html" in text and "lang=" in text else 0
-    accessibility += 2 if ("<main" in text and ("<header" in text or "<nav" in text)) else 0
-    accessibility += 1 if ("aria-" in text or 'role="' in text or "alt=" in text) else 0
-    accessibility += 1 if "<label" in text else 0
-    accessibility += 1 if "type=\"button\"" in text or "type='button'" in text or "<button" in text else 0
-    accessibility += 1 if ("focus-visible" in text or ":focus" in text) else 0
-    accessibility += 1 if "<footer" in text or "<address" in text else 0
-    accessibility = min(10, accessibility)
+    heuristic_a11y = 0
+    heuristic_a11y += 2 if "name=\"viewport\"" in text or "name='viewport'" in text else 0
+    heuristic_a11y += 1 if "<html" in text and "lang=" in text else 0
+    heuristic_a11y += 2 if ("<main" in text and ("<header" in text or "<nav" in text)) else 0
+    heuristic_a11y += 1 if ("aria-" in text or 'role="' in text or "alt=" in text) else 0
+    heuristic_a11y += 1 if "<label" in text else 0
+    heuristic_a11y += 1 if "type=\"button\"" in text or "type='button'" in text or "<button" in text else 0
+    heuristic_a11y += 1 if ("focus-visible" in text or ":focus" in text) else 0
+    heuristic_a11y += 1 if "<footer" in text or "<address" in text else 0
+    heuristic_a11y = min(10, heuristic_a11y)
+
+    audit = audit_accessibility(html, mode=a11y_mode)
+    accessibility = max(0, min(10, int(round(heuristic_a11y - float(audit.get("penalty") or 0.0)))))
 
     keywords = [str(item).lower() for item in prompt.get("keywords") or []]
     hits = sum(1 for word in keywords if word and word in text)
@@ -130,7 +144,21 @@ def score_submission(html: str, prompt: dict[str, Any]) -> dict[str, int]:
     brief += 1 if 2600 <= len(html) <= 28000 else 0
     brief = min(10, brief)
 
-    return {"design": design, "interaction": interaction, "accessibility": accessibility, "brief": brief}
+    scores = {"design": design, "interaction": interaction, "accessibility": accessibility, "brief": brief}
+    total = sum(scores.values())
+    return {
+        "scores": scores,
+        "heuristics": {"accessibility": heuristic_a11y},
+        "accessibilityAudit": audit_summary(audit),
+        "fullAudit": audit,
+        "total": total,
+        "grade": _grade(total),
+    }
+
+
+def score_submission(html: str, prompt: dict[str, Any], *, a11y_mode: str | None = None) -> dict[str, int]:
+    """Deterministic 0–10 scores across design, interaction, accessibility and brief fit."""
+    return evaluate_submission(html, prompt, a11y_mode=a11y_mode)["scores"]
 
 
 class WebCoding(Game):
@@ -224,8 +252,9 @@ class WebCoding(Game):
         if "<html" not in low and "<body" not in low:
             return MoveResult(legal=False, reason="需要提交完整的 HTML 文档（包含 html/body）", retryable=True)
         prompt = state["prompt"]
-        scores = score_submission(html, prompt)
-        total = sum(scores.values())
+        evaluated = evaluate_submission(html, prompt)
+        scores = evaluated["scores"]
+        total = evaluated["total"]
         title = _title_of(html, f"{player} · {prompt['title']}")
         next_state = {
             **state,
@@ -238,7 +267,8 @@ class WebCoding(Game):
                     "bytes": len(html.encode("utf-8")),
                     "scores": scores,
                     "total": total,
-                    "grade": "S" if total >= 34 else "A" if total >= 28 else "B" if total >= 22 else "C",
+                    "grade": evaluated["grade"],
+                    "accessibilityAudit": evaluated["accessibilityAudit"],
                     "variant": (int(state["seed"]) + list(state["players"]).index(player)) % 3,
                 },
             },
@@ -260,6 +290,8 @@ class WebCoding(Game):
                 "total": total,
                 "grade": next_state["submissions"][player]["grade"],
                 "scores": scores,
+                "accessibilityMode": evaluated["accessibilityAudit"]["mode"],
+                "accessibilityViolations": evaluated["accessibilityAudit"]["violationIds"],
             },
         )
         return MoveResult(

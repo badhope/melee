@@ -352,20 +352,28 @@ def _verify_json_action_items(task: EvaluationTask, output: str) -> Verification
 
 
 def _verify_web_html(task: EvaluationTask, output: str) -> Verification:
-    from ..engine.web_coding import score_submission
+    from ..engine.web_coding import evaluate_submission
 
     html = extract_html(output)
     if len(html) < 200 or "<html" not in html.lower():
         return Verification(0.0, False, "没有找到完整的 HTML 文档", [_check("html", False, "输出过短或缺少 <html>")])
-    scores = score_submission(html, task.verifier["prompt"])
-    total = sum(int(value) for value in scores.values())
+    evaluated = evaluate_submission(html, task.verifier["prompt"])
+    scores = evaluated["scores"]
+    audit = evaluated["accessibilityAudit"]
+    total = int(evaluated["total"])
     score = round(total / 40.0, 4)
     passed = total >= 24
     checks = [
         _check(dimension, int(value) >= 6, f"{value}/10")
         for dimension, value in scores.items()
     ]
-    return Verification(score, passed, f"{total}/40（{'达到' if passed else '未达到'} 24 分合格线）", checks)
+    checks.append(_check(
+        "accessibility_audit",
+        not audit["violations"],
+        f"mode={audit['mode']} engine={audit['engine']} 违规 {len(audit['violations'])} 条"
+        + (f"：{', '.join(audit['violationIds'])}" if audit["violationIds"] else ""),
+    ))
+    return Verification(score, passed, f"{total}/40（{'达到' if passed else '未达到'} 24 分合格线；a11y 审计 {audit['mode']}）", checks)
 
 
 def _answer_block(output: str) -> str:
@@ -544,14 +552,16 @@ def _verify_json_close(task: EvaluationTask, output: str) -> Verification:
 
 
 def _verify_web_html_spec(task: EvaluationTask, output: str) -> Verification:
-    from ..engine.web_coding import score_submission
+    from ..engine.web_coding import evaluate_submission
 
     html = extract_html(output)
     checks: list[dict[str, Any]] = []
     if len(html) < 200 or "<html" not in html.lower():
         return Verification(0.0, False, "没有找到完整的 HTML 文档", [_check("html", False, "输出过短或缺少 <html>")])
-    scores = score_submission(html, task.verifier["prompt"])
-    total = sum(int(value) for value in scores.values())
+    evaluated = evaluate_submission(html, task.verifier["prompt"])
+    scores = evaluated["scores"]
+    audit = evaluated["accessibilityAudit"]
+    total = int(evaluated["total"])
     min_total = int(task.verifier.get("minScore", 32))
     min_dim = int(task.verifier.get("minDimension", 7))
     dims_ok = True
@@ -559,6 +569,12 @@ def _verify_web_html_spec(task: EvaluationTask, output: str) -> Verification:
         ok = int(value) >= min_dim
         dims_ok = dims_ok and ok
         checks.append(_check(dimension, ok, f"{value}/10（门槛 ≥{min_dim}）"))
+    checks.append(_check(
+        "accessibility_audit",
+        not audit["violations"],
+        f"mode={audit['mode']} engine={audit['engine']} 违规 {len(audit['violations'])} 条"
+        + (f"：{', '.join(audit['violationIds'])}" if audit["violationIds"] else ""),
+    ))
     gates_ok = True
     for index, pattern in enumerate(task.verifier.get("requiredPatterns") or [], start=1):
         ok = re.search(pattern, html, re.IGNORECASE | re.DOTALL) is not None
@@ -572,7 +588,7 @@ def _verify_web_html_spec(task: EvaluationTask, output: str) -> Verification:
     passed = total >= min_total and dims_ok and gates_ok
     # 硬性结构门禁不通过时不得保留分数，否则会绕过门禁污染榜单均分。
     score = round(total / 40.0, 4) if gates_ok else 0.0
-    detail = f"{total}/40（合格线 ≥{min_total}；四维门槛 ≥{min_dim}；结构门禁{'通过' if gates_ok else '未通过，得分记 0'}）"
+    detail = f"{total}/40（合格线 ≥{min_total}；四维门槛 ≥{min_dim}；结构门禁{'通过' if gates_ok else '未通过，得分记 0'}；a11y 审计 {audit['mode']}/{audit['engine']}）"
     return Verification(score, passed, detail, checks)
 
 

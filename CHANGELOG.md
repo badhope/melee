@@ -4,6 +4,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 The full history, including the early 0.x builds, lives in the [Chinese archive](docs/zh-CN/CHANGELOG.md). This file keeps the releases a reader is most likely to care about.
 
+## [2.13.0] — 2026-12-30
+
+### Added — axe-core-catalog objective accessibility scoring for Web Coding
+
+- **Server-side audit engine (`engine/web_a11y.py`):** ships a 105-rule axe-core 4.14.1 catalog (`axe_rules.json`, MPL-2.0 metadata adapted, NOTICE updated). The default `melee-static-axe` engine executes **60 static rules** across text alternatives, names/labels, landmarks, headings, lists, tables, ARIA validity, focus/interactive structure and more; the 45 layout/dynamic rules (e.g. `color-contrast`, `target-size`) are reported as `incomplete` with `reason=static-runtime-cannot-verify` instead of being silently ignored. Impact weights follow Lighthouse (critical 10 / serious 7 / moderate 3 / minor 1) for the standalone 0–100 `score`.
+- **Optional real axe-core browser mode:** vendored `vendor/axe-core/axe.min.js` + LICENSE + LICENSE-3RD-PARTY.txt (MPL-2.0); `MELEE_A11Y_BROWSER=1` runs submitted HTML offline through Playwright + vendored axe-core (all network requests aborted, JS allowed, no navigation) and returns `mode=browser`, `engine=axe-core-browser`. Any missing runtime/browser/timeout degrades explicitly to static with `reason=browser-runtime-unavailable` and `degraded=true`.
+- **Scoring + API details:** new `evaluate_submission()` returns the four scores, heuristic baseline, compact `accessibilityAudit` (engine, mode, degraded reason, score, penalty, violationIds, violationsByImpact, violations with id/impact/help/count, passes, incompleteCount, inapplicable) and grade. Accessibility = legacy 0–10 heuristic minus rule-level penalties (critical 2.4 / serious 1.4 / moderate 0.7 / minor 0.3); `score_submission()` keeps its `dict[str,int]` contract. `WebCoding.apply` stores `accessibilityAudit` on submissions and exposes `accessibilityMode` / `accessibilityViolations` in the `web.submit` effect payload.
+- **Verifiers + UI:** `_verify_web_html` and `_verify_web_html_spec` add an `accessibility_audit` check and include mode/engine in their detail; hard structure gates still zero the score. Web Coding cards and inspect modal show `A11y {mode} · {count} violations` plus rule IDs (zh/en i18n keys added).
+- **Tests / verification:** new `services/match/tests/test_web_a11y.py` (8 tests: catalog/static coverage 60 vs 45, 37 rule fixtures incl. all four impact levels, monotonic/rule-flat penalties, `evaluate_submission` details, `WebCoding.apply`, verifier check, explicit fallback, real axe browser cross-check on Playwright/Chromium hosts). Browser-verified `webcoding.html`: cards show `可访问性审计 static · 1 项违规`, modal shows `heading-order`, zero console/page errors. Built-in scripted HTML scores 37/40 (static: `heading-order`); evaluation `SAMPLE_HTML` stays 37/40 with zero static violations; real axe browser cross-check flags `heading-order` on scripted HTML and `color-contrast` on SAMPLE_HTML (deferred in static mode). Full gates green; no Windows binary rebuilt.
+
 ## [2.12.0] — 2026-12-30
 
 ### Added — Theatre.js-style stage sequences, SMAA anti-aliasing and sequence-driven VFX/lighting

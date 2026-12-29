@@ -4,6 +4,16 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [2.13.0] — 2026-12-30
+
+### 新增 — Web Coding 的 axe-core 规则目录客观可访问性评分
+
+- **服务端审计引擎（`engine/web_a11y.py`）**：内置 axe-core 4.14.1 的 105 条规则目录（`axe_rules.json`，MPL-2.0 元数据改编，NOTICE 已登记）。默认 `melee-static-axe` 引擎可静态执行 **60 条规则**，覆盖文本替代、名称/标签、地标、标题、列表、表格、ARIA 合法性、焦点/交互结构等；另 45 条依赖布局/动态 DOM 的规则（如 `color-contrast`、`target-size`）明确记为 `incomplete`（`reason=static-runtime-cannot-verify`），不再静默忽略。独立 0–100 `score` 采用 Lighthouse 影响权重（critical 10 / serious 7 / moderate 3 / minor 1）。
+- **可选真实 axe-core 浏览器模式**：vendor `vendor/axe-core/axe.min.js` + LICENSE + LICENSE-3RD-PARTY.txt（MPL-2.0）；设置 `MELEE_A11Y_BROWSER=1` 后，经 Playwright + vendored axe-core 离线渲染提交 HTML（拦截全部网络请求、不导航）返回 `mode=browser`、`engine=axe-core-browser`。缺少运行时/浏览器或超时时明确降级为静态并标注 `reason=browser-runtime-unavailable`、`degraded=true`。
+- **评分与接口细节**：新增 `evaluate_submission()` 返回四维分数、启发式基线、紧凑 `accessibilityAudit`（engine、mode、降级原因、score、penalty、violationIds、violationsByImpact、违规 id/impact/help/count、passes、incompleteCount、inapplicable）与评级。可访问性 = 旧 0–10 启发式减去规则级扣分（critical 2.4 / serious 1.4 / moderate 0.7 / minor 0.3）；`score_submission()` 保持 `dict[str,int]` 契约。`WebCoding.apply` 在提交里保存 `accessibilityAudit`，并在 `web.submit` effect 负载中暴露 `accessibilityMode` / `accessibilityViolations`。
+- **验证器与界面**：`_verify_web_html` 与 `_verify_web_html_spec` 增加 `accessibility_audit` 检查项，详情带模式/引擎；结构门禁不过仍记 0 分。Web Coding 卡片与查看弹窗显示 `可访问性审计 static · 1 项违规` 及规则 ID（中英 i18n 已加）。
+- **测试/实测**：新增 `services/match/tests/test_web_a11y.py`（8 项：规则目录/60 静态+45 待复核覆盖、跨四级 impact 的 37 条规则夹具、单调与规则级平扣分、`evaluate_submission` 详情、`WebCoding.apply`、验证器检查、显式降级、Playwright/Chromium 主机上的真实 axe 浏览器对照）。浏览器实测 `webcoding.html`：卡片显示 `可访问性审计 static · 1 项违规`，弹窗显示 `heading-order`，零控制台/页面报错。内置脚本 HTML 得 37/40（静态违规 `heading-order`）；评测 `SAMPLE_HTML` 维持 37/40 且静态零违规；真实 axe 浏览器对照在脚本 HTML 上报 `heading-order`、在 SAMPLE_HTML 上报 `color-contrast`（静态模式明确待复核）。全量门禁通过；未重打 Windows 二进制。
+
 ## [2.12.0] — 2026-12-30
 
 ### 新增 — Theatre.js 式舞台导演序列、SMAA 抗锯齿与序列驱动的 VFX/灯光

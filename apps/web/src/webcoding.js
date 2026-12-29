@@ -217,8 +217,11 @@ function render() {
     } else {
       frame.innerHTML = `<div class="wcWaiting"><i aria-hidden="true"></i><span>${active ? t('wc.coding') : t('wc.queued')}</span></div>`
     }
+    const auditBrief = item && item.accessibilityAudit
+      ? ` · ${t('wc.a11yAudit', { mode: item.accessibilityAudit.mode || 'static', count: (item.accessibilityAudit.violationIds || []).length })}`
+      : ''
     const meta = item
-      ? `${(item.bytes / 1024).toFixed(1)} KB · ${item.title}`
+      ? `${(item.bytes / 1024).toFixed(1)} KB · ${item.title}${auditBrief}`
       : active
         ? t('wc.liveWriting')
         : t('wc.queued')
@@ -236,11 +239,20 @@ function render() {
   }
 }
 
+function a11yAuditText(item) {
+  const audit = item?.accessibilityAudit
+  if (!audit) return ''
+  const ids = Array.isArray(audit.violationIds) ? audit.violationIds : []
+  const base = t('wc.a11yAudit', { mode: audit.mode || 'static', count: ids.length })
+  return ids.length ? `${base} · ${ids.join(', ')}` : base
+}
+
 function openModal(player) {
   const item = submissions().find((row) => row.player === player)
   if (!item) return
+  const auditText = a11yAuditText(item)
   el('wcModalTitle').textContent = `${player} · ${item.title}`
-  el('wcModalMeta').textContent = `${item.total}/40 · ${t('wc.grade', { grade: item.grade || '—' })} · ${(item.bytes / 1024).toFixed(1)} KB`
+  el('wcModalMeta').textContent = `${item.total}/40 · ${t('wc.grade', { grade: item.grade || '—' })} · ${(item.bytes / 1024).toFixed(1)} KB${auditText ? ` · ${auditText}` : ''}`
   el('wcModalFrame').src = previewSrc(player)
   el('wcModalLink').href = previewSrc(player)
   el('wcModal').hidden = false

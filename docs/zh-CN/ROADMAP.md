@@ -159,6 +159,17 @@
 
 ## 已发布
 
+### 2.13.0 — 2026-12-30
+
+**Web Coding 的 axe-core 规则目录客观可访问性评分（minor）。**
+
+| 项 | 原因 | 验收 |
+|---|---|---|
+| 105 条规则目录 + 静态引擎 | 可访问性维度原本是关键词启发式 | `engine/web_a11y.py` + `axe_rules.json`（axe-core 4.14.1，MPL-2.0）：60 条规则静态执行，45 条布局/动态规则明确记为 `incomplete`；独立 0–100 分用 Lighthouse 权重 |
+| 可选真实 axe 浏览器模式 | 有浏览器时优先跑真实规则 | vendor `axe.min.js` 与许可证；`MELEE_A11Y_BROWSER=1` 离线 Playwright 审计（`mode=browser`、`engine=axe-core-browser`）；不可用明确降级静态并标 `browser-runtime-unavailable` |
+| impact 扣分 + 详情 | 需返回违规规则 ID 便于解释复现 | `evaluate_submission()` 返回紧凑 `accessibilityAudit`（violationIds/impact/help/count/passes/incompleteCount）；扣分 critical 2.4 / serious 1.4 / moderate 0.7 / minor 0.3；保持 `score_submission()` 契约 |
+| 验证器 + 前端 | 审计要进入成绩与页面 | 验证器加 `accessibility_audit` 检查并带模式；Web Coding 卡片/弹窗显示模式、违规数与规则 ID；测试覆盖 37 条规则夹具、单调性、降级与真实浏览器对照 |
+
 ### 2.12.0 — 2026-12-30
 
 **Theatre.js 式舞台导演序列、SMAA 抗锯齿与序列驱动的 VFX/灯光（minor）。**

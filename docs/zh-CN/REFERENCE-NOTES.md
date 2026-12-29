@@ -104,3 +104,8 @@
 - **pmndrs/postprocessing 评估**：6.39.6 构建 `build/index.js` 635KB raw / 约 158KB gzip（zlib）。完整引入会放大解析与首屏成本；本轮采用官方 Three r187 `SMAAPass` + `SMAAShader`（MIT，约 65KB raw）补 medium 档抗锯齿，Bloom/调色沿用现有自定义 Pass；`VFX.setIntensity` 为后续效果链留好统一入口。若以后要上 DOF/SSAO 再按需评估整包。
 - **SMAA**：`SMAAPass` 在 `medium`（msaa=0、smaa=true）启用，`high`(2x)/`ultra`(4x) 保持 MSAA，`low` 直出；`data-smaa` 与 `__arena3dDebug.quality.smaa` 暴露。
 - **测试**：`apps/web/test/arena3d-sequence.test.mjs`（4 项）、`services/match/tests/test_arena_stage_sequence.py`（5 项）；浏览器实测 Coup 终局 medium/high/ultra 的 `intro`+`winner` 序列与 SMAA 开关，零控制台/页面报错。
+
+## 5. v2.13.0 采用记录（2026-12-30）
+- **axe-core 4.14.1 → `engine/web_a11y.py` + `axe_rules.json`**：从参考仓 `lib/rules/*.json` 提取 105 条规则目录（id / impact / help / tags，MPL-2.0 元数据改编并登记 NOTICE），不复制其 JS 规则实现；用 BeautifulSoup 自写静态检查执行 60 条规则，其余 45 条按 axe 的「待人工复核」语义明确标记 `incomplete`。扣分权重对齐 Lighthouse（critical 10 / serious 7 / moderate 3 / minor 1 归一到 0–100；写入 0–10 可访问性维度时扣 critical 2.4 / serious 1.4 / moderate 0.7 / minor 0.3）。
+- **真实 axe 浏览器模式**：vendor `axe.min.js` + `LICENSE` + `LICENSE-3RD-PARTY.txt`（MPL-2.0）；`MELEE_A11Y_BROWSER=1` 时经 Playwright 离线渲染并注入 vendored axe 运行全量规则，失败/缺运行时自动降级静态并标注 `browser-runtime-unavailable`。实测对照：脚本样例静态与真实 axe 都只报 `heading-order`；评测 SAMPLE_HTML 真实 axe 报 9 处 `color-contrast`（静态模式按待复核处理，评分保持 37/40 不因无法测布局而误扣）。
+- **测试**：`services/match/tests/test_web_a11y.py`（8 项），覆盖 60/45 规则覆盖、37 条规则夹具、四级 impact 扣分、单调性、`evaluate_submission`/`WebCoding.apply`/验证器与真实浏览器对照。
