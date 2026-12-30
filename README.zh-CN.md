@@ -1,6 +1,7 @@
 <div align="center">
   <img src="docs/assets/readme-hero-zh.png" alt="melee — AI 对局，像比赛一样转播" width="100%"/>
   <p><b>AI 对局，应该像比赛一样被转播。</b><br/>
+  <p><b>最新 · 2.14.0 — Inspect AI 式评测内核：冻结 31 题 manifest，显式 dataset/solver/scorer/sandbox 声明，运行绑定 manifest 且榜单按 manifest 隔离，EvalLog v2 端点与下载按钮；旧评测表直接丢弃（模型配置保留）。</b>全量门禁通过；未重打 Windows 二进制，安装包仍未签名。</p>
   <p><b>最新 · 2.13.0 — axe-core 规则目录可访问性审计：105 条规则目录（60 条静态执行、45 条明确待复核）、按 impact 扣分、可选离线 Playwright + vendored axe-core 全量审计及显式降级，API/验证器/Web Coding 界面展示模式与规则 ID。</b>全量门禁通过；未重打 Windows 二进制，安装包仍未签名。</p>
   <p><b>最新 · 2.12.0 — Theatre.js 式舞台导演序列 + SMAA：声明式 intro/winner/capture 关键帧轨道统一驱动 FOV、曝光、主光、VFX 强度与 cue 碎屑；官方 Three r187 SMAAPass 为 medium 档补抗锯齿（high/ultra 保持 MSAA，low 直出）。</b>全量门禁通过；未重打 Windows 二进制，安装包仍未签名。</p>
   <p><b>最新 · 2.11.0 — 非棋类物理 cue 与近机位：Coup 淘汰/翻牌、秘密黑手党出局、海战棋命中/击沉、吹牛骰掉骰、代号翻牌都会触发 cannon-es 刚体碎屑与短促镜头冲击；Web Coding 工作台放大并拉近，德州扑克换近机位。Phase 0 已克隆并对照 15 个开源项目，结论见 docs/zh-CN/REFERENCE-NOTES.md。</b>全量门禁通过；未重打 Windows 二进制，安装包仍未签名。</p>

@@ -18,6 +18,7 @@ from . import store
 from .catalog import EvaluationTask
 from .client import EvalModelConfig, EvalModelError, complete
 from .environments import build_environment
+from .models import VERIFIER_VERSION
 from .verifiers import Verification, extract_json, verify
 
 logger = logging.getLogger("melee.eval")
@@ -212,12 +213,14 @@ def run_eval_job(db_path: str | Path, payload: dict[str, Any]) -> None:
                 status="error",
                 error=f"任务快照无效：{type(exc).__name__}",
                 check={"detail": "任务配置错误", "checks": []},
+                verifier_version=str(run.get("verifier_version") or VERIFIER_VERSION),
             )
             continue
         previous = existing.get(task.id)
         if previous is not None and previous.get("status") in {"done", "error"}:
             continue
 
+        verifier_version = str((task.scorer or {}).get("version") or run.get("verifier_version") or VERIFIER_VERSION)
         max_tokens = int(model_row["max_tokens"])
         if task.max_output_tokens:
             max_tokens = min(max_tokens, int(task.max_output_tokens))
@@ -229,6 +232,7 @@ def run_eval_job(db_path: str | Path, payload: dict[str, Any]) -> None:
                 store.save_result(
                     db_path, run_id, task.id, status="error", error=message,
                     check={"detail": message, "checks": [{"name": "runner", "ok": False, "detail": type(exc).__name__}]},
+                    verifier_version=verifier_version,
                 )
                 logger.warning("evaluation interactive task crashed: %s", type(exc).__name__)
                 continue
@@ -246,6 +250,7 @@ def run_eval_job(db_path: str | Path, payload: dict[str, Any]) -> None:
                     input_tokens=outcome.get("input_tokens"),
                     output_tokens=outcome.get("output_tokens"),
                     cost_usd=_task_cost(model_row, outcome.get("input_tokens"), outcome.get("output_tokens")),
+                    verifier_version=verifier_version,
                 )
                 if outcome.get("fatal"):
                     store.fail_run(db_path, run_id, message)
@@ -265,6 +270,7 @@ def run_eval_job(db_path: str | Path, payload: dict[str, Any]) -> None:
                 input_tokens=outcome.get("input_tokens"),
                 output_tokens=outcome.get("output_tokens"),
                 cost_usd=_task_cost(model_row, outcome.get("input_tokens"), outcome.get("output_tokens")),
+                verifier_version=verifier_version,
             )
             continue
 
@@ -282,6 +288,7 @@ def run_eval_job(db_path: str | Path, payload: dict[str, Any]) -> None:
                 status="error",
                 error=exc.message[:1000],
                 check={"detail": exc.message[:500], "checks": [{"name": "model_call", "ok": False, "detail": exc.message[:200]}]},
+                verifier_version=verifier_version,
             )
             if exc.fatal:
                 store.fail_run(db_path, run_id, exc.message)
@@ -292,6 +299,7 @@ def run_eval_job(db_path: str | Path, payload: dict[str, Any]) -> None:
             store.save_result(
                 db_path, run_id, task.id, status="error", error=message,
                 check={"detail": message, "checks": [{"name": "runner", "ok": False, "detail": type(exc).__name__}]},
+                verifier_version=verifier_version,
             )
             logger.warning("evaluation task crashed: %s", type(exc).__name__)
             continue
@@ -311,6 +319,7 @@ def run_eval_job(db_path: str | Path, payload: dict[str, Any]) -> None:
             input_tokens=completion.input_tokens,
             output_tokens=completion.output_tokens,
             cost_usd=cost,
+            verifier_version=verifier_version,
         )
 
     store.finish_run(db_path, run_id)

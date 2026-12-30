@@ -1,5 +1,7 @@
 # Status
 
+- v2.14.0 moves the evaluation core to Inspect-AI-style frozen manifests: 31 tasks / 8 tracks with explicit dataset/solver/scorer/sandbox declarations, deterministic manifest hash, manifest-bound runs and manifest-isolated leaderboard, EvalLog v2 at `/eval/runs/{id}/log`, runner-recorded `verifier_version`, UI manifest badge + Download EvalLog; pre-manifest eval tables are dropped on connect (`eval_models` preserved). Full gates green; no Windows binary rebuilt.
+
 - v2.13.0 gives Web Coding objective accessibility scoring: `engine/web_a11y.py` executes 60 rules from the 105-rule axe-core 4.14.1 catalog statically (45 layout rules explicitly `incomplete`), with impact-weighted penalties (critical 2.4 / serious 1.4 / moderate 0.7 / minor 0.3) and optional offline Playwright + vendored axe-core browser mode with explicit fallback; `evaluate_submission()` exposes audit details, verifiers add `accessibility_audit`, and Web Coding cards/modal show mode + rule IDs. Full gates green; no Windows binary rebuilt.
 
 - v2.12.0 adds a Theatre.js-style stage director: pure `arena3d-sequence.js` with intro/winner/capture keyframe tracks, additive track summing and cue bursts drives camera FOV, exposure, key light and VFX intensity through `applyStageState()`; official Three r187 SMAAPass adds anti-aliasing on medium (MSAA off), high/ultra keep MSAA and low stays direct; `arena3d-vfx.js` exposes `setIntensity`. Full gates green; no Windows binary rebuilt.

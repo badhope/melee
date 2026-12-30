@@ -4,6 +4,17 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [2.14.0] — 2026-12-30
+
+### 新增 — Inspect AI 式冻结 manifest、任务契约与 EvalLog 端点
+
+- **冻结清单（`evaluation/manifest.py`）**：一份确定性 manifest 冻结 `eval-v2` 全部 31 道题、8 条赛道、服务端完整任务哈希、scorer/solver/sandbox 版本与全局隔离策略。清单 ID `melee-eval-v2-2026-12-30`，`manifestHash` 为规范化 JSON 的 sha256；任一任务定义变化都会改变其 `taskHash` 与 manifest 哈希。`/eval/manifest` 返回公开清单。
+- **显式任务契约**：每个 `EvaluationTask` 都声明 Inspect 风格的 `dataset / solver / scorer / sandbox`（并进入 `/eval/tasks` 公开序列化）：数据集名/sampleId/版本、solver 的 tool_loop/single_turn + maxTurns + 提示词版本、确定性 scorer 名称/版本/无 LLM 裁判、逐题 sandbox 策略（`network=false`、`hostFilesystem=false`、`readOnlyHost=true` 及按类型超时）。版本常量 `verifier-v1` / `solver-v1` / `sandbox-policy-v1` 位于 `evaluation/models.py`。
+- **绑定 manifest 的运行与榜单隔离**：`eval_runs` 保存 `manifest_id`、`manifest_hash`、完整 `manifest_snapshot`、`verifier_version`、`solver_version`；`eval_results` 保存 `verifier_version`（runner 对每次结果包括错误都会写入）。`/eval/leaderboard` 按 `manifest_hash` 过滤（默认当前；可用 `?manifest=<hash>` 查看其它冻结清单），不同 manifest 永不混榜；非当前 manifest 的运行禁止发布。`/eval/tracks`、`/eval/tasks`、运行详情与榜单响应都带 manifest id/hash/current 标记。
+- **EvalLog 端点（`GET /eval/runs/{run_id}/log`）**：Inspect 风格 JSON，含 `version=2`、`status`（started/success/error）、`eval` 规格（eval_id、模型、配置、manifest 元数据、sandbox）、`plan.steps`（solver/scorer/scorers/sandbox）、`results`、`stats`（耗时 + 模型 token 用量）、`sandbox` 隔离声明与逐题 `samples`（input/output、嵌套 score、checks、usage、`verifierVersion`、`taskHash`、逐题 sandbox）。访问控制与运行详情一致（所有者/管理员/已公开完成），不含 API Key、隐藏验证器规格或标准答案。
+- **不再兼容旧格式**：首次连接会删除旧版 `eval_runs`/`eval_results` 并以新 schema 重建；旧题集运行与 `eval-v1` 兼容路径全部移除（`create_run` 拒绝旧题集版本）。`eval_models`（BYOK 凭据）保留。前端移除旧题集徽章，改为 manifest 徽章、主视觉 manifest 标签、**下载 EvalLog** 按钮与运行列表 manifest 短哈希。
+- **测试/实测**：新增 `test_eval_manifest.py`（4 项：确定性 manifest 与变更敏感性、旧表删除但保留模型、EvalLog 契约/状态映射、API manifest + EvalLog + manifest 隔离榜单）；既有评测测试从旧题集隔离更新为 manifest 隔离并断言 `verifierVersion`；浏览器实测 `eval.html`：主视觉 `Manifest melee-eval-v2-2026-12-30 · 53ae9cb7`，运行徽章含 manifest，下载 EvalLog 得到 `melee-eval-<id>.evallog.json`（`version=2`、`status=success`、3 个 sample），零控制台/页面报错。全量门禁通过；未重打 Windows 二进制。
+
 ## [2.13.0] — 2026-12-30
 
 ### 新增 — Web Coding 的 axe-core 规则目录客观可访问性评分

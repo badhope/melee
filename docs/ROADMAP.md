@@ -159,6 +159,17 @@ These are decisions, not backlog. Re-adding them needs a new rationale.
 
 ## Released
 
+### 2.14.0 — 2026-12-30
+
+**Inspect-AI-style frozen manifest, task contract and EvalLog endpoint (minor).**
+
+| Item | Why | Acceptance |
+|---|---|---|
+| Frozen manifest | Eval tasks/scorers were coupled to code without a comparable suite id | `evaluation/manifest.py`: 31 tasks / 8 tracks / full task hashes / scorer-solver-sandbox versions / global policy; deterministic sha256 `manifestHash`; `/eval/manifest` |
+| Explicit task declaration | Align sample contract with Inspect Dataset/Solver/Scorer/Sandbox | Every task declares `dataset`, `solver`, `scorer`, `sandbox`; public `/eval/tasks` exposes them without leaking hidden verifiers; `verifier-v1` / `solver-v1` / `sandbox-policy-v1` |
+| Manifest-isolated board + clean schema | Runs must only compare within one manifest; legacy format no longer supported | `eval_runs.manifest_hash/manifest_snapshot/verifier_version/solver_version`; leaderboard filters manifest (default current, `?manifest=` view); publish rejects non-current manifest; first connect drops pre-manifest eval tables, keeps `eval_models`; old suite paths removed |
+| EvalLog v2 | Reproducible run log with scores, usage and sandbox statement | `GET /eval/runs/{id}/log` with version/status/eval/plan/results/stats/sandbox/samples; access mirrors run visibility; no keys/hidden answers; runner records `verifier_version` on all results; UI manifest badge + Download EvalLog |
+
 ### 2.13.0 — 2026-12-30
 
 **axe-core-catalog objective accessibility scoring for Web Coding (minor).**

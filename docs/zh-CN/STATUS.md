@@ -1,5 +1,7 @@
 # 项目状态
 
+- v2.14.0 将评测内核升级为 Inspect AI 式冻结 manifest：31 题/8 赛道，显式 dataset/solver/scorer/sandbox 声明、确定性 manifest 哈希、运行绑定 manifest 与 manifest 隔离榜单；新增 `/eval/runs/{id}/log` EvalLog v2、runner 记录 `verifier_version`、前端 manifest 徽章与下载按钮；首次连接直接删除旧评测表（保留 `eval_models`）。全量门禁通过；未重打 Windows 二进制。
+
 - v2.13.0 为 Web Coding 提供 axe-core 规则目录客观可访问性评分：`engine/web_a11y.py` 静态执行 axe-core 4.14.1 105 条规则目录中的 60 条（45 条布局规则明确记为 `incomplete`），按 impact 扣分（critical 2.4 / serious 1.4 / moderate 0.7 / minor 0.3），并提供可选离线 Playwright + vendored axe-core 浏览器模式与显式降级；`evaluate_submission()` 暴露审计详情，验证器新增 `accessibility_audit`，Web Coding 卡片/弹窗展示模式与规则 ID。全量门禁通过；未重打 Windows 二进制。
 
 - v2.12.0 新增 Theatre.js 式舞台导演：纯函数 `arena3d-sequence.js` 的 intro/winner/capture 关键帧轨道、叠加求和与 cue 碎屑驱动相机 FOV、曝光、主光与 VFX 强度（`applyStageState()`）；官方 Three r187 SMAAPass 为 medium（无 MSAA）补抗锯齿，high/ultra 保持 MSAA、low 直出；`arena3d-vfx.js` 暴露 `setIntensity`。全量门禁通过；未重打 Windows 二进制。

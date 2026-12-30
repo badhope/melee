@@ -12,6 +12,8 @@ from pydantic import BaseModel, Field, field_validator
 from ..evaluation import store
 from ..evaluation.catalog import SUITE_VERSION, TRACK_BY_ID, TRACK_ORDER, TRACKS, list_public_tasks, select_tasks
 from ..evaluation.client import EvalModelConfig, EvalModelError, probe
+from ..evaluation.evallog import build_eval_log
+from ..evaluation.manifest import current_manifest, manifest_summary
 from ..outbound import OutboundAddressError, check_base_url
 from ..secrets import cipher_from_env, fingerprint
 from ..worker import enqueue_eval
@@ -107,8 +109,12 @@ async def eval_tracks(request: Request) -> dict[str, Any]:
         }
         for item in TRACKS
     ]
+    manifest = current_manifest()
     return {
         "suiteVersion": SUITE_VERSION,
+        "manifestId": manifest["id"],
+        "manifestHash": manifest["manifestHash"],
+        "manifest": manifest_summary(manifest),
         "quickTasks": sum(min(1, counts.get(tid, 0)) for tid in TRACK_ORDER),
         "fullTasks": len(tasks),
         "taskCount": len(tasks),
@@ -117,14 +123,23 @@ async def eval_tracks(request: Request) -> dict[str, Any]:
     }
 
 
+@router.get("/eval/manifest")
+async def eval_manifest(request: Request) -> dict[str, Any]:
+    guard(request, "read")
+    return current_manifest()
+
+
 @router.get("/eval/tasks")
 async def eval_tasks(request: Request, track: str | None = Query(default=None)) -> dict[str, Any]:
     guard(request, "read")
     if track and track not in TRACK_BY_ID:
         raise HTTPException(status_code=400, detail=f"未知赛道：{track}")
     tasks = list_public_tasks(track=track, seed=0)
+    manifest = current_manifest()
     return {
         "suiteVersion": SUITE_VERSION,
+        "manifestId": manifest["id"],
+        "manifestHash": manifest["manifestHash"],
         "track": track or "all",
         "count": len(tasks),
         "tasks": tasks,
@@ -270,6 +285,22 @@ async def eval_runs_get(run_id: str, request: Request) -> dict[str, Any]:
     return detail
 
 
+@router.get("/eval/runs/{run_id}/log")
+async def eval_runs_log(run_id: str, request: Request) -> dict[str, Any]:
+    principal, _ = guard(request, "read")
+    db_path = db_path_of(request)
+    detail = store.get_run_detail(db_path, run_id)
+    if detail is None:
+        raise HTTPException(status_code=404, detail="评测记录不存在")
+    raw = store.get_run_internal(db_path, run_id)
+    owner = raw["owner"] if raw is not None else ""
+    mine = owner == principal.name or principal.role == "admin"
+    public_visible = bool(detail.get("public")) and detail.get("status") == "completed"
+    if not mine and not public_visible:
+        raise HTTPException(status_code=404, detail="评测记录不存在")
+    return build_eval_log(detail, store.get_run_manifest(db_path, run_id))
+
+
 @router.post("/eval/runs/{run_id}/publish")
 async def eval_runs_publish(run_id: str, request: Request) -> dict[str, Any]:
     principal, _ = guard(request, _WRITE_PROFILES)
@@ -290,6 +321,7 @@ async def eval_leaderboard(
     track: str = Query(default="all"),
     limit: int = Query(default=50, ge=1, le=200),
     sort: str = Query(default="overall"),
+    manifest: str | None = Query(default=None, max_length=128),
 ) -> dict[str, Any]:
     guard(request, "read")
     selected = None if track in {"", "all"} else track
@@ -298,7 +330,13 @@ async def eval_leaderboard(
     order = (sort or "overall").strip().lower()
     if order not in store.LEADERBOARD_SORTS:
         raise HTTPException(status_code=400, detail=f"未知排序：{sort}")
-    board = store.leaderboard(db_path_of(request), track=selected, limit=limit, sort=order)
+    board = store.leaderboard(
+        db_path_of(request),
+        track=selected,
+        limit=limit,
+        sort=order,
+        manifest_hash=manifest.strip() if manifest and manifest.strip() else None,
+    )
     board["tracks"] = [
         {"id": item["id"], "name": item["name"], "nameEn": item["nameEn"], "icon": item["icon"]}
         for item in TRACKS

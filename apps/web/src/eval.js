@@ -1230,8 +1230,8 @@ function renderMyRuns() {
     name.textContent = run.modelName
     const metaLine = document.createElement('small')
     const tracks = (run.tracks || []).map((id) => t(`eval.trackShort.${id}`)).join(' · ')
-    const legacy = run.suiteVersion && meta.suiteVersion && run.suiteVersion !== meta.suiteVersion ? ` · ${run.suiteVersion}` : ''
-    metaLine.textContent = `${tracks || t('eval.taskCount', { n: run.totalTasks })} · ${formatTime(run.createdAt)}${legacy}`
+    const manifestShort = run.manifestHash ? ` · ${String(run.manifestHash).slice(0, 8)}` : ''
+    metaLine.textContent = `${tracks || t('eval.taskCount', { n: run.totalTasks })} · ${formatTime(run.createdAt)}${manifestShort}`
     const pill = document.createElement('span')
     pill.className = `evStatusPill ${run.status}`
     pill.textContent = statusLabel(run.status)
@@ -1301,13 +1301,31 @@ async function refreshBoard() {
   } catch { /* board refresh is best-effort */ }
 }
 
+async function downloadEvalLog(run) {
+  try {
+    const log = await request(`/eval/runs/${encodeURIComponent(run.runId)}/log`)
+    const blob = new Blob([JSON.stringify(log, null, 2)], { type: 'application/json' })
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(blob)
+    link.download = `melee-eval-${run.runId}.evallog.json`
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+    toast(t('eval.logDownloaded'))
+  } catch (error) {
+    toast(t('eval.logErr', { error: errorText(error) }), 'bad')
+  }
+}
+
 function runSignature(run) {
   if (!run) return 'empty'
   const results = Array.isArray(run.results) ? run.results : []
   return JSON.stringify([
     run.runId, run.status, run.completedTasks, run.passedTasks, run.score, run.percent, run.error,
     run.public, run.elapsedMs, run.inputTokens, run.outputTokens, run.costUsd, run.suiteVersion,
-    results.map((item) => [item.taskId, item.status, item.score, item.passed, item.error, item.elapsedMs, item.detail, item.updatedAt]),
+    run.manifestId, run.manifestHash, run.verifierVersion, run.solverVersion,
+    results.map((item) => [item.taskId, item.status, item.score, item.passed, item.error, item.elapsedMs, item.detail, item.verifierVersion, item.updatedAt]),
   ])
 }
 
@@ -1369,8 +1387,11 @@ function renderRun(force = false) {
   if (run.elapsedMs) pills.push(t('eval.elapsedRun', { s: Math.round(run.elapsedMs / 100) / 10 }))
   if (run.inputTokens || run.outputTokens) pills.push(t('eval.tokens', { input: run.inputTokens || 0, output: run.outputTokens || 0 }))
   if (run.costUsd !== null && run.costUsd !== undefined) pills.push(t('eval.costRun', { cost: Number(run.costUsd).toFixed(4) }))
-  if (run.suiteVersion && meta.suiteVersion && run.suiteVersion !== meta.suiteVersion) {
-    pills.push(t('eval.legacySuite', { suite: run.suiteVersion }))
+  if (run.manifestId || run.manifestHash) {
+    pills.push(t('eval.manifestBadge', {
+      id: run.manifestId || '—',
+      hash: String(run.manifestHash || '').slice(0, 8) || '—',
+    }))
   }
   for (const label of pills) {
     const pill = document.createElement('span')
@@ -1406,8 +1427,8 @@ function renderRun(force = false) {
 
   const actions = document.createElement('div')
   actions.className = 'evRunActions'
-  const suiteMatches = !meta.suiteVersion || !run.suiteVersion || run.suiteVersion === meta.suiteVersion
-  if (run.status === 'completed' && !run.public && run.mine && run.owned !== false && canWrite && suiteMatches) {
+  const manifestMatches = !meta.manifestHash || run.manifestHash === meta.manifestHash
+  if (run.status === 'completed' && !run.public && run.mine && run.owned !== false && canWrite && manifestMatches) {
     const publish = document.createElement('button')
     publish.type = 'button'
     publish.className = 'evBtn primary'
@@ -1439,6 +1460,12 @@ function renderRun(force = false) {
     viewBoard.addEventListener('click', () => switchTab('board'))
     actions.appendChild(viewBoard)
   }
+  const logBtn = document.createElement('button')
+  logBtn.type = 'button'
+  logBtn.className = 'evBtn ghost'
+  logBtn.textContent = t('eval.downloadLog')
+  logBtn.addEventListener('click', () => downloadEvalLog(run))
+  actions.appendChild(logBtn)
   if (actions.childElementCount) summary.appendChild(actions)
 
   const results = Array.isArray(run.results) ? run.results : []
@@ -1745,6 +1772,11 @@ async function boot() {
       tracksById: new Map((tracksRes.tracks || []).map((item) => [item.id, item])),
     }
     if (boardTrack !== 'all' && !meta.tracksById.has(boardTrack)) boardTrack = 'all'
+    if (el('evManifestTag')) {
+      el('evManifestTag').textContent = meta.manifestId
+        ? t('eval.manifestBadge', { id: meta.manifestId, hash: String(meta.manifestHash || '').slice(0, 8) })
+        : ''
+    }
     renderTaskGuides()
     if (activeTab === 'tasks') ensureTaskCatalog()
     const boardRes = await request(`/eval/leaderboard${boardQuery()}`)

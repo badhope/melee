@@ -109,3 +109,8 @@
 - **axe-core 4.14.1 → `engine/web_a11y.py` + `axe_rules.json`**：从参考仓 `lib/rules/*.json` 提取 105 条规则目录（id / impact / help / tags，MPL-2.0 元数据改编并登记 NOTICE），不复制其 JS 规则实现；用 BeautifulSoup 自写静态检查执行 60 条规则，其余 45 条按 axe 的「待人工复核」语义明确标记 `incomplete`。扣分权重对齐 Lighthouse（critical 10 / serious 7 / moderate 3 / minor 1 归一到 0–100；写入 0–10 可访问性维度时扣 critical 2.4 / serious 1.4 / moderate 0.7 / minor 0.3）。
 - **真实 axe 浏览器模式**：vendor `axe.min.js` + `LICENSE` + `LICENSE-3RD-PARTY.txt`（MPL-2.0）；`MELEE_A11Y_BROWSER=1` 时经 Playwright 离线渲染并注入 vendored axe 运行全量规则，失败/缺运行时自动降级静态并标注 `browser-runtime-unavailable`。实测对照：脚本样例静态与真实 axe 都只报 `heading-order`；评测 SAMPLE_HTML 真实 axe 报 9 处 `color-contrast`（静态模式按待复核处理，评分保持 37/40 不因无法测布局而误扣）。
 - **测试**：`services/match/tests/test_web_a11y.py`（8 项），覆盖 60/45 规则覆盖、37 条规则夹具、四级 impact 扣分、单调性、`evaluate_submission`/`WebCoding.apply`/验证器与真实浏览器对照。
+
+## 6. v2.14.0 采用记录（2026-12-30）
+- **Inspect AI → `evaluation/manifest.py` / `evallog.py`**：借鉴其 `EvalLog` 字段组织（version / status / eval spec / plan / results / stats / samples）与 `Dataset / Solver / Scorer / Sandbox` 任务契约，新增冻结清单与 EvalLog v2；不引 Python 依赖，不抄日志编辑器/UI。
+- **Terminal-Bench → 冻结任务与验证器版本**：manifest 冻结 31 题完整定义哈希，`eval_results.verifier_version` 逐条记录验证器版本，`sandboxPolicy` 明示无网络、无宿主文件系统、只读 SQLite、HTML 静态评分；旧 `eval-*` schema 直接丢弃、不做旧格式兼容。
+- **测试**：`services/match/tests/test_eval_manifest.py`（4 项）+ 既有评测测试迁移为 manifest 隔离；浏览器实测 `eval.html` manifest 标签/徽章与 EvalLog 下载。

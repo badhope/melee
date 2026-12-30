@@ -620,6 +620,8 @@ def test_eval_api_byok_multi_turn_run_publish_and_leaderboard(tmp_path, monkeypa
             results = {item["taskId"]: item for item in detail["results"]}
             assert all(item["passed"] and item["status"] == "done" for item in results.values())
             assert results["cyber-reverse-vm"]["checks"][0]["name"] == "flag"
+            assert results["cyber-reverse-vm"]["verifierVersion"] == "verifier-v1"
+            assert results["agent-calendar-90min"]["verifierVersion"] == "verifier-v1"
             assert "expected" not in json.dumps(results)
             calendar_result = results["agent-calendar-90min"]
             assert calendar_result["elapsedMs"] > 0 and calendar_result["inputTokens"] > 0 and calendar_result["outputTokens"] > 0
@@ -752,7 +754,10 @@ def test_store_leaderboard_best_per_track_overall_denominator_and_attempts(tmp_p
         "provider": "api.example.com", "model": "alpha-1",
     }
 
-    def run_once(task_ids: list[str], score_by_id: dict[str, float], public: bool = True, suite: str = "eval-v2") -> str:
+    def run_once(
+        task_ids: list[str], score_by_id: dict[str, float], public: bool = True,
+        manifest_snapshot: dict[str, Any] | None = None,
+    ) -> str:
         run = store.create_run(
             db,
             owner="alice",
@@ -761,8 +766,8 @@ def test_store_leaderboard_best_per_track_overall_denominator_and_attempts(tmp_p
             tracks=list(dict.fromkeys(tasks[task_id].track for task_id in task_ids)),
             profile="quick",
             seed=seed,
-            suite_version=suite,
             public=public,
+            manifest_snapshot=manifest_snapshot,
         )
         for task_id in task_ids:
             score = score_by_id[task_id]
@@ -778,11 +783,17 @@ def test_store_leaderboard_best_per_track_overall_denominator_and_attempts(tmp_p
     best_run = run_once(["cyber-reverse-vm", "math-urn-optimal-stop"], {"cyber-reverse-vm": 1.0, "math-urn-optimal-stop": 0.5})
     # Private run must not leak in.
     run_once(["cyber-otp-reuse"], {"cyber-otp-reuse": 1.0}, public=False)
-    # Old suite runs must not leak into the eval-v2 board.
-    old_run = run_once(["cyber-reverse-vm", "math-urn-optimal-stop"], {"cyber-reverse-vm": 1.0, "math-urn-optimal-stop": 1.0}, suite="eval-v1")
+    # Runs from another manifest must not mix into the current manifest board.
+    old_manifest = {"id": "melee-eval-v2-old", "manifestHash": "old-manifest-hash-0001", "tasks": [], "sandboxPolicy": {"network": False}}
+    old_run = run_once(
+        ["cyber-reverse-vm", "math-urn-optimal-stop"],
+        {"cyber-reverse-vm": 1.0, "math-urn-optimal-stop": 1.0},
+        manifest_snapshot=old_manifest,
+    )
 
     board = store.leaderboard(db)
     assert board["suiteVersion"] == "eval-v2" and len(board["entries"]) == 1
+    assert board["manifestHash"] == store.current_manifest()["manifestHash"] and board["manifestCurrent"] is True
     entry = board["entries"][0]
     assert entry["tracksCovered"] == 2 and entry["trackCount"] == 8
     assert entry["tracks"]["cyber"]["score"] == 100.0 and entry["tracks"]["cyber"]["attempts"] == 2
@@ -791,8 +802,11 @@ def test_store_leaderboard_best_per_track_overall_denominator_and_attempts(tmp_p
     cyber = store.leaderboard(db, track="cyber")
     assert cyber["entries"][0]["score"] == 100.0 and cyber["suiteVersion"] == "eval-v2"
     assert store.leaderboard(db, track="agent")["entries"] == []
-    old_board = store.leaderboard(db, suite_version="eval-v1")
-    assert old_board["suiteVersion"] == "eval-v1" and old_board["entries"][0]["tracks"]["cyber"]["runId"] == old_run
+    old_board = store.leaderboard(db, manifest_hash=old_manifest["manifestHash"])
+    assert old_board["manifestHash"] == old_manifest["manifestHash"] and old_board["manifestCurrent"] is False
+    assert old_board["manifestId"] == old_manifest["id"]
+    assert old_board["entries"][0]["tracks"]["cyber"]["runId"] == old_run
+    assert store.leaderboard(db, manifest_hash="unknown-manifest")["entries"] == []
     with pytest.raises(store.EvaluationStoreError):
         store.publish_run(db, "missing", "alice")
     with pytest.raises(store.EvaluationStoreError):
@@ -832,9 +846,14 @@ def test_eval_token_roles_and_owner_isolation(tmp_path, monkeypatch):
         assert run.json()["totalTasks"] == 1 and run.json()["suiteVersion"] == "eval-v2"
         assert client.get(f"/eval/runs/{run_id}", headers=headers("bob-token")).status_code == 404
         assert client.get(f"/eval/runs/{run_id}", headers=headers("view-token")).status_code == 404
+        assert client.get(f"/eval/runs/{run_id}/log", headers=headers("bob-token")).status_code == 404
+        assert client.get(f"/eval/runs/{run_id}/log", headers=headers("view-token")).status_code == 404
         admin_view = client.get(f"/eval/runs/{run_id}", headers=headers("adm-token"))
         assert admin_view.status_code == 200 and admin_view.json()["mine"] is True
         assert admin_view.json()["owned"] is False
+        admin_log = client.get(f"/eval/runs/{run_id}/log", headers=headers("adm-token"))
+        assert admin_log.status_code == 200 and admin_log.json()["eval"]["eval_id"] == run_id
+        assert admin_log.json()["eval"]["metadata"]["manifestHash"] == run.json()["manifestHash"]
         alice_view = client.get(f"/eval/runs/{run_id}", headers=headers("alice-token"))
         assert alice_view.status_code == 200 and alice_view.json()["owned"] is True
         admin_list = client.get("/eval/runs?limit=40", headers=headers("adm-token")).json()
@@ -878,6 +897,7 @@ def test_eval_frontend_static_contract():
         assert marker in js, marker
     assert "aria-pressed" in js
     assert "runSignature" in js and "renderedRunSignature" in js and "applyWriteAccess" in js and "showInitError" in js
+    assert "evManifestTag" in js and "downloadEvalLog" in js and "/log" in js
     assert "grid-auto-flow: column" in css and "repeat(7" not in css
     assert "evTabsBar" in html and 'id="evRoleHint" class="evRoleHint" role="status"' in html
     assert "prefers-reduced-motion" in css and "evProgress" in css
@@ -888,11 +908,13 @@ def test_eval_frontend_static_contract():
     a11y = (root / "scripts/check_a11y.py").read_text(encoding="utf-8")
     assert "eval.html" in a11y
     i18n = (root / "apps/web/src/i18n.js").read_text(encoding="utf-8")
+    assert "legacySuite" not in js and "legacySuite" not in i18n
     for key in ("nav.eval", "eval.title", "eval.modelHint", "eval.overallLabel", "eval.pageTitle"):
         assert i18n.count(f"'{key}'") == 2, key
     assert i18n.count("'eval.boardNote'") == 2 and "eval-v2" in i18n
     for key in (
-        "eval.trackShort.code", "eval.roleWriterHint", "eval.seedInvalid", "eval.legacySuite",
+        "eval.trackShort.code", "eval.roleWriterHint", "eval.seedInvalid", "eval.manifestBadge",
+        "eval.downloadLog", "eval.logErr", "eval.logDownloaded",
         "eval.resultSkipped", "eval.protocolOpenai", "eval.kpiAria", "eval.tabAria",
     ):
         assert i18n.count(f"'{key}'") == 2, key

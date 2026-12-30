@@ -15,6 +15,8 @@ from ..db import connect as db_connect
 from ..db import ensure_schema
 from ..secrets import fingerprint
 from .catalog import SUITE_VERSION, TRACK_BY_ID, TRACK_ORDER
+from .manifest import canonical_json, current_manifest, current_manifest_hash, sha256_text
+from .models import SOLVER_VERSION, VERIFIER_VERSION
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS eval_models (
@@ -49,6 +51,11 @@ CREATE TABLE IF NOT EXISTS eval_runs (
   profile        TEXT NOT NULL,
   seed           INTEGER NOT NULL,
   suite_version  TEXT NOT NULL,
+  manifest_id    TEXT NOT NULL,
+  manifest_hash  TEXT NOT NULL,
+  manifest_snapshot TEXT NOT NULL,
+  verifier_version TEXT NOT NULL DEFAULT '',
+  solver_version TEXT NOT NULL DEFAULT '',
   status         TEXT NOT NULL DEFAULT 'queued',
   total_tasks    INTEGER NOT NULL DEFAULT 0,
   completed_tasks INTEGER NOT NULL DEFAULT 0,
@@ -70,6 +77,7 @@ CREATE TABLE IF NOT EXISTS eval_runs (
 );
 CREATE INDEX IF NOT EXISTS idx_eval_runs_owner ON eval_runs (owner, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_eval_runs_public ON eval_runs (public, status);
+CREATE INDEX IF NOT EXISTS idx_eval_runs_manifest ON eval_runs (manifest_hash, public, status);
 
 CREATE TABLE IF NOT EXISTS eval_results (
   run_id         TEXT NOT NULL,
@@ -88,6 +96,7 @@ CREATE TABLE IF NOT EXISTS eval_results (
   output_tokens  INTEGER,
   cost_usd       REAL,
   error          TEXT,
+  verifier_version TEXT NOT NULL DEFAULT '',
   created_at     TEXT NOT NULL,
   updated_at     TEXT NOT NULL,
   PRIMARY KEY (run_id, task_id)
@@ -120,7 +129,17 @@ def _provider_of(base_url: str) -> str:
 
 def connect_eval(db_path: str | Path) -> sqlite3.Connection:
     conn = db_connect(str(db_path), timeout=15.0, rows=True)
-    ensure_schema(conn, db_path, SCHEMA, "eval")
+    # No legacy compatibility: pre-manifest eval tables are dropped once
+    # (eval_models is preserved, so BYOK model registrations survive).
+    legacy = conn.execute(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'eval_runs'"
+    ).fetchone()
+    if legacy is not None:
+        columns = {str(row[1]) for row in conn.execute("PRAGMA table_info(eval_runs)").fetchall()}
+        if "manifest_hash" not in columns:
+            conn.executescript("DROP TABLE IF EXISTS eval_results; DROP TABLE IF EXISTS eval_runs;")
+            conn.commit()
+    ensure_schema(conn, db_path, SCHEMA, "eval_v2_manifest")
     return conn
 
 
@@ -246,11 +265,24 @@ def create_run(
     tracks: list[str],
     profile: str,
     seed: int,
-    suite_version: str,
+    suite_version: str = SUITE_VERSION,
     public: bool = False,
+    manifest_snapshot: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     if not tasks:
         raise EvaluationStoreError("没有可执行的任务")
+    if suite_version != SUITE_VERSION:
+        raise EvaluationStoreError(f"旧题集（{suite_version}）已停用，只支持当前 {SUITE_VERSION} manifest")
+    if manifest_snapshot is not None:
+        manifest = dict(manifest_snapshot)
+        if not manifest.get("manifestHash"):
+            manifest["manifestHash"] = sha256_text(canonical_json(manifest))
+    else:
+        manifest = current_manifest()
+    manifest_id = str(manifest.get("id") or "custom-manifest")
+    manifest_hash = str(manifest["manifestHash"])
+    manifest_verifier = str(manifest.get("scorerVersion") or VERIFIER_VERSION)
+    manifest_solver = str(manifest.get("solverVersion") or SOLVER_VERSION)
     run_id = _eid("er")
     now = utcnow()
     max_score = sum(float(task.get("points", 1.0)) for task in tasks)
@@ -259,8 +291,9 @@ def create_run(
     try:
         conn.execute(
             "INSERT INTO eval_runs (run_id, owner, model_id, model_key, model_name, provider, provider_model, tracks, "
-            "profile, seed, suite_version, status, total_tasks, max_score, public, snapshot, created_at) "
-            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "profile, seed, suite_version, manifest_id, manifest_hash, manifest_snapshot, verifier_version, solver_version, "
+            "status, total_tasks, max_score, public, snapshot, created_at) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (
                 run_id,
                 owner,
@@ -273,6 +306,11 @@ def create_run(
                 profile,
                 int(seed),
                 suite_version,
+                manifest_id,
+                manifest_hash,
+                json.dumps(manifest, ensure_ascii=False),
+                manifest_verifier,
+                manifest_solver,
                 "queued",
                 len(tasks),
                 max_score,
@@ -283,8 +321,8 @@ def create_run(
         )
         for task in tasks:
             conn.execute(
-                "INSERT INTO eval_results (run_id, task_id, track, title, status, max_score, prompt, created_at, updated_at) "
-                "VALUES (?,?,?,?,?,?,?,?,?)",
+                "INSERT INTO eval_results (run_id, task_id, track, title, status, max_score, prompt, verifier_version, created_at, updated_at) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?)",
                 (
                     run_id,
                     task["id"],
@@ -293,6 +331,7 @@ def create_run(
                     "pending",
                     float(task.get("points", 1.0)),
                     str(task.get("prompt", ""))[:20_000],
+                    manifest_verifier,
                     now,
                     now,
                 ),
@@ -322,6 +361,10 @@ def _run_public(row: sqlite3.Row | dict[str, Any]) -> dict[str, Any]:
         "profile": data["profile"],
         "seed": data["seed"],
         "suiteVersion": data["suite_version"],
+        "manifestId": data.get("manifest_id") or "",
+        "manifestHash": data.get("manifest_hash") or "",
+        "verifierVersion": data.get("verifier_version") or "",
+        "solverVersion": data.get("solver_version") or "",
         "status": data["status"],
         "totalTasks": total,
         "completedTasks": completed,
@@ -366,6 +409,7 @@ def _result_public(row: sqlite3.Row | dict[str, Any]) -> dict[str, Any]:
         "outputTokens": data.get("output_tokens"),
         "costUsd": data.get("cost_usd"),
         "error": data["error"],
+        "verifierVersion": data.get("verifier_version") or "",
         "updatedAt": data["updated_at"],
     }
 
@@ -417,6 +461,17 @@ def get_run_snapshot(db_path: str | Path, run_id: str) -> list[dict[str, Any]]:
     except json.JSONDecodeError:
         return []
     return data if isinstance(data, list) else []
+
+
+def get_run_manifest(db_path: str | Path, run_id: str) -> dict[str, Any]:
+    row = get_run_internal(db_path, run_id)
+    if row is None:
+        return {}
+    try:
+        data = json.loads(row.get("manifest_snapshot") or "{}")
+    except (TypeError, json.JSONDecodeError):
+        return {}
+    return data if isinstance(data, dict) else {}
 
 
 def get_run_detail(db_path: str | Path, run_id: str) -> dict[str, Any] | None:
@@ -483,6 +538,7 @@ def save_result(
     output_tokens: int | None = None,
     cost_usd: float | None = None,
     error: str | None = None,
+    verifier_version: str | None = None,
 ) -> None:
     """Persist one task outcome and atomically refresh run aggregates."""
     conn = connect_eval(db_path)
@@ -490,7 +546,8 @@ def save_result(
         now = utcnow()
         conn.execute(
             "UPDATE eval_results SET status = ?, score = ?, passed = ?, elapsed_ms = ?, output = ?, check_json = ?, "
-            "input_tokens = ?, output_tokens = ?, cost_usd = ?, error = ?, updated_at = ? WHERE run_id = ? AND task_id = ?",
+            "input_tokens = ?, output_tokens = ?, cost_usd = ?, error = ?, verifier_version = ?, updated_at = ? "
+            "WHERE run_id = ? AND task_id = ?",
             (
                 status,
                 round(float(score), 4),
@@ -502,6 +559,7 @@ def save_result(
                 output_tokens,
                 cost_usd,
                 error,
+                verifier_version or VERIFIER_VERSION,
                 now,
                 run_id,
                 task_id,
@@ -575,8 +633,10 @@ def publish_run(db_path: str | Path, run_id: str, owner: str) -> dict[str, Any]:
             raise EvaluationStoreError("评测记录不存在")
         if row["status"] != "completed":
             raise EvaluationStoreError("只有已完成的评测才能发布到榜单")
-        if row["suite_version"] != SUITE_VERSION:
-            raise EvaluationStoreError(f"旧题集（{row['suite_version']}）评测不能发布到当前 {SUITE_VERSION} 榜单，请重新评测")
+        if row["manifest_hash"] != current_manifest_hash():
+            raise EvaluationStoreError(
+                f"旧题集清单（{row['manifest_id']} · {str(row['manifest_hash'])[:12]}）评测不能发布到当前榜单，请重新评测"
+            )
         conn.execute(
             "UPDATE eval_runs SET public = 1, published_at = COALESCE(published_at, ?) WHERE run_id = ?",
             (utcnow(), run_id),
@@ -610,7 +670,7 @@ def leaderboard(
     *,
     track: str | None = None,
     limit: int = 50,
-    suite_version: str | None = None,
+    manifest_hash: str | None = None,
     sort: str = "overall",
 ) -> dict[str, Any]:
     """Aggregate public completed runs of one suite: best score + repeat statistics.
@@ -625,13 +685,14 @@ def leaderboard(
     sort = str(sort or "overall").strip().lower()
     if sort not in LEADERBOARD_SORTS:
         raise ValueError("unknown leaderboard sort: " + sort)
-    suite = str(suite_version or SUITE_VERSION)
+    suite = SUITE_VERSION
+    selected_manifest = str(manifest_hash or current_manifest_hash())
     conn = connect_eval(db_path)
     try:
         rows = conn.execute(
-            "SELECT * FROM eval_runs WHERE public = 1 AND status = 'completed' AND suite_version = ? "
+            "SELECT * FROM eval_runs WHERE public = 1 AND status = 'completed' AND manifest_hash = ? "
             "ORDER BY finished_at ASC, rowid ASC",
-            (suite,),
+            (selected_manifest,),
         ).fetchall()
         runs: dict[str, dict[str, Any]] = {}
         for row in rows:
@@ -784,9 +845,15 @@ def leaderboard(
     entries = entries[:limit]
     for index, entry in enumerate(entries, start=1):
         entry["rank"] = index
+    manifest_id = next((row["manifest_id"] for row in runs.values() if row.get("manifest_id")), "")
+    if not manifest_id and selected_manifest == current_manifest_hash():
+        manifest_id = str(current_manifest().get("id") or "")
     return {
         "track": track or "all",
         "suiteVersion": suite,
+        "manifestId": manifest_id,
+        "manifestHash": selected_manifest,
+        "manifestCurrent": selected_manifest == current_manifest_hash(),
         "sort": sort,
         "trackCount": len(TRACK_ORDER),
         "entries": entries,

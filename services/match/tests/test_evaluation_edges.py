@@ -666,12 +666,15 @@ def test_store_edges_and_corrupt_rows(tmp_path):
     assert detail["tracks"] == [] and detail["results"][0]["checks"] == [] and detail["results"][0]["detail"] == ""
     assert store.get_run_snapshot(db, run_id) == []
 
-    def public_run(task_ids: list[str], scores: dict[str, float], suite: str = "eval-v2") -> str:
+    def public_run(
+        task_ids: list[str], scores: dict[str, float],
+        manifest_snapshot: dict[str, Any] | None = None,
+    ) -> str:
         full = store.create_run(
             db, owner="alice", model=model,
             tasks=[next(t for t in tasks if t.id == tid).snapshot() for tid in task_ids],
             tracks=list(dict.fromkeys(next(t for t in tasks if t.id == tid).track for tid in task_ids)),
-            profile="quick", seed=3, suite_version=suite, public=True,
+            profile="quick", seed=3, public=True, manifest_snapshot=manifest_snapshot,
         )
         for tid in task_ids:
             store.save_result(db, full["runId"], tid, status="done", score=scores[tid], passed=scores[tid] >= 1.0,
@@ -682,7 +685,8 @@ def test_store_edges_and_corrupt_rows(tmp_path):
     public_run(["cyber-reverse-vm"], {"cyber-reverse-vm": 1.0})
     public_run(["cyber-reverse-vm"], {"cyber-reverse-vm": 0.5})
     ghost = public_run(["math-constrained-strings", "code-js-event-loop"], {"math-constrained-strings": 1.0, "code-js-event-loop": 1.0})
-    old = public_run(["cyber-reverse-vm"], {"cyber-reverse-vm": 1.0}, suite="eval-v1")
+    old_manifest = {"id": "melee-eval-v2-old", "manifestHash": "old-manifest-hash-0002", "tasks": [], "sandboxPolicy": {"network": False}}
+    old = public_run(["cyber-reverse-vm"], {"cyber-reverse-vm": 1.0}, manifest_snapshot=old_manifest)
     conn = store.connect_eval(db)
     conn.execute("UPDATE eval_results SET track = 'ghost' WHERE run_id = ? AND task_id = 'code-js-event-loop'", (ghost,))
     conn.commit()
@@ -693,16 +697,23 @@ def test_store_edges_and_corrupt_rows(tmp_path):
     assert board["suiteVersion"] == "eval-v2" and all(v["runId"] != old for v in entry["tracks"].values())
     math_board = store.leaderboard(db, track="math")
     assert math_board["entries"][0]["tracks"]["math"]["total"] == 1
-    old_board = store.leaderboard(db, suite_version="eval-v1")
-    assert old_board["suiteVersion"] == "eval-v1" and old_board["entries"][0]["tracks"]["cyber"]["runId"] == old
+    old_board = store.leaderboard(db, manifest_hash=old_manifest["manifestHash"])
+    assert old_board["manifestHash"] == old_manifest["manifestHash"]
+    assert old_board["entries"][0]["tracks"]["cyber"]["runId"] == old
     old_private = store.create_run(
         db, owner="alice", model=model, tasks=[next(t for t in tasks if t.id == "cyber-reverse-vm").snapshot()],
-        tracks=["cyber"], profile="quick", seed=3, suite_version="eval-v1", public=False,
+        tracks=["cyber"], profile="quick", seed=3, public=False, manifest_snapshot=old_manifest,
     )
     store.finish_run(db, old_private["runId"])
     with pytest.raises(store.EvaluationStoreError) as old_err:
         store.publish_run(db, old_private["runId"], "alice")
-    assert "旧题集" in str(old_err.value)
+    assert "旧题集清单" in str(old_err.value)
+    with pytest.raises(store.EvaluationStoreError) as legacy_err:
+        store.create_run(
+            db, owner="alice", model=model, tasks=[next(t for t in tasks if t.id == "cyber-reverse-vm").snapshot()],
+            tracks=["cyber"], profile="quick", seed=3, suite_version="eval-v1",
+        )
+    assert "旧题集" in str(legacy_err.value)
 
 
 def test_eval_route_edges(tmp_path, monkeypatch):

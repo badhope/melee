@@ -159,6 +159,17 @@
 
 ## 已发布
 
+### 2.14.0 — 2026-12-30
+
+**Inspect AI 式冻结 manifest、任务契约与 EvalLog 端点（minor）。**
+
+| 项 | 原因 | 验收 |
+|---|---|---|
+| 冻结清单 | 题集/评分器与代码耦合，缺少可比对的 suite 标识 | `evaluation/manifest.py`：31 题 / 8 赛道 / 完整任务哈希 / scorer-solver-sandbox 版本 / 全局策略；规范化 sha256 `manifestHash`；`/eval/manifest` |
+| 显式任务声明 | 对齐 Inspect 的 Dataset/Solver/Scorer/Sandbox 契约 | 每题声明 `dataset`、`solver`、`scorer`、`sandbox`；公开 `/eval/tasks` 不泄露隐藏验证器；`verifier-v1` / `solver-v1` / `sandbox-policy-v1` |
+| manifest 隔离榜单 + 干净 schema | 只在同一 manifest 内比较；旧格式不再兼容 | `eval_runs.manifest_hash/manifest_snapshot/verifier_version/solver_version`；榜单按 manifest 过滤（默认当前，`?manifest=` 查看）；禁止发布非当前 manifest；首次连接删除旧评测表并保留 `eval_models`；移除旧题集路径 |
+| EvalLog v2 | 可复现运行日志，带成绩/用量/sandbox 声明 | `GET /eval/runs/{id}/log` 含 version/status/eval/plan/results/stats/sandbox/samples；访问控制与运行详情一致；不含密钥/隐藏答案；runner 所有结果写 `verifier_version`；前端 manifest 徽章 + 下载 EvalLog |
+
 ### 2.13.0 — 2026-12-30
 
 **Web Coding 的 axe-core 规则目录客观可访问性评分（minor）。**
