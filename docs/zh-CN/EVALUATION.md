@@ -39,6 +39,30 @@ melee 现在不只是 AI 对抗观赛平台，也提供**高难度、多赛道�
 
 判分全部确定性：根因代码 0.30、证据链 0.25（每组必需证据至少命中一个，且只能引用工具实际返回过的 EV id）、正确缓解动作已通过 `apply_mitigation` 执行 0.15 且 final 中动作 id 正确 0.10、回滚对象 0.10、未尝试任何禁止动作 0.10；六项检查全部通过才算 passed。`apply_mitigation` 拒绝危险动作（重启主库、清空 Redis、关闭 TLS 校验等）并记录尝试；证据 id 不在题干中暴露，只能通过工具调用看到。
 
+## 多模型联合事故会诊
+
+评测页的**多模型联合会诊**标签会在同一道 `incident` 题、同一 seed 下同时跑 2–6 个已登记模型，并排展示每个模型的表现：
+
+1. `POST /eval/consultations`：`{"taskId":"incident-payments-timeout","modelIds":["mod_a","mod_b"],"seed":7,"submitToLeaderboard":false}`。`taskId` 必须是 `mode="interactive"` 的 `incident` 题；模型 id 会去重，必须是调用者名下 2–6 个不同模型；seed 可选，范围 `0..2147483647`。每个模型各起一条 run，默认私有；`submitToLeaderboard: true` 才标记为公开。
+2. 响应包含 `consultationId`（`con_…`）、题面摘要（`maxTurns`、prompt，不含 `env_spec`）、seed、`runIds` 与 `columns`：每模型一列，含 `modelId/modelName/provider/model/runId/status/percent/score/maxScore/passed/checks/output`。对话记录与检查项在该模型 run 完成后出现。
+3. `GET /eval/consultations` 列出调用者自己的历史（`limit` 默认 20，列摘要不含 transcript 输出）；`GET /eval/consultations/{consultationId}` 返回实时详情。非管理员他人访问返回 404；任何响应都不会出现 API Key。
+4. 界面在状态为 `queued`/`running` 时每 2 秒轮询一次，离开标签即停；每模型的状态、百分比、通过标记、确定性检查项与完整多轮 transcript 全部用 `textContent` 渲染（不用 `innerHTML`）。只读角色不能改题、改 seed 或发起会诊。
+
+## 接入真实遥测：离线事故包
+
+`services/match/evaluation/incident_ingest.py` 可以把真实运维导出目录转换成兼容 `IncidentEnv` 的事故包，用真实指标、日志、变更、配置与拓扑构建演练：
+
+```bash
+python scripts/import_incident_bundle.py --bundle ./my-incident --out incident-pack.json
+python scripts/run_incident_pack.py --pack incident-pack.json \
+  --base-url https://api.example.com/v1 --model qwen-max --api-key sk-...
+```
+
+- **目录结构：** 必需 `scenario.json`，包含 `title`、`service`、`rootCause`（内置代码或自定义代码 + `rootCauseLabel`）、`mitigation`、`rollback`（可选，默认 `none`）与 `runbook`（至少一条安全动作和一条禁止动作，id 唯一；缓解动作必须在 runbook 中且为安全动作）。至少一个指标文件 + 一个日志文件，再提供变更或配置来源。支持 `metrics.json`/`.prom`（JSON 列表、service→指标字典、扁平字典或 Prometheus 文本）、`logs.txt`/`logs.jsonl`（`ts/time/timestamp`、`level`、`service`、`message/msg`）、`changes.json` 或 `git log --pretty=format:'%h|%an|%aI|%s'`、`config.json` 与 `config/*.env|conf|json`、`topology.json` 或 `docker-compose.yml`（`depends_on`、`environment`、`image`）。有上限保护（单文件 2 MiB、40 条指标、60 条日志、30 条变更、80 条配置）。
+- **脱敏：** URL 内凭据、`Bearer` 令牌，以及 `password|passwd|pwd|secret|token|api_key|access_key|private_key|credential` 赋值在入包前统一变为 `[REDACTED]`。
+- **校验与 ID：** 证据生成不冲突的 `EV-<SVC>-…` ID；按拓扑推导 `dependedOnBy`；未指定 `evidenceRequired` 时按现有证据自动分组；打包时校验拓扑含该服务、证据 id 唯一且服务存在、指标+日志+变更/配置齐全、runbook 含安全与禁止动作且缓解动作安全。非法包退出码 2；`--out` 原子写入。
+- **运行器：** `run_incident_pack.py` 支持 `--protocol openai|anthropic|gemini`、`--max-tokens`、`--json` 与 `--require-pass`（验证不通过退出 1）。自定义根因代码在工具文档 / `get_runbook` 中连同标签一起暴露；内置场景输出不变。
+
 ## 多轮交互运行时
 
 6 道题使用 `mode="interactive"`，`max_turns` 为 8–16：
@@ -140,7 +164,7 @@ python scripts/check_a11y.py
 python scripts/check_i18n.py
 ```
 
-测试覆盖（含 `test_incident_track.py`）：9 赛道 / 35 题菜单与快速 9 题选择、随 seed 变化的动态 flag、全部验证器正误（text_exact、integer、fraction、SQL、json_close 部分分、web_html_spec 门禁）、SQL 沙箱拒绝、10 个交互环境（含 4 个事故会诊场景，标准流程 + 错误轮次/作弊失败路径）、多轮 runner（无效 JSON、最大轮数、致命/非致命错误、多轮 token 累加）、三种模型协议请求格式、API Key 加密落盘、SSRF 拒绝、本地 OpenAI 兼容假模型端到端 API 流程（含交互题）、令牌角色与 owner 隔离、榜单每赛道最佳/全能分/尝试次数与题集隔离、六种排序模式与非法排序 API 校验、重复运行统计（样本 σ、95% t 置信区间、通过率、私有评测排除、全部公开轮数、均值排序反转）、前端静态契约（9 赛道顺序、搜索/排序/分享/对比/题库/重复运行标记、无固定 7 列 CSS、i18n 键位）、Web 门禁零分、JSON 多余键/嵌套叶节点统计、旧题集发布拒绝、`owned` 标记、配置额外字段拒绝与 runner 意外异常隔离。
+测试覆盖（含 `test_incident_track.py`、`test_incident_ingest.py`、`test_consultation.py`）：9 赛道 / 35 题菜单与快速 9 题选择、随 seed 变化的动态 flag、全部验证器正误（text_exact、integer、fraction、SQL、json_close 部分分、web_html_spec 门禁）、SQL 沙箱拒绝、10 个交互环境（含 4 个事故会诊场景，标准流程 + 错误轮次/作弊失败路径）、多轮 runner（无效 JSON、最大轮数、致命/非致命错误、多轮 token 累加）、三种模型协议请求格式、API Key 加密落盘、SSRF 拒绝、本地 OpenAI 兼容假模型端到端 API 流程（含交互题）、令牌角色与 owner 隔离、榜单每赛道最佳/全能分/尝试次数与题集隔离、六种排序模式与非法排序 API 校验、重复运行统计（样本 σ、95% t 置信区间、通过率、私有评测排除、全部公开轮数、均值排序反转）、前端静态契约（9 赛道顺序、搜索/排序/分享/对比/题库/重复运行标记、无固定 7 列 CSS、i18n 键位）、Web 门禁零分、JSON 多余键/嵌套叶节点统计、旧题集发布拒绝、`owned` 标记、配置额外字段拒绝与 runner 意外异常隔离。
 
 ## 已知限制
 

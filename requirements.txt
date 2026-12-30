@@ -3,6 +3,8 @@
 fastapi==0.143.3
 uvicorn==0.54.0
 pydantic==2.14.1
+# 真实遥测导入：解析 docker-compose.yml（解析失败时还有内置简化解析回退）
+PyYAML==6.0.3
 sse-starlette==3.5.0
 jsonschema==4.26.0
 # 契约校验热路径：把 schema 编译成 Python 函数，约快 20 倍；

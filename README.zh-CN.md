@@ -1,7 +1,7 @@
 <div align="center">
   <img src="docs/assets/readme-hero-zh.png" alt="melee — AI 对局，像比赛一样转播" width="100%"/>
   <p><b>AI 对局，应该像比赛一样被转播。</b><br/>
-  <p><b>最新 · 2.18.0 — 现实工程赛道落地：eval-v2 新增「生产事故会诊」赛道。4 个确定性值班演练（发布把账本超时改错、报表长事务锁表、热点缓存雪崩、合作方证书过期），模型在受控工具环境里查指标、日志、变更、配置、拓扑与 runbook，最后按根因代码、证据链、已执行的安全缓解动作、回滚对象与变更安全严格判分。eval-v2 现为 9 赛道 / 35 题（快速 9 题），榜单、EvalLog 与双语界面同步接通。</b>全量门禁通过；未重打 Windows 二进制，安装包仍未签名。</p>
+  <p><b>最新 · 2.19.0 — 多模型联合事故会诊与真实遥测事故包。从 4 道「生产事故会诊」演练中选一道，让 2–6 个已登记 BYOK 模型在同题同 seed 下独立作答，在新「多模型联合会诊」标签页并排阅读 transcript、得分与确定性检查项。离线遥测导入器把真实 Prometheus/JSON 指标、文本/jsonl 日志、变更记录、配置与 docker-compose 拓扑脱敏、校验并生成兼容 IncidentEnv 的事故包，配两个 CLI 导入与本地运行。</b>全量门禁通过；未重打 Windows 二进制，安装包仍未签名。</p>
   <p><b>最新 · 2.15.0 — 多人赛制分角色/阵营贡献评分：Secret Mafia / Coup / Codenames 以「操作 60% + 团队胜负 40%」生成 roleStats，洞察/战报加入分角色表现区，首页新增分角色榜，并交付 Werewolf Arena 竞价发言确定性实验模块与报告。</b>全量门禁通过；未重打 Windows 二进制，安装包仍未签名。</p>
   <p><b>最新 · 2.14.0 — Inspect AI 式评测内核：冻结 31 题 manifest，显式 dataset/solver/scorer/sandbox 声明，运行绑定 manifest 且榜单按 manifest 隔离，EvalLog v2 端点与下载按钮；旧评测表直接丢弃（模型配置保留）。</b>全量门禁通过；未重打 Windows 二进制，安装包仍未签名。</p>
   <p><b>最新 · 2.13.0 — axe-core 规则目录可访问性审计：105 条规则目录（60 条静态执行、45 条明确待复核）、按 impact 扣分、可选离线 Playwright + vendored axe-core 全量审计及显式降级，API/验证器/Web Coding 界面展示模式与规则 ID。</b>全量门禁通过；未重打 Windows 二进制，安装包仍未签名。</p>

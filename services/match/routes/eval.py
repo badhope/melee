@@ -10,7 +10,15 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field, field_validator
 
 from ..evaluation import store
-from ..evaluation.catalog import SUITE_VERSION, TRACK_BY_ID, TRACK_ORDER, TRACKS, list_public_tasks, select_tasks
+from ..evaluation.catalog import (
+    SUITE_VERSION,
+    TRACK_BY_ID,
+    TRACK_ORDER,
+    TRACKS,
+    build_all_tasks,
+    list_public_tasks,
+    select_tasks,
+)
 from ..evaluation.client import EvalModelConfig, EvalModelError, probe
 from ..evaluation.evallog import build_eval_log
 from ..evaluation.manifest import current_manifest, manifest_summary
@@ -312,6 +320,86 @@ async def eval_runs_publish(run_id: str, request: Request) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail=str(exc)) from None
     detail["mine"] = True
     detail["owned"] = True
+    return detail
+
+
+class ConsultationIn(BaseModel):
+    taskId: str = Field(min_length=1, max_length=80)
+    modelIds: list[str] = Field(min_length=2, max_length=6)
+    seed: int | None = Field(default=None, ge=0, le=2_147_483_647)
+    submitToLeaderboard: bool = False
+
+
+@router.post("/eval/consultations", status_code=201)
+async def eval_consultations_create(body: ConsultationIn, request: Request) -> dict[str, Any]:
+    """同场事故会诊：用同一道事故题、同一个 seed 同时跑 2–6 个已登记模型。"""
+    principal, _ = guard(request, _WRITE_PROFILES)
+    db_path = db_path_of(request)
+    model_ids = list(dict.fromkeys(body.modelIds))
+    if len(model_ids) < 2:
+        raise HTTPException(status_code=400, detail="联合会诊至少需要选择 2 个不同的模型")
+    task = next((item for item in build_all_tasks(0) if item.id == body.taskId), None)
+    if task is None or task.track != "incident" or task.mode != "interactive":
+        raise HTTPException(status_code=400, detail="联合会诊仅支持「生产事故会诊」赛道的交互题")
+    model_rows = [_owned_model(request, model_id, principal.name) for model_id in model_ids]
+    seed = int(body.seed) if body.seed is not None else secrets.randbelow(1_000_000_000)
+    public_task = {
+        "taskId": task.id, "track": task.track, "title": task.title, "prompt": task.prompt,
+        "category": task.category, "difficulty": task.difficulty, "answerFormat": task.answer_format,
+        "maxTurns": task.max_turns, "tags": list(task.tags or []),
+    }
+    runs_created: list[dict[str, Any]] = []
+    for row in model_rows:
+        run = store.create_run(
+            db_path,
+            owner=principal.name,
+            model=row,
+            tasks=[task.snapshot()],
+            tracks=["incident"],
+            profile="quick",
+            seed=seed,
+            suite_version=SUITE_VERSION,
+            public=bool(body.submitToLeaderboard),
+        )
+        runs_created.append(run)
+    run_ids = [run["runId"] for run in runs_created]
+    models_meta = [
+        {"modelId": row["model_id"], "name": row["name"], "model": row["model"], "provider": row["provider"]}
+        for row in model_rows
+    ]
+    consultation = store.create_consultation(
+        db_path, owner=principal.name, task=public_task, models=models_meta, run_ids=run_ids, seed=seed,
+    )
+    for run_id in run_ids:
+        enqueue_eval(db_path, run_id)
+    detail = store.get_consultation(db_path, consultation["consultationId"])
+    assert detail is not None
+    detail["mine"] = True
+    detail["owned"] = True
+    return detail
+
+
+@router.get("/eval/consultations")
+async def eval_consultations_list(request: Request, limit: int = Query(default=20, ge=1, le=60)) -> dict[str, Any]:
+    principal, _ = guard(request, "read")
+    owner = None if principal.role == "admin" else principal.name
+    items = store.list_consultations(db_path_of(request), owner=owner, limit=limit)
+    for item in items:
+        item["mine"] = True
+        item["owned"] = True if owner is not None else item.get("owner") == principal.name
+    return {"count": len(items), "consultations": items}
+
+
+@router.get("/eval/consultations/{consultation_id}")
+async def eval_consultations_get(consultation_id: str, request: Request) -> dict[str, Any]:
+    principal, _ = guard(request, "read")
+    detail = store.get_consultation(db_path_of(request), consultation_id)
+    if detail is None:
+        raise HTTPException(status_code=404, detail="联合会诊记录不存在")
+    if detail.get("owner") != principal.name and principal.role != "admin":
+        raise HTTPException(status_code=404, detail="联合会诊记录不存在")
+    detail["mine"] = True
+    detail["owned"] = detail.get("owner") == principal.name
     return detail
 
 

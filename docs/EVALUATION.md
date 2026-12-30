@@ -52,6 +52,30 @@ Grading is deterministic and strict: root-cause code (0.30), evidence chain citi
 
 Interactive environments execute **no model-authored code**, make **no network calls** and never touch the real filesystem. The SQL audit tool reuses the read-only SQLite authorizer sandbox.
 
+## Multi-model incident consultation
+
+The eval page's **Joint consult** tab runs one `incident` drill across 2–6 registered models on the same task and seed and shows every model side by side:
+
+1. `POST /eval/consultations` with `{"taskId":"incident-payments-timeout","modelIds":["mod_a","mod_b"],"seed":7,"submitToLeaderboard":false}`. `taskId` must be an `incident` task with `mode="interactive"`; model IDs are de-duplicated, must be 2–6 distinct models owned by the caller, and the optional seed is `0..2147483647`. Each model gets its own run with a private flag by default; `submitToLeaderboard: true` marks those runs public.
+2. The response carries `consultationId` (`con_…`), task summary (`maxTurns`, prompt — never `env_spec`), seed, `runIds`, and `columns`: one per model with `modelId/modelName/provider/model/runId/status/percent/score/maxScore/passed/checks/output`. Transcripts and checks arrive when that model's run finishes.
+3. `GET /eval/consultations` lists the caller's own history (`limit` default 20) with compact columns (no transcript output); `GET /eval/consultations/{consultationId}` returns live detail. Another non-admin owner receives 404. API keys never appear in any response.
+4. The UI polls the active consultation every 2 seconds while its status is `queued` or `running`, stops when it leaves the tab, and renders every model's status, percentage, pass flag, deterministic check chips and full multi-turn transcript in `textContent` (never `innerHTML`). Read-only roles cannot change task, seed or start a consultation.
+
+## Bringing real telemetry: offline incident bundles
+
+`services/match/evaluation/incident_ingest.py` converts an operational export directory into an `IncidentEnv`-compatible pack, so a drill can be built from real Prometheus metrics, incident logs, change lists, configs and service topology:
+
+```bash
+python scripts/import_incident_bundle.py --bundle ./my-incident --out incident-pack.json
+python scripts/run_incident_pack.py --pack incident-pack.json \
+  --base-url https://api.example.com/v1 --model qwen-max --api-key sk-...
+```
+
+- **Expected files:** `scenario.json` is required with `title`, `service`, `rootCause` (built-in code or a custom code plus `rootCauseLabel`), `mitigation`, `rollback` (optional, default `none`) and `runbook` (at least one safe and one forbidden action with unique ids; the mitigation must exist and be safe). At least one metrics file and one logs file are required, plus a changes or configs source. Supported inputs: `metrics.json` / `.prom` (JSON list, service→metrics dict, flat dict, or Prometheus text), `logs.txt` / `logs.jsonl`, `changes.json` or `git log --pretty=format:'%h|%an|%aI|%s'`, `config.json` and `config/*.env|conf|json`, and `topology.json` or `docker-compose.yml` (`depends_on`, `environment`, `image`). Limits bound oversized files (2 MiB, 40 metrics, 60 log lines, 30 changes, 80 config entries).
+- **Redaction:** URL credentials, `Bearer` tokens and assignments of `password|passwd|pwd|secret|token|api_key|access_key|private_key|credential` become `[REDACTED]` before entering the pack.
+- **Validation & IDs:** evidence gets collision-free `EV-<SVC>-…` IDs, `dependedOnBy` is derived from topology, missing `evidenceRequired` groups are auto-generated from what exists, and the pack is validated (topology contains the service, evidence ids are unique and reference known services, metrics + logs + a change/config are present, runbook has safe + forbidden entries and the mitigation is a safe runbook action). Invalid bundles exit 2; `--out` writes atomically.
+- **Runner:** `run_incident_pack.py` supports `--protocol openai|anthropic|gemini`, `--max-tokens`, `--json` and `--require-pass` (exit 1 when verification fails). Custom root-cause codes are exposed to the model through `get_runbook`/tool docs together with their label; built-in scenarios are unchanged.
+
 ## How users run a model
 
 1. Generate a Fernet key and set it on the server:
@@ -141,7 +165,7 @@ python scripts/check_a11y.py
 python scripts/check_i18n.py
 ```
 
-The test suite (plus `test_incident_track.py`) covers: 9-track / 35-task catalogue and quick-9 selection, seed-dependent dynamic flags, every verifier with good and bad answers (text-exact, integer, fraction, SQL, json_close partial credit, web_html_spec gates), SQL sandbox denials, all ten interactive environments including the four incident scenarios (golden scripts plus wrong-turn/cheat failure paths), multi-turn runner loops (invalid JSON, max turns, fatal/non-fatal errors, token summing), model protocol wire formats, encrypted-at-rest keys, SSRF rejection, full API flow against a local OpenAI-compatible fake provider including interactive tasks, token roles & owner isolation, leaderboard best-per-track/overall/attempts + suite isolation, all six sort modes/API validation and repeat statistics (sample σ, 95% t-interval, pass rate, private-run exclusion, all-run count, mean-sort ranking flip), frontend static contracts (9-track order, search/sort/share/compare/tracks-tab/repeat-run markers, no fixed 7-column CSS, i18n keys), web gate zero-scoring, JSON extra-key/nested-leaf counting, legacy publish rejection, `owned` flags, config extra-field rejection and runner unexpected-exception isolation.
+The test suite (plus `test_incident_track.py`, `test_incident_ingest.py`, `test_consultation.py`) covers: 9-track / 35-task catalogue and quick-9 selection, seed-dependent dynamic flags, every verifier with good and bad answers (text-exact, integer, fraction, SQL, json_close partial credit, web_html_spec gates), SQL sandbox denials, all ten interactive environments including the four incident scenarios (golden scripts plus wrong-turn/cheat failure paths), multi-turn runner loops (invalid JSON, max turns, fatal/non-fatal errors, token summing), model protocol wire formats, encrypted-at-rest keys, SSRF rejection, full API flow against a local OpenAI-compatible fake provider including interactive tasks, token roles & owner isolation, leaderboard best-per-track/overall/attempts + suite isolation, all six sort modes/API validation and repeat statistics (sample σ, 95% t-interval, pass rate, private-run exclusion, all-run count, mean-sort ranking flip), frontend static contracts (9-track order, search/sort/share/compare/tracks-tab/repeat-run markers, no fixed 7-column CSS, i18n keys), web gate zero-scoring, JSON extra-key/nested-leaf counting, legacy publish rejection, `owned` flags, config extra-field rejection and runner unexpected-exception isolation.
 
 ## Known limits
 

@@ -899,7 +899,7 @@ def test_eval_frontend_static_contract():
     css = (root / "apps/web/eval.css").read_text(encoding="utf-8")
     for marker in (
         "eval.js", "eval.css", 'id="main"', "skip-link", "aria-live", "evModelForm", "evSuiteProfile", "evTrackPick",
-        "evTabBoard", "evTabStudio", "evTabTracks", "evBoardSearch", "evBoardSort", "evBoardShare",
+        "evTabBoard", "evTabStudio", "evTabConsult", "evTabTracks", "evPanelConsult", "evConsultStart", "evBoardSearch", "evBoardSort", "evBoardShare",
         "evCompareTray", "evCompare", "evCompareRadar", "evPanelTracks", "evTrackGuides", "evTaskList",
         "evRepeat", 'value="mean"', "eval.repeatHint", 'class="evForm three"',
     ):

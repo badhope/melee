@@ -1,5 +1,7 @@
 # 项目状态
 
+- v2.19.0 新增多模型同场事故会诊（2–6 个 BYOK 模型在同一道 `incident` 题、同一 seed 下并排作答，展示 transcript/得分/检查项，运行中 2 秒轮询，默认私有并按 owner 隔离，可选发布榜单），eval 页新增「多模型联合会诊」标签；新增离线遥测事故包导入器（Prometheus/JSON 指标、文本/jsonl 日志、changes、configs、topology/docker-compose.yml，凭据脱敏与校验，`import_incident_bundle.py` + `run_incident_pack.py` 两个 CLI）生成兼容 `IncidentEnv` 的事故包；新增 13 项测试（会诊 4 + 导入 9）。全量门禁通过；未重打 Windows 二进制，安装包仍未签名。
+
 - v2.18.0 在 eval-v2 落地首个现实工程场景：「生产事故会诊」`incident` 赛道含 4 道确定性多轮演练（发布超时配置、报表长事务锁表、热点缓存雪崩、合作方 TLS 证书过期），由 `IncidentEnv` 工具（指标/日志/变更/配置/拓扑/runbook/apply_mitigation）驱动，按根因、已查看证据 id、已执行安全缓解、回滚对象与变更安全六项严格确定性判分；eval-v2 现为 9 赛道 / 35 题（快速 9），manifest 哈希重算，`eval.js`/i18n/`eval.html` 与双语 EVALUATION 文档更新，新增 14 项事故演练测试。全量门禁通过；未重打 Windows 二进制。
 
 - v2.17.0 完成 Benchmark 竞技场全部计划：原 planned 的最后 10 个知名 benchmark 全部落地为原生纯函数确定性引擎——围棋、Dark Hex、议价、联想词、ASCII 画猜、金币协作、Stratego、卡坦岛、外交、阿瓦隆——补齐默认策略、10 份 PromptProfile、双语 `game.*`/阵营标签、演示名单、2D 与通用 3D 矩形棋盘、隐藏信息安全的 `observe()`、23 项规则/边界新测试与完整 269 项跨赛制契约测试；`/benchmarks` 目录零 planned，45 个 live 赛制（未装 TextArena 时 44 个）。全量门禁通过；未重打 Windows 二进制。

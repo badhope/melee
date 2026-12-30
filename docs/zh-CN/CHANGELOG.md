@@ -4,6 +4,15 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [2.19.0] — 2026-12-31
+
+### 新增 — 多模型联合事故会诊与真实遥测事故包
+
+- **多模型同场事故会诊（`eval_consultations`、`/eval/consultations`）：** 从 4 道 `incident` 演练中选一道，勾选 2–6 个已登记 BYOK 模型并可选 seed；每个模型各自一条 run，同题同 seed 独立作答。`POST /eval/consultations` 返回按模型分列的会诊详情；`GET /eval/consultations` 列出本人历史；`GET /eval/consultations/{id}` 返回实时进度、分模型得分/通过标记、确定性检查项与完整多轮 transcript。默认私有（`submitToLeaderboard` 才发布到公开榜单）；非管理员他人访问返回 404，响应绝不包含 API Key。`eval.html` 新增「多模型联合会诊」标签页：选题、勾选模型、seed、进度、并排分列展示状态/百分比/检查项/对话记录、历史列表、排队/运行中每 2 秒轮询、只读角色禁用写入；所有动态文本用 `textContent`（不使用 `innerHTML`）。新增 `test_consultation.py`（4 项）覆盖参数校验、强弱两模型并排、私有/公开榜单、存储缺 run 容错与前端静态契约。
+- **离线遥测事故包导入（`incident_ingest.py`）：** 把真实运维导出转换为确定性 `IncidentEnv` 场景。解析器支持 Prometheus 文本 / JSON 指标、纯文本/jsonl 日志、`changes.json` / `git log`、`config.json` 与 `config/*.env|conf|json`、`topology.json` / `docker-compose.yml`（`depends_on`、`environment`、`image`）。密码/令牌/凭据（password|passwd|pwd|secret|token|api_key|access_key|private_key|credential 赋值、`Bearer`、URL 凭据）在打包前统一脱敏为 `[REDACTED]`。`scenario.json` 提供标题/服务/根因/标签/缓解/回滚/runbook（至少一安全一禁止动作，缓解必须安全）；导入器生成唯一证据 ID、计算 `dependedOnBy`、缺省自动分组、校验后输出兼容 `IncidentEnv` 的任务快照。自定义根因代码在 `IncidentEnv.tool_docs()` 中带标签展示，内置场景输出保持不变。新增 CLI：`scripts/import_incident_bundle.py`（原子写入，非法包退出码 2）与 `scripts/run_incident_pack.py`（对任意 OpenAI/Anthropic/Gemini endpoint 跑包，输出 transcript 与得分，`--require-pass` 失败退出 1）。新增 `test_incident_ingest.py`（9 项）覆盖脱敏、全部分支解析、compose 回退、端到端导入 + 满分求解、校验错误与 CLI 行为。
+- **文档、测试与发布：** `docs/EVALUATION.md` 与中文版补充联合会诊 API/界面与遥测导入说明；`test_architecture.py` 与 `test_evaluation.py` 的路由/前端契约同步；ROADMAP/STATUS/BASELINE/README/CHANGELOG（中英）推进到 2.19.0；收尾计划归档于 `docs/archive/plans/2026-12-31-v2.19-closeout-plan.md`。
+- **外部阻塞（未变，不造假）：** Windows 安装包仍未签名（无受信任代码签名证书）；melee 仍只支持 BYOK 模型（无平台托管模型或供应商担保）。ROADMAP 的明确不做清单不变；本版本不包含 3D 会诊演播舞台。
+
 ## [2.18.0] — 2026-12-30
 
 ### 新增 — eval-v2「生产事故会诊」赛道（现实工程演练）

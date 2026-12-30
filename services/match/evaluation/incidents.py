@@ -471,7 +471,13 @@ class IncidentEnv(BaseEnvironment):
             "\"evidence\":[\"EV-...\"],\"mitigation\":\"<动作id>\",\"rollback\":\"<回滚对象id或none>\","
             "\"summary\":\"一句话结论\"}}}} 或把 answer 写成 JSON 字符串\n"
             f"可用服务：{services}。\n"
-            "标准根因代码：" + ", ".join(f"{code}（{label}）" for code, label in ROOT_CAUSE_CODES.items())
+            "标准根因代码：" + ", ".join(
+                f"{code}（{label}）" for code, label in {
+                    **ROOT_CAUSE_CODES,
+                    **({str(self.spec.get("rootCause")): str(self.spec.get("rootCauseLabel") or "导入场景标准根因代码")}
+                       if self.spec.get("rootCause") and str(self.spec.get("rootCause")) not in ROOT_CAUSE_CODES else {}),
+                }.items()
+            )
         )
 
     def _service_ok(self, service: str) -> bool:

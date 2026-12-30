@@ -102,6 +102,19 @@ CREATE TABLE IF NOT EXISTS eval_results (
   PRIMARY KEY (run_id, task_id)
 );
 CREATE INDEX IF NOT EXISTS idx_eval_results_run_track ON eval_results (run_id, track);
+
+CREATE TABLE IF NOT EXISTS eval_consultations (
+  consultation_id TEXT PRIMARY KEY,
+  owner          TEXT NOT NULL,
+  task_id        TEXT NOT NULL,
+  task_title     TEXT NOT NULL,
+  task_json      TEXT NOT NULL,
+  seed           INTEGER NOT NULL,
+  models_json    TEXT NOT NULL,
+  run_ids_json   TEXT NOT NULL,
+  created_at     TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_eval_consultations_owner ON eval_consultations (owner, created_at DESC);
 """
 
 
@@ -866,3 +879,167 @@ def published_run_for(db_path: str | Path, run_id: str) -> dict[str, Any] | None
     if row is None:
         return None
     return row
+
+# ---------- multi-model incident consultations ----------
+
+
+def _consultation_public(row: sqlite3.Row | dict[str, Any]) -> dict[str, Any]:
+    data = dict(row)
+    try:
+        models = json.loads(data.get("models_json") or "[]")
+    except json.JSONDecodeError:
+        models = []
+    try:
+        run_ids = json.loads(data.get("run_ids_json") or "[]")
+    except json.JSONDecodeError:
+        run_ids = []
+    try:
+        task = json.loads(data.get("task_json") or "{}")
+    except json.JSONDecodeError:
+        task = {}
+    return {
+        "consultationId": data["consultation_id"],
+        "owner": data["owner"],
+        "taskId": data["task_id"],
+        "taskTitle": data["task_title"],
+        "task": task,
+        "seed": int(data["seed"]),
+        "models": models,
+        "runIds": run_ids,
+        "createdAt": data["created_at"],
+    }
+
+
+def _consultation_columns(db_path: str | Path, models: list[dict[str, Any]], run_ids: list[str],
+                          *, include_result: bool) -> list[dict[str, Any]]:
+    columns: list[dict[str, Any]] = []
+    for index, model in enumerate(models):
+        run_id = run_ids[index] if index < len(run_ids) else ""
+        detail = get_run_detail(db_path, run_id) if run_id else None
+        if detail is None:
+            columns.append({
+                "modelId": model.get("modelId", ""), "modelName": model.get("name", ""),
+                "provider": model.get("provider", ""), "model": model.get("model", ""),
+                "runId": run_id, "status": "missing", "percent": 0.0, "score": 0.0,
+                "maxScore": 0.0, "passed": False, "passedTasks": 0, "totalTasks": 0,
+                "error": "评测运行不存在", "elapsedMs": None, "inputTokens": 0, "outputTokens": 0,
+                "result": None,
+            })
+            continue
+        results = detail.get("results") or []
+        result = results[0] if results else None
+        column = {
+            "modelId": model.get("modelId", ""), "modelName": model.get("name", ""),
+            "provider": model.get("provider", ""), "model": model.get("model", ""),
+            "runId": run_id, "status": detail["status"], "percent": detail["percent"],
+            "score": detail["score"], "maxScore": detail["maxScore"],
+            "passed": bool(result and result.get("passed")),
+            "passedTasks": detail["passedTasks"], "totalTasks": detail["totalTasks"],
+            "error": detail.get("error"), "elapsedMs": detail.get("elapsedMs"),
+            "inputTokens": detail.get("inputTokens", 0), "outputTokens": detail.get("outputTokens", 0),
+        }
+        if include_result:
+            column["result"] = result
+        else:
+            column["result"] = {
+                "taskId": result.get("taskId") if result else "", "status": result.get("status") if result else "pending",
+                "score": result.get("score", 0.0) if result else 0.0,
+                "passed": bool(result.get("passed")) if result else False,
+                "error": result.get("error") if result else None,
+            } if result or detail["status"] == "completed" else None
+        columns.append(column)
+    return columns
+
+
+def create_consultation(
+    db_path: str | Path,
+    *,
+    owner: str,
+    task: dict[str, Any],
+    models: list[dict[str, Any]],
+    run_ids: list[str],
+    seed: int,
+) -> dict[str, Any]:
+    consultation_id = _eid("con")
+    now = utcnow()
+    conn = connect_eval(db_path)
+    try:
+        conn.execute(
+            "INSERT INTO eval_consultations (consultation_id, owner, task_id, task_title, task_json, seed, "
+            "models_json, run_ids_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                consultation_id, owner, str(task.get("taskId") or ""), str(task.get("title") or ""),
+                json.dumps(task, ensure_ascii=False, sort_keys=True), int(seed),
+                json.dumps(models, ensure_ascii=False), json.dumps(run_ids), now,
+            ),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return {
+        "consultationId": consultation_id, "owner": owner,
+        "taskId": str(task.get("taskId") or ""), "taskTitle": str(task.get("title") or ""),
+        "task": task, "seed": int(seed), "models": models, "runIds": run_ids, "createdAt": now,
+    }
+
+
+def get_consultation(db_path: str | Path, consultation_id: str, *, include_result: bool = True) -> dict[str, Any] | None:
+    conn = connect_eval(db_path)
+    try:
+        row = conn.execute("SELECT * FROM eval_consultations WHERE consultation_id = ?", (consultation_id,)).fetchone()
+    finally:
+        conn.close()
+    if row is None:
+        return None
+    item = _consultation_public(row)
+    columns = _consultation_columns(db_path, item["models"], item["runIds"], include_result=include_result)
+    item["columns"] = columns
+    statuses = {str(column.get("status") or "") for column in columns}
+    if not statuses or statuses <= {"completed"}:
+        status = "completed"
+    elif "failed" in statuses and statuses <= {"failed", "completed"}:
+        status = "failed"
+    elif "running" in statuses:
+        status = "running"
+    else:
+        status = "queued"
+    # A single failed model does not cancel the others; status stays completed-with-errors unless every model failed.
+    if status == "failed" and any(column.get("status") == "completed" for column in columns):
+        status = "completed"
+    item["status"] = status
+    item["completedModels"] = sum(1 for column in columns if column.get("status") == "completed")
+    item["totalModels"] = len(columns)
+    return item
+
+
+def list_consultations(db_path: str | Path, owner: str | None = None, *, limit: int = 30) -> list[dict[str, Any]]:
+    conn = connect_eval(db_path)
+    try:
+        if owner is None:
+            rows = conn.execute(
+                "SELECT * FROM eval_consultations ORDER BY created_at DESC, rowid DESC LIMIT ?", (limit,)
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT * FROM eval_consultations WHERE owner = ? ORDER BY created_at DESC, rowid DESC LIMIT ?",
+                (owner, limit),
+            ).fetchall()
+    finally:
+        conn.close()
+    items: list[dict[str, Any]] = []
+    for row in rows:
+        item = _consultation_public(row)
+        columns = _consultation_columns(db_path, item["models"], item["runIds"], include_result=False)
+        item["columns"] = columns
+        item["completedModels"] = sum(1 for column in columns if column.get("status") == "completed")
+        item["totalModels"] = len(columns)
+        if columns and all(column.get("status") == "completed" for column in columns):
+            item["status"] = "completed"
+        elif columns and any(column.get("status") == "running" for column in columns):
+            item["status"] = "running"
+        elif columns and all(column.get("status") in {"failed", "completed"} for column in columns):
+            item["status"] = "failed" if any(column.get("status") == "completed" for column in columns) is False else "completed"
+        else:
+            item["status"] = "queued"
+        items.append(item)
+    return items

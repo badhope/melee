@@ -159,6 +159,17 @@ These are decisions, not backlog. Re-adding them needs a new rationale.
 
 ## Released
 
+### 2.19.0 — 2026-12-31
+
+**Multi-model incident consultations and real telemetry packs (minor).**
+
+| Item | Why | Acceptance |
+|---|---|---|
+| Multi-model same-incident consultation | A single model score is not enough for real on-call evaluation | `eval_consultations` table + `POST/GET /eval/consultations` and `GET /eval/consultations/{id}`; 2–6 registered models, same `incident` task and seed, one private run per model by default; owner/admin scoped; no secrets in responses |
+| Joint consult UI | Side-by-side transcripts and checks are the useful reading surface | `eval.html` tab: task/model pickers, seed, progress, per-model score/checks/transcript columns, history, 2s polling while active, read-only roles disabled, no `innerHTML` |
+| Real telemetry offline importer | Evaluation should be able to use real metrics/logs/changes/configs/topology, not only hand-written scenarios | `incident_ingest.py` parsers + secret redaction + validation; CLIs `import_incident_bundle.py` and `run_incident_pack.py`; golden solve + 9 tests |
+| Release | Keep boards, docs and deployment aligned | new `test_consultation.py` (4), route/frontend contract updates, bilingual docs/version 2.19.0, full gates, three-platform sync, melee-hk deploy |
+
 ### 2.18.0 — 2026-12-30
 
 **Production Incident Response track — first real-world engineering scenario in eval-v2 (minor).**

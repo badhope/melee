@@ -7,6 +7,7 @@
 | fastapi | 0.143.3 | MIT | HTTP 层 |
 | uvicorn | 0.54.0 | BSD-3-Clause | ASGI 服务器 |
 | pydantic | 2.14.1 | MIT | 请求/事件模型 |
+| PyYAML | 6.0.3 | MIT | docker-compose.yml 遥测导入解析 |
 | sse-starlette | 3.5.0 | BSD-3-Clause | SSE 帧、心跳、断连处理 |
 | jsonschema | 4.26.0 | MIT | 事件契约校验（参考实现） |
 | fastjsonschema | 2.22.2 | BSD-3-Clause | 事件契约校验（编译版） |

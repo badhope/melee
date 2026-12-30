@@ -159,6 +159,17 @@
 
 ## 已发布
 
+### 2.19.0 — 2026-12-31
+
+**多模型联合事故会诊与真实遥测事故包（minor）。**
+
+| 项 | 为什么 | 验收 |
+|---|---|---|
+| 多模型同场事故会诊 | 只看单个模型分数不足以评价真实值班能力 | 新增 `eval_consultations` 表与 `POST/GET /eval/consultations`、`GET /eval/consultations/{id}`；2–6 个已登记模型，同一道 `incident` 题与 seed，每模型默认一条私有 run；仅本人/管理员可见；响应无密钥 |
+| 联合会诊界面 | 并排看 transcript 与检查项才是有效阅读面 | `eval.html` 新标签：选题/选模型/seed/进度、每模型得分/检查项/对话分列、历史列表、运行中 2 秒轮询、只读角色禁用、不用 `innerHTML` |
+| 真实遥测离线导入 | 评测不应只用虚构场景，要能吃真实指标/日志/变更/配置/拓扑 | `incident_ingest.py` 解析器 + 凭据脱敏 + 校验；CLI `import_incident_bundle.py`、`run_incident_pack.py`；端到端满分求解 + 9 项测试 |
+| 发布 | 文档、测试、部署对齐 | 新增 `test_consultation.py`（4 项）、路由/前端契约更新、双语文档与版本 2.19.0、全量门禁、三端同步、melee-hk 部署 |
+
 ### 2.18.0 — 2026-12-30
 
 **生产事故会诊赛道——eval-v2 首个现实工程场景（minor）。**

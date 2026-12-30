@@ -656,3 +656,31 @@
 @media (prefers-reduced-motion: reduce) {
   .evPanel, .evEntry, .evProgress i, .evResultDot { animation: none !important; transition: none !important; }
 }
+/* ---------- v2.19 multi-model incident consultation ---------- */
+.evConsultLayout { display: grid; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); gap: 18px; align-items: start; margin-bottom: 18px; }
+.evConsultSetup h3, .evConsultLiveCard h3, .evPanel > .evCard > h3 { margin: 0 0 12px; font-size: 1.05rem; }
+.evConsultModels { display: grid; gap: 8px; max-height: 280px; overflow: auto; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg-soft); }
+.evConsultModel { align-items: flex-start; gap: 10px; }
+.evConsultModel span { display: grid; gap: 2px; }
+.evConsultModel small { color: var(--muted); font-size: .78rem; word-break: break-all; }
+.evConsultLive { min-height: 180px; }
+.evConsultMeta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.evConsultMeta strong { font-size: 1.02rem; }
+.evConsultGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; align-items: stretch; }
+.evConsultCol { border: 1px solid var(--line); border-radius: 14px; padding: 12px; background: var(--panel); display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.evConsultColHead { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+.evConsultColHead b { overflow-wrap: anywhere; }
+.evConsultCol small { color: var(--muted); font-size: .78rem; overflow-wrap: anywhere; }
+.evConsultScore { display: flex; align-items: baseline; gap: 8px; font-variant-numeric: tabular-nums; }
+.evConsultScore b { font-size: 1.55rem; }
+.evConsultChecks { display: flex; flex-wrap: wrap; gap: 5px; }
+.evConsultCheck { font-size: .72rem; padding: 2px 6px; border-radius: 999px; border: 1px solid var(--line); }
+.evConsultCheck.ok { color: var(--ok, #0f766e); border-color: currentColor; }
+.evConsultCheck.bad { color: var(--bad, #b91c1c); border-color: currentColor; }
+.evConsultTrace { margin: 0; padding: 10px; border-radius: 10px; background: var(--bg-soft); border: 1px solid var(--line); font-size: .76rem; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 420px; overflow: auto; }
+.evConsultHistory { display: grid; gap: 8px; }
+.evConsultHistItem { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: inherit; cursor: pointer; }
+.evConsultHistItem.on { border-color: var(--accent, #7c3aed); box-shadow: 0 0 0 1px var(--accent, #7c3aed); }
+.evConsultHistItem span { display: grid; gap: 2px; min-width: 0; }
+.evConsultHistItem small { color: var(--muted); }
+@media (max-width: 860px) { .evConsultLayout { grid-template-columns: 1fr; } .evConsultGrid { grid-template-columns: 1fr; } }

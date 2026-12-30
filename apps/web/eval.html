@@ -36,6 +36,7 @@
     <div class="evTabs" role="tablist" aria-label="Evaluation views" data-i18n-attr="aria-label:eval.tabAria">
       <button id="evTabBoard" class="evTab on" type="button" role="tab" aria-selected="true" aria-controls="evPanelBoard" data-i18n="eval.tabBoard">Leaderboard</button>
       <button id="evTabStudio" class="evTab" type="button" role="tab" aria-selected="false" aria-controls="evPanelStudio" tabindex="-1" data-i18n="eval.tabStudio">Eval studio</button>
+      <button id="evTabConsult" class="evTab" type="button" role="tab" aria-selected="false" aria-controls="evPanelConsult" tabindex="-1" data-i18n="eval.tabConsult">Incident consult</button>
       <button id="evTabTracks" class="evTab" type="button" role="tab" aria-selected="false" aria-controls="evPanelTracks" tabindex="-1" data-i18n="eval.tabTracks">Tracks &amp; tasks</button>
     </div>
     <span id="evRoleHint" class="evRoleHint" role="status"></span>
@@ -183,6 +184,46 @@
         </section>
       </div>
     </div>
+  </section>
+
+
+  <section id="evPanelConsult" class="evPanel" role="tabpanel" aria-labelledby="evTabConsult" hidden>
+    <div class="evSectionHead">
+      <div>
+        <p class="evEyebrow" data-i18n="eval.consultEyebrow">MULTI-MODEL INCIDENT ROOM</p>
+        <h2 data-i18n="eval.consultTitle">Same incident, side-by-side</h2>
+      </div>
+      <span id="evConsultProgress" class="evBadge"></span>
+    </div>
+    <p class="evNote" data-i18n="eval.consultNote">Pick one production incident drill and 2–6 registered models. Every model gets the same prompt, tools and seed; transcripts, scores and safety checks line up in columns and refresh while the runs finish.</p>
+    <div class="evConsultLayout">
+      <section class="evCard evConsultSetup" aria-labelledby="evConsultSetupHeading">
+        <h3 id="evConsultSetupHeading" data-i18n="eval.consultEyebrow">MULTI-MODEL INCIDENT ROOM</h3>
+        <div class="evField">
+          <label for="evConsultTask" data-i18n="eval.consultStepTask">01 · Pick an incident drill</label>
+          <select id="evConsultTask" class="evInput" data-i18n-attr="aria-label:eval.consultSelectAria"></select>
+        </div>
+        <div class="evField">
+          <span class="evLabel" data-i18n="eval.consultStepModels">02 · Pick 2–6 models</span>
+          <div id="evConsultModels" class="evConsultModels" role="group" data-i18n-attr="aria-label:eval.consultModelsAria"></div>
+          <p id="evConsultModelsHint" class="evCardHint"></p>
+        </div>
+        <div class="evField">
+          <label for="evConsultSeed" data-i18n="eval.consultSeed">Seed (optional)</label>
+          <input id="evConsultSeed" class="evInput" type="number" min="0" max="2147483647" placeholder="random" inputmode="numeric">
+        </div>
+        <button id="evConsultStart" class="evBtn primary" type="button" data-i18n="eval.consultStart">Start joint consultation</button>
+        <p id="evConsultStatus" class="evStatusLine" role="status"></p>
+      </section>
+      <section class="evCard evConsultLiveCard" aria-labelledby="evConsultActiveHeading">
+        <h3 id="evConsultActiveHeading" data-i18n="eval.consultActive">Live consultation</h3>
+        <div id="evConsultLive" class="evConsultLive" aria-live="polite"></div>
+      </section>
+    </div>
+    <section class="evCard" aria-labelledby="evConsultHistoryHeading">
+      <h3 id="evConsultHistoryHeading" data-i18n="eval.consultHistory">Consultation history</h3>
+      <div id="evConsultHistory" class="evConsultHistory" aria-live="polite" data-i18n-attr="aria-label:eval.consultHistoryAria"></div>
+    </section>
   </section>
 
   <section id="evPanelTracks" class="evPanel" role="tabpanel" aria-labelledby="evTabTracks" hidden>
