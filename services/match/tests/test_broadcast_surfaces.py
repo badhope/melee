@@ -81,6 +81,35 @@ def test_overlay_static_surface_is_wired():
     assert "background:transparent" in css
 
 
+def test_overlay_casparcg_lifecycle_contract_is_wired():
+    root = Path(__file__).resolve().parents[3]
+    js = (root / "apps" / "web" / "src" / "overlay.js").read_text(encoding="utf-8")
+    for token in (
+        "window.meleeOverlay = meleeOverlay",
+        "window.update = update",
+        "window.play = play",
+        "window.stop = stop",
+        "function update(data = {}, debug = false)",
+        "function play()",
+        "function stop()",
+        "function getState()",
+        "meleeoverlay:update",
+        "meleeoverlay:play",
+        "meleeoverlay:stop",
+        "loadGeneration",
+        "beforeunload",
+    ):
+        assert token in js, token
+    assert "export const OVERLAY_API_VERSION = 1" in js
+    zh = (root / "docs" / "zh-CN" / "OVERLAY-CASPARCG.md").read_text(encoding="utf-8")
+    en = (root / "docs" / "OVERLAY-CASPARCG.md").read_text(encoding="utf-8")
+    for text in (zh, en):
+        assert "window.meleeOverlay.update" in text
+        assert "window.meleeOverlay.play" in text
+        assert "window.meleeOverlay.stop" in text
+        assert "CasparCG" in text
+
+
 def test_material_and_empty_scene_branches():
     from services.match.routes.matches import _material, _scene_from_events
 

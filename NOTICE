@@ -45,6 +45,7 @@
 | cannon-es | 0.20.0 | MIT | `apps/web/vendor/cannon-es/` | 刚体物理引擎：终局礼花与吃子碎屑（仅 medium+ 动态加载；许可证见同目录 LICENSE） |
 | Kenney City Kit Commercial | 2.1 | CC0 1.0 | `apps/web/assets/arena/models/kenney-city-kit/` | Melee Studio 远景微缩城市；模型源自自有开源项目《现代富翁 · 环游四十格》，原包由 Kenney（kenney.nl）制作；许可证见同目录 `License.txt` |
 | Kenney Nature Kit（GLB 转换：Flockbay） | CC0 1.0 | Creative Commons Zero | `apps/web/assets/arena/models/kenney-nature-kit/` | 微缩城市树木点缀；源自同一自有开源项目；许可证见同目录 `License.txt` |
+| rrweb（`rrweb.js` / `Replayer`） | 2.4.2 | MIT | `apps/web/vendor/rrweb/` | Web Coding 预览「操作回放」：沙箱 iframe 内录制 DOM 交互（内联注入预览响应），父页面用 UMD 包的 Replayer 回放；许可证见同目录 LICENSE，未改上游源码 |
 
 ## 服务端 vendored 审计规则
 

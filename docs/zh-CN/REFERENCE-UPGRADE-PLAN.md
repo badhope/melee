@@ -88,7 +88,7 @@
 - 测试：固定回放事件 → 角色贡献断言；榜单聚合一致；UI/双语文案与 a11y 巡检。
 - 验收：全量门禁 ALL GREEN；三端同步 + tag `v2.15.0`；部署验证。
 
-### v2.16.0 · 回放 / 高光 / 转播层
+### v2.16.0 · 回放 / 高光 / 转播层（已完成）
 **参考：** rrweb、Motion Canvas/Editly、CasparCG。
 - OBS 叠加层：按 CasparCG HTML 模板契约补齐 `window.meleeOverlay.update / play / stop` 生命周期函数与文档，保持现有 DOM 结构兼容。
 - 高光短片：借鉴 Editly 的声明式 JSON 剪辑（镜头/字幕/转场/旁白），把 `render.py` 的固定模板抽为数据驱动的 highlight spec；产出 1080×1920 短片与一份 `storyboard.json` 便于复现。

@@ -286,6 +286,9 @@ Available when `MELEE_AUTH=account`. No email verification code is required in v
 - `GET /matches/{matchId}/clips` — clip list without rendering.
 - `POST /matches/{matchId}/clips/render?limit=3&perEventMs=900&template=broadcast&async=false` — templates: `broadcast` / `spotlight` / `scorecard`. Without ffmpeg, 503.
 - `GET /matches/{matchId}/clips/{filename}` — MP4 download; token mode accepts `?ticket=`.
+- `GET /matches/{matchId}/storyboard?limit=3&perEventMs=900&template=vertical` — declarative storyboard JSON (`melee.storyboard/1`, layers/transitions/narration/`specHash`, plus source events).
+- `POST /matches/{matchId}/storyboard/render` — renders the multi-clip storyboard to one 1080×1920 MP4 and writes `storyboard.json`; returns `videoUrl` / `storyboardUrl`; 503 without ffmpeg, 404 without highlights, counts against the render quota.
+- `GET /matches/{matchId}/clips/{filename}` also serves `storyboard.json` with `application/json` content type. Preview recording uses `GET /matches/{matchId}/preview/{player}?record=1` (opt-in inline rrweb recorder).
 
 ## Operations
 

@@ -115,6 +115,41 @@ def test_live_web_coding_match_replays_previews_and_report(client):
     )
 
 
+def test_preview_replay_recorder_is_opt_in_and_keeps_csp(client):
+    response = client.post(
+        "/matches",
+        json={
+            "game": "web-coding",
+            "seed": 34,
+            "players": [{"id": "Model A"}, {"id": "Model B"}],
+        },
+    )
+    assert response.status_code == 201, response.text
+    match_id = response.json()["matchId"]
+    wait_finished(match_id)
+    plain = client.get(f"/matches/{match_id}/preview/Model A")
+    recorded = client.get(f"/matches/{match_id}/preview/Model A?record=1")
+    assert plain.status_code == recorded.status_code == 200
+    assert plain.text.lstrip().lower().startswith("<!doctype html>")
+    # 默认预览是原始提交的页面，不注入任何脚本。
+    assert "melee-webcoding-record" not in plain.text
+    assert "melee-webcoding-record" in recorded.text
+    assert "rrweb" in recorded.text
+    assert recorded.text.rstrip().endswith("</html>") or "</body>" in recorded.text
+    assert recorded.headers["content-security-policy"] == plain.headers["content-security-policy"]
+    csp = recorded.headers["content-security-policy"]
+    assert "sandbox allow-scripts" in csp and "connect-src 'none'" in csp
+    # 父页面与模板静态接线：vendored Replayer + 操作回放控件 + NOTICE 登记。
+    page = (ROOT / "apps/web/webcoding.html").read_text(encoding="utf-8")
+    script = (ROOT / "apps/web/src/webcoding.js").read_text(encoding="utf-8")
+    assert 'id="wcReplayBtn"' in page and 'id="wcReplayFrame"' in page and 'id="wcReplayStage"' in page
+    for marker in ("loadRrweb", "onReplayMessage", "playReplay", "record=1", "Replayer"):
+        assert marker in script
+    assert (ROOT / "apps/web/vendor/rrweb/rrweb.umd.min.js").is_file()
+    assert "MIT" in (ROOT / "apps/web/vendor/rrweb/LICENSE").read_text(encoding="utf-8")
+    assert "rrweb" in (ROOT / "NOTICE").read_text(encoding="utf-8")
+
+
 def test_prompt_protocol_and_frontend_surfaces():
     text = protocol_for("web-coding")
     assert "HTML" in text and "submit" in text

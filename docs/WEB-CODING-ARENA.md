@@ -17,3 +17,7 @@ A creative-coding showdown built into melee (`gameId: web-coding`, 2–4 players
 - Engine: `services/match/engine/web_coding.py`; offline demo contestants: `WebCodingAgent` in `services/match/agents/scripted.py` (three visual directions).
 - Surfaces: `apps/web/webcoding.html`, `webcoding.css`, `src/webcoding.js`; 3D: `buildWebCoding` in `arena3d-scenes.js` / `arena3d-models.js`.
 - For real models set `maxTokens` to 4096+ (full HTML is long); everything else follows the normal BYOK setup.
+
+## Operation replay and highlight short
+- Click **Operation replay** in the inspect modal: the preview opens with `?record=1`, which makes the server inline the vendored rrweb recorder plus a postMessage bridge inside the sandboxed frame (normal previews are unchanged and the CSP stays the same). Interactions stream to the parent page; **Stop & replay** plays them back with rrweb's `Replayer` inside the modal, **Record again** resets, and closing the modal cleans up.
+- **Render vertical storyboard** on the recap page calls `GET/POST /matches/{id}/storyboard[/render]` to cut multiple highlights into one 1080×1920 short with fade transitions and title/subtitle/narration layers, alongside a downloadable `storyboard.json`; see `services/match/highlight_spec.py` and `docs/OVERLAY-CASPARCG.md`.

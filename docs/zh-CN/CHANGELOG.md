@@ -4,6 +4,16 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [2.16.0] — 2026-12-30
+
+### 新增 — 回放、高光与转播层（叠加层生命周期、竖屏故事板短片、rrweb 操作回放）
+
+- **OBS / CasparCG 叠加层生命周期**：`apps/web/src/overlay.js` 暴露 `window.meleeOverlay`，提供 `update(data, debug)`、`play()`、`stop()`、`getState()`（version 1），并保留 `window.update` / `window.play` / `window.stop` 别名兼容 CasparCG 默认 HTML 模板约定。`update` 支持 `matchId`、`lang`、`preview`、`visible`、`view` 快照与单条 `event`；`stop()` 断开 SSE、取消重连定时器并保留最后一帧（不黑屏），`play()` 重新拉取最近 320 条事件并重连；`beforeunload` 自动清理；重复调用幂等；派发 `meleeoverlay:update/play/stop` 事件。原有透明背景 DOM 结构（`.ob-panel`、`.ob-board`、`.ob-last`、`.ob-narr`）不变。新增中英文档：`docs/OVERLAY-CASPARCG.md`、`docs/zh-CN/OVERLAY-CASPARCG.md`。
+- **声明式高光故事板（`services/match/highlight_spec.py`）**：借鉴 Editly 的 JSON 剪辑单——每个镜头是纯数据对象，包含场景层、标题/副标题文字层、逐事件时间线（`startMs`/`stopMs`/progress）、从 `narration.line`/`thought.delta` 提取的旁白层，以及 `transition`（首段 `cut`，后续 `fade` 160 ms）。顶层 spec 带格式 `melee.storyboard/1`、宽高/fps（默认 1080×1920 @ 10fps）、完整源事件（便于离线复现）与规范化 `specHash`；提供纯函数 `validate_storyboard`、`write_storyboard`、`build_highlight_spec`。
+- **故事板渲染器 + API + 战报界面**：`render_storyboard(spec, out_path)` 把所有镜头渲染成一条 H.264 MP4，镜头间做淡入叠化，标题/副标题/旁白由 spec 图层驱动（旁白位于竖屏底部安全区上方），临时文件原子替换，同一份 spec 输出相同帧序列。新增路由 `GET /matches/{id}/storyboard`（limit/perEventMs/template/lang）与 `POST /matches/{id}/storyboard/render`，返回 spec、`storyboard.json` 下载（`GET /matches/{id}/clips/storyboard.json`，JSON Content-Type）与 MP4 地址。战报页新增**竖屏 1080×1920** 版式选项与**渲染竖屏故事板**按钮，展示视频和 storyboard.json 下载链接；补齐中英 i18n 键。原有逐段高光渲染保持不变。
+- **Web Coding 操作回放（rrweb 可行性 → 已落地）**：可行性确认：vendor `rrweb` 2.4.2 UMD（`apps/web/vendor/rrweb/rrweb.umd.min.js` + `style.min.css`，MIT，已登记 NOTICE）；仅当预览请求带 `?record=1` 时，服务端把录制库与一个极小的 `postMessage` 桥接脚本内联进响应（普通预览仍与提交内容逐字节一致，CSP 保持 `sandbox allow-scripts; default-src 'none'; connect-src 'none'`）。父页面校验 `event.source`/比赛/选手，接收最多 3000 条事件，通过 `melee-webcoding-host` 消息停止，并用 rrweb `Replayer` 在弹窗内回放。Web Coding 查看弹窗新增**操作回放**（`wcReplayBtn`）、录制状态/事件数、**停止并回放**、**重新录制**、自适应缩放与关闭清理；补齐中英 i18n 键。
+- **测试/实测**：新增 `test_highlight_spec.py`（故事板确定性、图层/旁白/转场、校验边界、竖屏旁白帧、真实 1080×1920 MP4 + ffprobe、路由同步/边界、storyboard.json 下载）；`test_broadcast_surfaces.py` 新增 CasparCG 生命周期契约；`test_web_coding_arena.py` 新增按需注入/CSP + vendor/UI 接线；`test_architecture.py` 更新路由清单。浏览器实测：叠加层生命周期（`stop` 保留画面、恢复 SSE、语言/预览/显隐更新、非法数据拒绝）、Web Coding 录制（`录制中 · 11 个事件`）→ Replayer 回放真实页面 DOM、战报渲染故事板（`1080×1920 · 2 段 · 10.8s` + storyboard.json 链接），零控制台/页面报错。全量门禁通过；未重打 Windows 二进制。
+
 ## [2.15.0] — 2026-12-30
 
 ### 新增 — 多人赛制分角色/阵营贡献评分、角色榜与 Werewolf 竞价发言实验

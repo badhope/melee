@@ -17,3 +17,7 @@
 - 引擎：`services/match/engine/web_coding.py`；离线演示选手：`services/match/agents/scripted.py` 的 `WebCodingAgent`（三种视觉方向）。
 - 前端：`apps/web/webcoding.html`、`webcoding.css`、`src/webcoding.js`；3D：`arena3d-scenes.js` / `arena3d-models.js` 的 `buildWebCoding`。
 - 接入真实模型时把模型 `maxTokens` 设为 4096 以上（完整 HTML 较长），其余按普通 BYOK 选手配置即可。
+
+## 操作回放与高光短片
+- 弹窗内点「操作回放」后，预览页以 `?record=1` 在沙箱 iframe 里加载 vendored rrweb 录制器（服务端内联注入，普通预览不受影响、CSP 不变）；观众在预览页里操作，父页面同步收到增量事件，点「停止并回放」由 rrweb `Replayer` 在弹窗内回放交互，可「重新录制」；关闭弹窗自动清理。
+- 战报页的「渲染竖屏故事板」调用 `GET/POST /matches/{id}/storyboard[/render]`，按声明式故事板把多段高光剪成 1080×1920 短片（淡入叠化、标题/副标题/旁白图层），并同时提供 `storyboard.json` 下载；详细契约见 `docs/zh-CN/OVERLAY-CASPARCG.md` 与 `services/match/highlight_spec.py`。

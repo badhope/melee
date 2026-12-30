@@ -3,6 +3,8 @@ redacted diagnostics, auditable reports and Web Coding previews."""
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
@@ -217,8 +219,91 @@ async def report_verify(body: VerifyReportIn, request: Request) -> dict[str, Any
     return verify_report(body.report)
 
 
+_RRWEB_BUNDLE = Path(__file__).resolve().parents[3] / "apps" / "web" / "vendor" / "rrweb" / "rrweb.umd.min.js"
+
+_RECORDER_BOOTSTRAP = """
+(function () {
+  var cfg = __CONFIG__;
+  var events = [];
+  var stopFn = null;
+  var stopped = false;
+  var MAX_EVENTS = 3000;
+  function send(type, extra) {
+    try {
+      parent.postMessage(Object.assign({
+        source: 'melee-webcoding-record',
+        type: type,
+        matchId: cfg.matchId,
+        player: cfg.player
+      }, extra || {}), '*');
+    } catch (e) {}
+  }
+  function finish(reason) {
+    if (stopped) return;
+    stopped = true;
+    try { if (stopFn) stopFn(); } catch (e) {}
+    send('stopped', { count: events.length, reason: reason || 'user' });
+  }
+  if (!window.rrweb || typeof window.rrweb.record !== 'function') {
+    send('error', { message: 'rrweb-unavailable' });
+    return;
+  }
+  try {
+    stopFn = window.rrweb.record({
+      emit: function (event) {
+        if (stopped) return;
+        events.push(event);
+        send('event', { event: event });
+        if (events.length >= MAX_EVENTS) finish('limit');
+      },
+      recordCanvas: false,
+      collectFonts: false,
+      inlineStylesheet: true,
+      maskAllInputs: false
+    });
+    window.addEventListener('message', function (ev) {
+      if (ev.source !== parent) return;
+      var data = ev.data || {};
+      if (data.source !== 'melee-webcoding-host' || data.type !== 'stop') return;
+      finish('user');
+    });
+    send('ready', { count: 0 });
+  } catch (err) {
+    send('error', { message: String((err && err.message) || err) });
+  }
+})();
+"""
+
+
+def _recorder_script(match_id: str, player: str) -> str:
+    """Inline rrweb + a tiny postMessage bridge for sandboxed preview frames."""
+    try:
+        bundle = _RRWEB_BUNDLE.read_text(encoding="utf-8")
+    except OSError:
+        return ""
+    # 内联进 HTML 时避免脚本正文里出现 </script 提前闭合标签。
+    bundle = bundle.replace("</script", "<\\/script")
+    bootstrap = _RECORDER_BOOTSTRAP.replace("__CONFIG__", json.dumps({"matchId": match_id, "player": player}, ensure_ascii=False))
+    return f"<script>{bundle}</script><script>{bootstrap}</script>"
+
+
+def _inject_recorder(html: str, script: str) -> str:
+    if not script:
+        return html
+    index = html.lower().rfind("</body>")
+    if index >= 0:
+        return html[:index] + script + html[index:]
+    return html + script
+
+
 @router.get("/matches/{match_id}/preview/{player}", include_in_schema=False)
-async def web_coding_preview(match_id: str, player: str, request: Request, token: str = Query(default="")) -> HTMLResponse:
+async def web_coding_preview(
+    match_id: str,
+    player: str,
+    request: Request,
+    token: str = Query(default=""),
+    record: bool = Query(default=False),
+) -> HTMLResponse:
     """Serve one submitted HTML page in an isolated preview document.
 
     The response carries its own restrictive CSP: inline CSS/JS work for the
@@ -267,4 +352,6 @@ async def web_coding_preview(match_id: str, player: str, request: Request, token
         "Cache-Control": "no-store",
         "X-Content-Type-Options": "nosniff",
     }
+    if record:
+        html = _inject_recorder(html, _recorder_script(match_id, player))
     return HTMLResponse(content=html, headers=headers)

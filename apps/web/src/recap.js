@@ -211,6 +211,41 @@ async function renderClips() {
   }
 }
 
+async function renderStoryboard() {
+  if (!matchId) return
+  const button = el('renderStoryboard')
+  if (!button) return
+  const box = el('storyboardResult')
+  button.disabled = true
+  button.textContent = t('recap.storyboardRendering')
+  litRender(html`<div class="muted">${t('recap.storyboardRendering')}</div>`, box)
+  try {
+    const [result, ticket] = await Promise.all([
+      api.renderStoryboard(matchId, { limit: 3, perEventMs: 900, template: 'vertical' }),
+      clipTicket(matchId),
+    ])
+    const videoSrc = clipUrl(matchId, result.file, ticket)
+    const jsonSrc = clipUrl(matchId, result.storyboard, ticket)
+    litRender(
+      html`<div class="clip">
+        <video controls preload="none" src="${videoSrc}"></video>
+        <div class="m">${t('recap.storyboardResult', {
+          width: result.width,
+          height: result.height,
+          seconds: (result.durationMs / 1000).toFixed(1),
+          clips: result.clipCount,
+        })} · <a href="${jsonSrc}" target="_blank" rel="noopener">${t('recap.storyboardDownload')}</a></div>
+      </div>`,
+      box,
+    )
+  } catch (error) {
+    litRender(html`<div class="notice warn">${String(error.message || error)}</div>`, box)
+  } finally {
+    button.disabled = false
+    button.textContent = t('recap.renderStoryboard')
+  }
+}
+
 async function loadClipPreview() {
   // 渲染前先告诉用户"会得到什么"：拿剪辑清单（不渲染）画成卡片。
   // 旧实现这里只有一句"点渲染"，用户不知道有几段、多长。
@@ -247,6 +282,7 @@ async function loadClipPreview() {
 }
 
 el('render').onclick = renderClips
+el('renderStoryboard').onclick = renderStoryboard
 loadClipPreview()
 el('btnShare').onclick = () => shareLink(matchId)
 

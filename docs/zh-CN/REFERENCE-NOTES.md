@@ -120,3 +120,10 @@
 - **Werewolf Arena（`4e8994e`，Apache-2.0）→ `services/match/speaking_auction.py` + `docs/zh-CN/WEREWOLF-AUCTION-REPORT.md`**：复刻其 `get_next_speaker` 的最高价竞价、提及双权重与排除上一发言者规则，做成确定性实验模块并给出 1200 seed 模拟报告；不接入默认 Secret Mafia，避免破坏 TextArena 轮次与既有事件契约。
 - **AgentScope（`818e574`，Apache-2.0）**：对照其 MsgHub 多智能体消息分组/私聊/并发调度结构，用于确认角色归因应保持纯事件侧统计、不改动主循环消息通道。
 - **测试**：`services/match/tests/test_role_stats.py`（7 项固定回放、聚合、archive 范围与竞价确定性）；浏览器实测首页分角色榜与战报分角色表现区。
+
+## 8. v2.16.0 采用记录（2026-12-30）
+- **CasparCG HTML 模板契约 → `apps/web/src/overlay.js`**：按 `update / play / stop` 生命周期补齐 `window.meleeOverlay`（同时保留同名全局别名），`stop()` 断流但保留最后一帧，`play()` 重连 SSE，`update` 接受 matchId / lang / preview / visible / view / event；无 C++ 服务依赖，文档见 `docs/zh-CN/OVERLAY-CASPARCG.md`。
+- **Editly（`dc46674`，MIT）→ `services/match/highlight_spec.py` + `render_storyboard()`**：借鉴其 `clips[] / layers[] / transition / start-stop` 声明式剪辑单结构，用纯 Python 数据层描述镜头、逐事件时间线、标题/副标题/旁白图层与转场，生成带 `specHash` 的 `storyboard.json` 并可离线复现 1080×1920 多镜头 MP4；不引入 Node/Editly 运行时依赖。
+- **rrweb（`437e348`，MIT；npm 构建 2.4.2）→ Web Coding 操作回放**：可行性验证通过——沙箱 iframe（`sandbox="allow-scripts"` + 严格 CSP）内联 UMD 录制器可以独立工作，经 `postMessage` 把增量事件送回父页；父页 vendor `rrweb.umd.min.js` + Replayer `style.min.css` 回放。只在 `?record=1` 时服务端内联 ~281KB 录制库，普通预览保持提交原文；事件上限 3000，来源 / matchId / player 三重校验。
+- **Motion Canvas（`7b91435`，MIT）**：对照其时间轴/场景组织，继续用轻量 PIL 帧生成器实现淡入叠化与数据驱动图层，不引入 Canvas/Node 构建链。
+- **测试**：`services/match/tests/test_highlight_spec.py`（9 项：故事板确定性/图层/旁白/校验/真实 1080×1920 渲染/路由）；`test_broadcast_surfaces.py` 叠加层生命周期契约；`test_web_coding_arena.py` 录制注入与 CSP 测试；浏览器实测叠加层生命周期、操作回放与战报故事板按钮。

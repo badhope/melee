@@ -12,6 +12,7 @@ from ..auth import issue_media_ticket, redeem_media_ticket
 from ..card import ensure_card
 from ..clips import build_clips, export_manifest
 from ..eventlog import has_match
+from ..highlight_spec import build_storyboard, write_storyboard
 from ..render import find_ffmpeg, normalize_template
 from ..settings import settings
 from ..storage import media_root
@@ -129,6 +130,82 @@ async def render_clips_endpoint(
     return {"matchId": match_id, "template": normalize_template(template), "clips": rendered}
 
 
+@router.get("/matches/{match_id}/storyboard")
+async def storyboard(
+    match_id: str,
+    request: Request,
+    limit: int = Query(default=3, ge=1, le=10),
+    perEventMs: int = Query(default=900, ge=200, le=5000),
+    template: str = Query(default="vertical", pattern="^(broadcast|spotlight|scorecard|vertical)$"),
+) -> dict[str, Any]:
+    """声明式高光故事板：镜头/字幕/旁白/转场 + specHash，可直接保存为 storyboard.json。"""
+    guard(request, "read")
+    events = events_of(db_path_of(request), match_id)
+    return build_storyboard(
+        match_id,
+        events,
+        limit=limit,
+        per_event_ms=perEventMs,
+        template=template,
+        lang=request_lang(request),
+    )
+
+
+@router.post("/matches/{match_id}/storyboard/render")
+async def render_storyboard_endpoint(
+    match_id: str,
+    request: Request,
+    limit: int = Query(default=3, ge=1, le=5),
+    perEventMs: int = Query(default=900, ge=200, le=5000),
+    template: str = Query(default="vertical", pattern="^(broadcast|spotlight|scorecard|vertical)$"),
+) -> dict[str, Any]:
+    """把多段高光按故事板渲成一条完整短片，并写出可复现的 storyboard.json。"""
+    db_path = db_path_of(request)
+    principal, _remaining = guard(request, "render")
+    if not find_ffmpeg():
+        raise HTTPException(status_code=503, detail="服务器上没有 ffmpeg，无法渲染视频")
+    events = events_of(db_path, match_id)
+    spec = build_storyboard(
+        match_id,
+        events,
+        limit=limit,
+        per_event_ms=perEventMs,
+        template=template,
+        lang=request_lang(request),
+    )
+    if not spec["clips"]:
+        raise HTTPException(status_code=404, detail="这场比赛没有可剪的高光")
+    quota(db_path, principal, "renders")
+
+    out_dir = media_root(db_path) / "clips" / match_id
+    loop = asyncio.get_running_loop()
+
+    def _run():
+        from ..render import render_storyboard as _render
+
+        result = _render(spec, out_dir / "storyboard.mp4")
+        write_storyboard(spec, out_dir / "storyboard.json")
+        return result
+
+    result = await loop.run_in_executor(None, _run)
+    return {
+        "matchId": match_id,
+        "template": normalize_template(template),
+        "width": spec["width"],
+        "height": spec["height"],
+        "fps": spec["fps"],
+        "clipCount": spec["clipCount"],
+        "durationMs": result.duration_ms,
+        "frames": result.frames,
+        "bytes": result.bytes,
+        "specHash": spec["specHash"],
+        "file": result.path.name,
+        "videoUrl": f"/matches/{match_id}/clips/{result.path.name}",
+        "storyboard": "storyboard.json",
+        "storyboardUrl": f"/matches/{match_id}/clips/storyboard.json",
+    }
+
+
 @router.get("/matches/{match_id}/clips/{filename}")
 async def download_clip(
     match_id: str,
@@ -145,4 +222,5 @@ async def download_clip(
     path = media_root(db_path_of(request)) / "clips" / match_id / filename
     if not path.exists():
         raise HTTPException(status_code=404, detail="剪辑不存在")
-    return FileResponse(path, media_type="video/mp4", filename=filename)
+    media_type = "application/json" if filename.endswith(".json") else "video/mp4"
+    return FileResponse(path, media_type=media_type, filename=filename)

@@ -67,8 +67,19 @@ body{background:radial-gradient(ellipse at 12% 0%, var(--a-soft), transparent 48
 .wcModalBox header,.wcModalBox footer{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
 .wcModalBox footer{border-top:1px solid var(--line);border-bottom:0;font-size:12px;color:var(--dim)}
 .wcModalBox h2{margin:0;font-size:16px}.wcModalBox button{font:inherit;font-size:18px;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--txt);cursor:pointer}
-.wcModalBody{flex:1;min-height:0;background:var(--bg)}.wcModalBody iframe{width:100%;height:100%;border:0}
+.wcModalBody{flex:1;min-height:0;background:var(--bg)}.wcModalBody > iframe,.wcReplayStageWrap > iframe{width:100%;height:100%;border:0}
 .wcModalBox a{color:var(--a)}
+.wcModalBody{position:relative}
+.wcModalActions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.wcReplayCtl{font:inherit!important;font-size:12px!important;width:auto!important;height:30px!important;border-radius:8px!important;padding:0 10px!important;cursor:pointer}
+.wcReplayPanel{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--bg)}
+.wcReplayPanel[hidden],.wcReplayStageWrap iframe[hidden],.wcReplayStage[hidden]{display:none}
+.wcReplayBar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;border-bottom:1px solid var(--line);font-size:12px;color:var(--dim)}
+.wcReplayBar #wcReplayStatus{margin-right:auto;min-height:1em}
+.wcReplayStageWrap{position:relative;flex:1;min-height:0;overflow:hidden;background:var(--panel)}
+.wcReplayStage{position:absolute;inset:0;overflow:auto;background:var(--bg)}
+.wcReplayStage .replayer-wrapper{transform-origin:top left}
+.wcReplayStageWrap > iframe{display:block;background:var(--panel)}
 @keyframes wcSpin{to{transform:rotate(360deg)}}
 @keyframes wcShimmer{to{background-position:-200% 0}}
 @keyframes wcRise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}

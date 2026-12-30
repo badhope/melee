@@ -8,6 +8,7 @@
 <script src="./src/theme-boot.js"></script>
 <link rel="stylesheet" href="./src/theme.css">
 <link rel="stylesheet" href="./webcoding.css">
+<link rel="stylesheet" href="./vendor/rrweb/style.min.css">
 </head>
 <body>
 <a class="skip-link" href="#main" data-i18n="nav.skip">Skip to main content</a>
@@ -74,8 +75,27 @@
 <div id="wcModal" class="wcModal" hidden role="dialog" aria-modal="true" aria-labelledby="wcModalTitle">
   <div class="wcModalBox">
     <header><h2 id="wcModalTitle">Preview</h2><button id="wcModalClose" type="button" aria-label="Close" data-i18n-attr="aria-label:common.close">×</button></header>
-    <div class="wcModalBody"><iframe id="wcModalFrame" sandbox="allow-scripts" title="Expanded preview"></iframe></div>
-    <footer><span id="wcModalMeta"></span><a id="wcModalLink" href="#" target="_blank" rel="noopener" data-i18n="wc.openTab">Open in new tab</a></footer>
+    <div class="wcModalBody">
+      <iframe id="wcModalFrame" sandbox="allow-scripts" title="Expanded preview"></iframe>
+      <div id="wcReplayPanel" class="wcReplayPanel" hidden>
+        <div class="wcReplayBar">
+          <span id="wcReplayStatus" role="status" aria-live="polite"></span>
+          <button id="wcReplayStop" class="wcReplayCtl" type="button" data-i18n="wc.replayStop">Stop &amp; replay</button>
+          <button id="wcReplayReset" class="wcReplayCtl" type="button" data-i18n="wc.replayReset">Record again</button>
+        </div>
+        <div class="wcReplayStageWrap">
+          <iframe id="wcReplayFrame" sandbox="allow-scripts" title="Interaction recorder" hidden></iframe>
+          <div id="wcReplayStage" class="wcReplayStage" hidden></div>
+        </div>
+      </div>
+    </div>
+    <footer>
+      <span id="wcModalMeta"></span>
+      <span class="wcModalActions">
+        <button id="wcReplayBtn" class="wcReplayCtl" type="button" data-i18n="wc.replay">Operation replay</button>
+        <a id="wcModalLink" href="#" target="_blank" rel="noopener" data-i18n="wc.openTab">Open in new tab</a>
+      </span>
+    </footer>
   </div>
 </div>
 <script type="module" src="./src/webcoding.js"></script>

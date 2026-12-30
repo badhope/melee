@@ -113,6 +113,18 @@ export const api = {
     })
     return request(`/matches/${encodeURIComponent(matchId)}/clips/render?${params}`, { method: 'POST', timeoutMs: 180000 })
   },
+  storyboard: (matchId, { limit = 3, perEventMs = 900, template = 'vertical' } = {}) => {
+    const params = new URLSearchParams({
+      limit: String(limit), perEventMs: String(perEventMs), template,
+    })
+    return request(`/matches/${encodeURIComponent(matchId)}/storyboard?${params}`)
+  },
+  renderStoryboard: (matchId, { limit = 3, perEventMs = 900, template = 'vertical' } = {}) => {
+    const params = new URLSearchParams({
+      limit: String(limit), perEventMs: String(perEventMs), template,
+    })
+    return request(`/matches/${encodeURIComponent(matchId)}/storyboard/render?${params}`, { method: 'POST', timeoutMs: 240000 })
+  },
   mediaTicket: (matchId) => request(`/matches/${encodeURIComponent(matchId)}/media-ticket`, { method: 'POST' }),
   seasons: () => request('/seasons'),
   season: (seasonId) => request(`/seasons/${encodeURIComponent(seasonId)}`),

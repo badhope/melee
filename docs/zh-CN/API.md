@@ -470,6 +470,16 @@ SSE 与回放都能看到。
 
 下载 mp4。token 模式下需要 Bearer 或 `?ticket=`（媒体票据，10 分钟、绑定场次、可复用）。
 
+### `GET /matches/{matchId}/storyboard?limit=3&perEventMs=900&template=vertical`
+
+声明式故事板 JSON（`melee.storyboard/1`：图层、转场、旁白、`specHash` 与完整源事件）。
+
+### `POST /matches/{matchId}/storyboard/render`
+
+把多段高光按故事板渲成一条 1080×1920 MP4 并写出 `storyboard.json`，返回 `videoUrl` 与 `storyboardUrl`。无 ffmpeg 返回 503，无高光返回 404，计入渲染配额；`GET /matches/{matchId}/clips/{filename}` 也能下载 `storyboard.json`。
+
+Web Coding 预览带 `?record=1` 时按需内联 rrweb 录制器（普通预览保持不变），供弹窗内「操作回放」使用。
+
 ## 运维
 
 | 路径 | 说明 |

@@ -159,6 +159,17 @@
 
 ## 已发布
 
+### 2.16.0 — 2026-12-30
+
+**回放、高光与转播层（minor）。**
+
+| 项 | 原因 | 验收 |
+|---|---|---|
+| OBS / CasparCG 叠加层生命周期 | 叠加层只有静态页面，没有模板生命周期契约 | `window.meleeOverlay.update(data, debug) / play() / stop() / getState()`（保留 `window.update/play/stop` 别名）；`stop()` 断开 SSE、取消重连并保留最后一帧；`play()` 重拉最近事件并重连；`update` 支持 matchId/lang/preview/visible/view/event；幂等 + `beforeunload` 清理；DOM 结构不变；中英 `OVERLAY-CASPARCG.md` 文档 |
+| 声明式高光故事板 | 高光渲染是固定模板、单段输出 | `highlight_spec.py`：Editly 式 JSON 故事板（场景/文字/事件/旁白图层、`cut`/`fade` 转场、完整源事件与规范化 `specHash`）；`validate_storyboard` / `write_storyboard` / `build_highlight_spec` |
+| 1080×1920 短片 + API + 界面 | 需要可复现竖屏短片与可下载故事板 | `render_storyboard()` 将多镜头带淡入叠化与 spec 驱动旁白渲成一条 MP4（原子替换）；`GET /matches/{id}/storyboard`、`POST /matches/{id}/storyboard/render`；`storyboard.json` 以 JSON 提供；战报页新增竖屏 1080×1920 版式与「渲染竖屏故事板」按钮；ffprobe 验证 1080×1920 |
+| Web Coding 操作回放 | 预览只有实时展示，不能回放交互 | 可行性确认；vendor rrweb 2.4.2 UMD + Replayer CSS（MIT，登记 NOTICE）；`?record=1` 按需内联录制器与 postMessage 桥（CSP 不变）；父页校验来源/比赛/选手、限制事件数、消息停止；弹窗「操作回放 / 停止并回放 / 重新录制」+ Replayer 自适应缩放；普通预览不变 |
+
 ### 2.15.0 — 2026-12-30
 
 **多人/组队分角色贡献评分与社交赛制实验（minor）。**

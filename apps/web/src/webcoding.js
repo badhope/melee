@@ -22,6 +22,10 @@ let closeStream = null
 let attachToken = 0
 let focusedPlayer = null
 let layout = 'grid'
+let modalPlayer = null
+let modalItem = null
+let replayLibPromise = null
+const replayState = { events: [], recording: false, stopping: false, started: false, player: '', replayer: null }
 
 function installChrome() {
   setLang(resolveLang())
@@ -247,9 +251,194 @@ function a11yAuditText(item) {
   return ids.length ? `${base} · ${ids.join(', ')}` : base
 }
 
+function replayStatus(key, params) {
+  const node = el('wcReplayStatus')
+  if (node) node.textContent = params ? t(key, params) : t(key)
+}
+
+function cleanupReplay() {
+  if (replayState.replayer) {
+    try {
+      replayState.replayer.pause?.()
+    } catch {
+      /* 回放器可能已自行结束 */
+    }
+    replayState.replayer = null
+  }
+  const stage = el('wcReplayStage')
+  if (stage) {
+    stage.innerHTML = ''
+    stage.hidden = true
+  }
+  const frame = el('wcReplayFrame')
+  if (frame) {
+    frame.hidden = true
+    frame.src = 'about:blank'
+  }
+  const panel = el('wcReplayPanel')
+  if (panel) panel.hidden = true
+  const modalFrame = el('wcModalFrame')
+  if (modalFrame) modalFrame.hidden = false
+  replayState.events = []
+  replayState.recording = false
+  replayState.stopping = false
+  replayState.started = false
+  replayState.player = ''
+}
+
+function loadRrweb() {
+  if (window.rrweb) return Promise.resolve(window.rrweb)
+  if (!replayLibPromise) {
+    replayLibPromise = new Promise((resolve, reject) => {
+      const script = document.createElement('script')
+      script.src = './vendor/rrweb/rrweb.umd.min.js'
+      script.async = true
+      script.onload = () => (window.rrweb ? resolve(window.rrweb) : reject(new Error('rrweb unavailable')))
+      script.onerror = () => reject(new Error('rrweb load failed'))
+      document.head.appendChild(script)
+    }).catch((error) => {
+      replayLibPromise = null
+      throw error
+    })
+  }
+  return replayLibPromise
+}
+
+function fitReplay(stage) {
+  const wrapper = stage.querySelector('.replayer-wrapper')
+  if (!wrapper) return
+  // rrweb 的 Replayer 按原始视口宽度排 DOM；舞台窄时等比缩小，避免横向溢出。
+  const width = wrapper.scrollWidth || wrapper.offsetWidth || 1
+  const scale = Math.min(1, (stage.clientWidth - 8) / width)
+  if (scale > 0 && scale < 1) wrapper.style.transform = `scale(${scale})`
+}
+
+async function playReplay() {
+  if (replayState.started) return
+  replayState.started = true
+  const stage = el('wcReplayStage')
+  const frame = el('wcReplayFrame')
+  const stopBtn = el('wcReplayStop')
+  if (stopBtn) stopBtn.hidden = true
+  if (!stage || !replayState.events.length) {
+    replayStatus('wc.replayEmpty')
+    return
+  }
+  try {
+    const lib = await loadRrweb()
+    const Replayer = lib.Replayer || (lib.default && lib.default.Replayer)
+    if (!Replayer) throw new Error('Replayer missing')
+    if (frame) {
+      frame.hidden = true
+      frame.src = 'about:blank'
+    }
+    stage.hidden = false
+    stage.innerHTML = ''
+    const replayer = new Replayer(replayState.events, {
+      root: stage,
+      speed: 2,
+      showDebug: false,
+      mouseTail: true,
+      skipInactive: false,
+    })
+    replayState.replayer = replayer
+    replayer.play()
+    replayStatus('wc.replayPlaying', { count: replayState.events.length })
+    requestAnimationFrame(() => fitReplay(stage))
+  } catch (error) {
+    replayStatus('wc.replayFailed', { error: String(error.message || error) })
+  }
+}
+
+function stopRecording() {
+  if (!replayState.recording || replayState.stopping) return
+  replayState.stopping = true
+  const frame = el('wcReplayFrame')
+  const button = el('wcReplayStop')
+  if (button) button.disabled = true
+  try {
+    frame?.contentWindow?.postMessage({ source: 'melee-webcoding-host', type: 'stop' }, '*')
+  } catch (error) {
+    replayState.stopping = false
+    replayState.recording = false
+    replayStatus('wc.replayFailed', { error: String(error.message || error) })
+    return
+  }
+  // 极端情况下录制页还没接上桥接脚本：不要永远卡在“停止中”。
+  setTimeout(() => {
+    if (!replayState.stopping) return
+    replayState.stopping = false
+    replayState.recording = false
+    if (replayState.events.length) playReplay()
+    else replayStatus('wc.replayEmpty')
+  }, 1200)
+}
+
+function startRecording() {
+  if (!modalPlayer || !modalItem) return
+  cleanupReplay()
+  const panel = el('wcReplayPanel')
+  const frame = el('wcReplayFrame')
+  const stage = el('wcReplayStage')
+  if (!panel || !frame || !stage) return
+  panel.hidden = false
+  el('wcModalFrame').hidden = true
+  frame.hidden = false
+  stage.hidden = true
+  stage.innerHTML = ''
+  const stopBtn = el('wcReplayStop')
+  if (stopBtn) {
+    stopBtn.hidden = false
+    stopBtn.disabled = false
+  }
+  replayState.events = []
+  replayState.recording = true
+  replayState.stopping = false
+  replayState.started = false
+  replayState.player = modalPlayer
+  replayStatus('wc.replayRecording', { count: 0 })
+  const base = previewSrc(modalPlayer)
+  frame.src = `${base}${base.includes('?') ? '&' : '?'}record=1`
+  loadRrweb().catch((error) => {
+    if (replayState.recording) replayStatus('wc.replayFailed', { error: String(error.message || error) })
+  })
+}
+
+function onReplayMessage(event) {
+  const frame = el('wcReplayFrame')
+  if (!frame || frame.hidden || event.source !== frame.contentWindow) return
+  const data = event.data || {}
+  if (data.source !== 'melee-webcoding-record') return
+  if (data.matchId !== matchId || data.player !== replayState.player) return
+  if (data.type === 'ready') {
+    replayStatus('wc.replayRecording', { count: replayState.events.length })
+    return
+  }
+  if (data.type === 'event' && data.event) {
+    if (!replayState.recording) return
+    if (replayState.events.length < 4000) replayState.events.push(data.event)
+    replayStatus('wc.replayRecording', { count: replayState.events.length })
+    return
+  }
+  if (data.type === 'stopped') {
+    replayState.recording = false
+    replayState.stopping = false
+    playReplay()
+    return
+  }
+  if (data.type === 'error') {
+    replayState.recording = false
+    replayState.stopping = false
+    replayStatus('wc.replayFailed', { error: String(data.message || 'rrweb') })
+  }
+}
+
 function openModal(player) {
   const item = submissions().find((row) => row.player === player)
   if (!item) return
+  modalPlayer = player
+  modalItem = item
+  cleanupReplay()
   const auditText = a11yAuditText(item)
   el('wcModalTitle').textContent = `${player} · ${item.title}`
   el('wcModalMeta').textContent = `${item.total}/40 · ${t('wc.grade', { grade: item.grade || '—' })} · ${(item.bytes / 1024).toFixed(1)} KB${auditText ? ` · ${auditText}` : ''}`
@@ -260,9 +449,17 @@ function openModal(player) {
 }
 
 function closeModal() {
+  cleanupReplay()
+  modalPlayer = null
+  modalItem = null
   el('wcModal').hidden = true
   el('wcModalFrame').src = 'about:blank'
 }
+
+el('wcReplayBtn').addEventListener('click', startRecording)
+el('wcReplayStop').addEventListener('click', stopRecording)
+el('wcReplayReset').addEventListener('click', startRecording)
+window.addEventListener('message', onReplayMessage)
 
 el('wcModalClose').addEventListener('click', closeModal)
 el('wcModal').addEventListener('click', (event) => { if (event.target === el('wcModal')) closeModal() })

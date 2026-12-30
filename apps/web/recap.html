@@ -122,11 +122,14 @@
       <option value="broadcast" data-i18n="recap.template.broadcast">Broadcast (most detail)</option>
       <option value="spotlight" data-i18n="recap.template.spotlight">Spotlight (one line + big numbers)</option>
       <option value="scorecard" data-i18n="recap.template.scorecard">Scorecard (side by side)</option>
+      <option value="vertical" data-i18n="recap.template.vertical">Vertical 1080×1920</option>
     </select>
     <button class="btn sm primary" id="render" type="button" data-i18n="recap.render">Render</button>
+    <button class="btn sm" id="renderStoryboard" type="button" data-i18n="recap.renderStoryboard">Render vertical storyboard</button>
     <span class="muted" id="renderHint" data-i18n="recap.renderHint">Requires ffmpeg on the server; a few seconds per clip.</span>
   </div>
   <div class="clips" id="clips"><div class="muted" data-i18n="recap.clipsLoading">Loading clip manifest…</div></div>
+  <div class="clips" id="storyboardResult"></div>
 
   <div class="verify" id="verify" hidden></div>
   <div id="error" class="notice warn" style="display:none;margin-top:16px"></div>

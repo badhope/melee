@@ -25,6 +25,7 @@ from typing import Any, Iterable, Iterator
 
 from .clips import Clip
 from .font import font as _font
+from .highlight_spec import validate_storyboard
 from .textfit import wrap_text
 
 WIDTH = 1600
@@ -127,7 +128,7 @@ def render_clip(
     )
 
 
-def _ffmpeg_cmd(binary: str, out_path: Path) -> list[str]:
+def _ffmpeg_cmd(binary: str, out_path: Path, *, fps: int = FPS) -> list[str]:
     return [
         binary,
         "-y",
@@ -138,7 +139,7 @@ def _ffmpeg_cmd(binary: str, out_path: Path) -> list[str]:
         "-vcodec",
         "png",
         "-r",
-        str(FPS),
+        str(fps),
         "-i",
         "-",
         "-c:v",
@@ -146,7 +147,7 @@ def _ffmpeg_cmd(binary: str, out_path: Path) -> list[str]:
         "-pix_fmt",
         "yuv420p",
         "-r",
-        str(FPS),
+        str(fps),
         str(out_path),
     ]
 
@@ -188,6 +189,166 @@ def render_clips(
             )
         )
     return results
+
+
+def _text_layer(clip_spec: dict[str, Any], role: str) -> str:
+    for layer in clip_spec.get("layers") or []:
+        if isinstance(layer, dict) and layer.get("type") == "text" and layer.get("role") == role:
+            return str(layer.get("text") or "")
+    return ""
+
+
+def _narration_at(clip_spec: dict[str, Any], time_ms: int) -> str:
+    """取此刻生效的旁白图层（同一时刻多条时取更晚开始的那条）。"""
+    text = ""
+    started = -1
+    for layer in clip_spec.get("layers") or []:
+        if not isinstance(layer, dict) or layer.get("type") != "narration":
+            continue
+        start = int(layer.get("startMs") or 0)
+        stop = int(layer.get("stopMs") or 0)
+        if start <= time_ms < stop and start >= started:
+            text = str(layer.get("text") or "")
+            started = start
+    return text
+
+
+def render_storyboard(
+    spec: dict[str, Any],
+    out_path: str | Path,
+    *,
+    ffmpeg: str | None = None,
+) -> RenderResult:
+    """按声明式故事板渲染一条完整短片（多镜头 + 转场 + 标题/旁白图层）。
+
+    所有镜头共享同一份源事件上下文，帧内容只由故事板决定；同一份
+    storyboard.json 渲染两次得到同样的帧序列。
+    """
+    problems = validate_storyboard(spec)
+    if problems:
+        raise ValueError("故事板无效：" + "；".join(problems[:4]))
+    binary = find_ffmpeg() if ffmpeg is None else ffmpeg
+    if not binary:
+        raise RuntimeError("找不到 ffmpeg，无法渲染视频")
+
+    out_path = Path(out_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fps = int(spec["fps"])
+    template = normalize_template(str(spec.get("template") or "vertical"))
+    source_events = spec.get("events") if isinstance(spec.get("events"), list) else []
+    context_base = build_context(source_events)
+    clips = spec["clips"]
+
+    tmp_out = out_path.with_name(f".{out_path.stem}.tmp-{os.getpid()}-{threading.get_ident()}{out_path.suffix}")
+    process = subprocess.Popen(
+        _ffmpeg_cmd(binary, tmp_out, fps=fps),
+        stdin=subprocess.PIPE,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+    )
+    assert process.stdin is not None
+    total_frames = 0
+    prev_last = None
+    broken = False
+    try:
+        from PIL import Image
+
+        for clip_index, clip_spec in enumerate(clips):
+            clip_events = list(clip_spec.get("events") or [])
+            if not clip_events:
+                continue
+            clip_obj = Clip(
+                kind=str(clip_spec.get("kind") or "highlight"),
+                title=_text_layer(clip_spec, "title") or str(clip_spec.get("title") or ""),
+                detail=_text_layer(clip_spec, "subtitle") or str(clip_spec.get("detail") or ""),
+                startSeq=int(clip_spec.get("startSeq") or 0),
+                endSeq=int(clip_spec.get("endSeq") or 0),
+                events=clip_events,
+                durationMs=int(clip_spec.get("durationMs") or 0),
+            )
+            event_layers = [
+                layer
+                for layer in clip_spec.get("layers") or []
+                if isinstance(layer, dict) and layer.get("type") == "event"
+            ]
+            event_layers.sort(key=lambda layer: (int(layer.get("startMs") or 0), int(layer.get("eventIndex") or 0)))
+            transition = clip_spec.get("transition") or {}
+            fade_frames = 0
+            if clip_index > 0 and transition.get("name") == "fade":
+                fade_frames = max(1, round(int(transition.get("durationMs") or 0) / 1000 * fps))
+            clip_frame_cursor = 0
+            last_frame = None
+            for layer in event_layers:
+                index = layer.get("eventIndex")
+                if not isinstance(index, int) or isinstance(index, bool) or not (0 <= index < len(clip_events)):
+                    seq = layer.get("seq")
+                    index = next((i for i, event in enumerate(clip_events) if event.get("seq") == seq), None)
+                if index is None:
+                    raise ValueError(f"故事板镜头 {clip_spec.get('id')} 的事件图层找不到对应事件")
+                event = clip_events[index]
+                start_ms = int(layer.get("startMs") or 0)
+                stop_ms = int(layer.get("stopMs") or 0)
+                frame_count = max(1, round((stop_ms - start_ms) / 1000 * fps))
+                for sub in range(frame_count):
+                    time_ms = start_ms + int(round(sub * 1000 / fps))
+                    context = {
+                        **context_base,
+                        "template": template,
+                        "index": index,
+                        "total": len(clip_events),
+                        "narrationText": _narration_at(clip_spec, time_ms),
+                    }
+                    image = draw_frame(event, clip=clip_obj, context=context)
+                    if fade_frames and prev_last is not None and clip_frame_cursor < fade_frames:
+                        alpha = (clip_frame_cursor + 1) / (fade_frames + 1)
+                        image = Image.blend(prev_last, image, alpha)
+                    buffer = BytesIO()
+                    image.save(buffer, format="PNG")
+                    try:
+                        process.stdin.write(buffer.getvalue())
+                    except BrokenPipeError:
+                        broken = True
+                        break
+                    total_frames += 1
+                    clip_frame_cursor += 1
+                    last_frame = image
+                if broken:
+                    break
+            if last_frame is not None and not broken:
+                prev_last = last_frame
+            if broken:
+                break
+        try:
+            process.stdin.close()
+        except BrokenPipeError:
+            pass
+        stderr = process.stderr.read().decode("utf-8", "ignore") if process.stderr else ""
+        code = process.wait()
+        if code != 0:
+            raise RuntimeError(f"ffmpeg 失败（{code}）：{stderr[:500]}")
+        os.replace(tmp_out, out_path)
+    except BaseException:
+        try:
+            if process.poll() is None:
+                process.kill()
+        except OSError:
+            pass
+        try:
+            process.stdin.close()
+        except OSError:
+            pass
+        try:
+            os.unlink(tmp_out)
+        except FileNotFoundError:
+            pass
+        raise
+
+    return RenderResult(
+        path=out_path,
+        frames=total_frames,
+        duration_ms=int(total_frames / fps * 1000),
+        bytes=out_path.stat().st_size if out_path.exists() else 0,
+    )
 
 
 # ---------- 单帧绘制 ----------
@@ -469,6 +630,13 @@ def _draw_vertical(event: dict[str, Any], context: dict[str, Any], clip: Clip | 
     if kind == "match.ended":
         winner = payload.get("winner")
         draw.text((72, 1230), f"胜者 {winner}" if winner else "无人获胜", font=_font(56), fill=OK if winner else BAD)
+    narration_text = str(context.get("narrationText") or "").strip()
+    if narration_text:
+        # 旁白图层来自故事板 spec；只在有旁白时占位，不凭空编台词。
+        draw.rounded_rectangle([(72, 1290), (width - 72, 1530)], radius=24, fill=PANEL, outline=LINE, width=2)
+        draw.text((104, 1314), "NARRATION", font=_font(24), fill=ACCENT_A)
+        lines = wrap_text(narration_text, 30, wide=True, flatten=True)[:4]
+        draw.multiline_text((104, 1364), "\n".join(lines), font=_font(32), fill=TEXT, spacing=10)
     # Bottom subtitle safe area (kept clear of platform UI chrome).
     draw.rectangle([(0, height - 360), (width, height)], fill=PANEL)
     draw.line([(72, height - 360), (width - 72, height - 360)], fill=LINE, width=2)

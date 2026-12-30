@@ -159,6 +159,17 @@ These are decisions, not backlog. Re-adding them needs a new rationale.
 
 ## Released
 
+### 2.16.0 — 2026-12-30
+
+**Replay, highlights and broadcast layer (minor).**
+
+| Item | Why | Acceptance |
+|---|---|---|
+| OBS / CasparCG overlay lifecycle | OBS overlay had no template lifecycle contract | `window.meleeOverlay.update(data, debug) / play() / stop() / getState()` (aliases `window.update/play/stop`); `stop()` disconnects SSE, cancels reconnect and keeps the last frame; `play()` refetches recent events and reconnects; `update` handles matchId/lang/preview/visible/view/event; idempotent + `beforeunload` cleanup; DOM surface unchanged; bilingual `OVERLAY-CASPARCG.md` docs |
+| Declarative highlight storyboard | Highlight renderer was fixed-template and single-clip | `highlight_spec.py`: Editly-style JSON storyboard with scene/text/event/narration layers, transitions (`cut`/`fade`), full source events and canonical `specHash`; `validate_storyboard` / `write_storyboard` / `build_highlight_spec` |
+| 1080×1920 short film + API + UI | Need a reproducible vertical short and downloadable storyboard | `render_storyboard()` renders all clips with fade blending and spec-driven narration into one MP4 (atomic replace); `GET /matches/{id}/storyboard`, `POST /matches/{id}/storyboard/render`; `storyboard.json` served as JSON; recap adds Vertical 1080×1920 template + Render vertical storyboard button; verified 1080×1920 MP4 with ffprobe |
+| Web Coding operation replay | Preview was live-only; no way to replay interactions | Feasibility confirmed; vendored rrweb 2.4.2 UMD + Replayer CSS (MIT, NOTICE); opt-in `?record=1` inlines recorder + postMessage bridge with CSP unchanged; parent validates source/match/player, caps events, stops via message; modal Operation replay / Stop & replay / Record again + Replayer scaling; normal previews unchanged |
+
 ### 2.15.0 — 2026-12-30
 
 **Multiplayer role/team credit scoring and social-game experiments (minor).**

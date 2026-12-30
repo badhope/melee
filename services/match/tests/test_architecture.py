@@ -39,6 +39,8 @@ EXPECTED_ROUTES = {
     ("GET", "/matches/{match_id}/card.png"),
     ("GET", "/matches/{match_id}/clips"),
     ("POST", "/matches/{match_id}/clips/render"),
+    ("GET", "/matches/{match_id}/storyboard"),
+    ("POST", "/matches/{match_id}/storyboard/render"),
     ("GET", "/matches/{match_id}/clips/{filename}"),
     ("GET", "/matches/{match_id}/events"),
     ("POST", "/matches/{match_id}/media-ticket"),
