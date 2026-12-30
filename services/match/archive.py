@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from .db import connect
+from .role_stats import ROLE_GAMES, aggregate_role_leaderboard, build_role_stats
 from .teams import is_known_team
 
 _MATCH_COLUMNS = """
@@ -233,6 +234,44 @@ def find_match(db_path: str | Path, match_id: str) -> dict[str, Any] | None:
         conn.close()
 
 
+def _role_leaderboard(conn: sqlite3.Connection, source: str = "all", limit_matches: int = 60) -> dict[str, Any]:
+    """Aggregate role stats over recent native multiplayer matches only."""
+    empty = {"creditMethod": "action-60-team-40-v1", "matches": 0, "games": [], "totalEntries": 0, "entries": []}
+    if source not in ("all", "", None, "melee"):
+        return empty
+    placeholders = ",".join("?" for _ in ROLE_GAMES)
+    rows = conn.execute(
+        f"SELECT match_id FROM matches WHERE source = 'melee' AND ended_at IS NOT NULL AND game IN ({placeholders}) "
+        "ORDER BY COALESCE(ended_at, created_at) DESC, rowid DESC LIMIT ?",  # nosec B608 - fixed placeholders
+        (*ROLE_GAMES, int(limit_matches)),
+    ).fetchall()
+    stats_list: list[dict[str, Any]] = []
+    for row in rows:
+        match_id = row[0]
+        event_rows = conn.execute(
+            "SELECT seq, type, player, payload FROM events WHERE match_id = ? ORDER BY seq ASC",
+            (match_id,),
+        ).fetchall()
+        events: list[dict[str, Any]] = []
+        for event_row in event_rows:
+            try:
+                payload = json.loads(event_row[3] or "{}")
+            except (TypeError, json.JSONDecodeError):
+                continue
+            events.append({
+                "seq": event_row[0],
+                "type": event_row[1],
+                "player": event_row[2],
+                "payload": payload,
+            })
+        stats = build_role_stats(events)
+        if stats:
+            stats_list.append(stats)
+    board = aggregate_role_leaderboard(stats_list)
+    board["entries"] = board["entries"][:12]
+    return board
+
+
 def overview(db_path: str | Path, lang: str = "en", source: str = "all") -> dict[str, Any]:
     """首页与统计页要的聚合值。全部来自 SQL 计数。
 
@@ -327,6 +366,7 @@ def overview(db_path: str | Path, lang: str = "en", source: str = "all") -> dict
             "events": events,
             "byGame": by_game,
             "topWinners": [{"player": name, "wins": wins} for name, wins in top],
+            "roleLeaderboard": _role_leaderboard(conn, source),
             "activity": list(reversed(recent_days)),
             "importedActivity": list(reversed(imported_days)),
             "activityScope": "melee" if source in ("all", "", None, "melee") else source,

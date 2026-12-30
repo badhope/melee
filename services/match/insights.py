@@ -11,6 +11,8 @@ import math
 import os
 from typing import Any
 
+from .role_stats import build_role_stats
+
 
 def _percentile(sorted_values: list[float], percentile: float) -> float | None:
     """Nearest-rank percentile: deterministic and easy to explain in the UI."""
@@ -146,6 +148,7 @@ def build_insights(
 
     rows.sort(key=lambda row: -row["tokens"]["total"])
     return {
+        "roleStats": build_role_stats(events),
         "players": rows,
         "pricing": {
             "configured": priced,

@@ -4,6 +4,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 The full history, including the early 0.x builds, lives in the [Chinese archive](docs/zh-CN/CHANGELOG.md). This file keeps the releases a reader is most likely to care about.
 
+## [2.15.0] — 2026-12-30
+
+### Added — multiplayer role/team credit attribution, role leaderboard and Werewolf bidding experiment
+
+- **Role attribution engine (`role_stats.py`):** pure event-log-only module for `secret-mafia`, `coup` and `codenames`. Infers every player's role/team (Mafia/Detective/Doctor/Villager; Coup hands and primary role; Codenames captains/agents and dynamic teams), survival, key actions (night kills, doctor saves, investigations, votes, speeches; Coup claims/coups/assassinations/steals/challenges/blocks/reveals; Codenames hints/correct/neutral/opponent/assassin picks, forfeits) and computes `actionScore` (per-match normalised 0–100) plus `roleScore = 60% action + 40% team win credit`; `creditShare` sums to 1.0 per team; deterministic MVP. Never touches season 1v1 Elo.
+- **Insights / recap / board APIs:** `/matches/{id}/insights` and `/recap` now return `roleStats` (bilingual role/team labels, players sorted with scores, key actions, teams summary); `/stats` adds `roleLeaderboard` aggregated over the latest 60 native multiplayer matches (`coup`, `codenames`, `secret-mafia`), scoped to melee (empty for imported stats) with per-game/role/player matches, wins, win rate, average/best role score and MVP count.
+- **UI:** recap page adds a **Role performance** section (role/team badge, role score bar, action score, team credit share, survival, key actions, MVP highlight); home sidebar adds a **Role leaderboard** card using localized role labels; full zh/en i18n keys.
+- **Werewolf Arena bidding experiment:** new `services/match/speaking_auction.py` deterministically mirrors Werewolf Arena's bid-based speaker selection (highest bid wins, previous speaker excluded, mentioned top bidders double-weighted, seeded RNG), plus `docs/zh-CN/WEREWOLF-AUCTION-REPORT.md` with 1200-seed simulation table (tie ~50/50; mention ≈66.5%; previous speaker excluded 100%; unique high bid 100%). Default Secret Mafia turn order and event contract are unchanged; no upstream dependency added.
+- **Tests / verification:** new `test_role_stats.py` (7 tests: fixed coup/codenames/secret-mafia replay contribution assertions, event immutability, team credit/mvp/share invariants, leaderboard aggregation, archive overview native-only scoping, bidding determinism/bounds). Browser-verified home role board (6 rows) and codenames recap (4 role cards, MVP highlight), zero console/page errors. Full gates green; no Windows binary rebuilt.
+
 ## [2.14.0] — 2026-12-30
 
 ### Added — Inspect-AI-style frozen manifest, task contracts and EvalLog endpoint

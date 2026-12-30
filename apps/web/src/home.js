@@ -318,9 +318,36 @@ async function loadStats() {
           }</span>`,
       el('leaders'),
     )
+    renderRoleBoard(data.roleLeaderboard)
   } catch {
     /* 统计失败不影响主内容 */
   }
+}
+
+function roleLabelOf(pair, fallback = '') {
+  if (!pair) return fallback
+  const lang = getLang()
+  return pair[lang] || pair.en || pair.zh || fallback
+}
+
+function renderRoleBoard(board) {
+  const section = el('roleBoardSection')
+  const box = el('roleLeaders')
+  if (!section || !box) return
+  const entries = Array.isArray(board?.entries) ? board.entries.slice(0, 6) : []
+  section.hidden = !entries.length
+  if (!entries.length) {
+    box.textContent = ''
+    return
+  }
+  litRender(
+    html`${entries.map((row, index) => html`<div class="leader">
+      <span class="rk">${index + 1}</span>
+      <span class="nm">${row.player}<small class="role-tag">${roleLabelOf(row.roleLabel, row.role)} · ${gameMeta(row.game).label}</small></span>
+      <span class="w" title="${t('home.roles.score')}">${Number(row.roleScore || 0).toFixed(1)}</span>
+    </div>`)}`,
+    box,
+  )
 }
 
 function sourceLabel(game) {

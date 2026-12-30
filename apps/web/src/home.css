@@ -64,6 +64,8 @@
 .home-side .leader{padding:7px 0}
 .home-side .leader .rk{font-family:var(--mono);font-size:10px}
 .home-side .leader .nm{font-family:var(--serif);font-weight:700;color:var(--txt)!important;font-size:14px}
+.leader .role-tag{display:block;font-family:var(--mono);font-size:8.5px;font-weight:400;letter-spacing:.04em;color:var(--faint);margin-top:2px}
+#roleBoardSection .muted{font-size:10px;line-height:1.5;margin:0 0 6px}
 .home-main .section-head{margin-top:20px}
 .home-main .section-head:first-child{margin-top:0}
 .home-main .live-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}

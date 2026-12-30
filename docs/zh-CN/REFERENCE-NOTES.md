@@ -114,3 +114,9 @@
 - **Inspect AI → `evaluation/manifest.py` / `evallog.py`**：借鉴其 `EvalLog` 字段组织（version / status / eval spec / plan / results / stats / samples）与 `Dataset / Solver / Scorer / Sandbox` 任务契约，新增冻结清单与 EvalLog v2；不引 Python 依赖，不抄日志编辑器/UI。
 - **Terminal-Bench → 冻结任务与验证器版本**：manifest 冻结 31 题完整定义哈希，`eval_results.verifier_version` 逐条记录验证器版本，`sandboxPolicy` 明示无网络、无宿主文件系统、只读 SQLite、HTML 静态评分；旧 `eval-*` schema 直接丢弃、不做旧格式兼容。
 - **测试**：`services/match/tests/test_eval_manifest.py`（4 项）+ 既有评测测试迁移为 manifest 隔离；浏览器实测 `eval.html` manifest 标签/徽章与 EvalLog 下载。
+
+## 7. v2.15.0 采用记录（2026-12-30）
+- **Kaggle Game Arena GTE → `services/match/role_stats.py`**：借鉴分角色/分阵营的 credit assignment 思路，用 `actionScore * 60% + teamCredit * 40%` 生成 `roleScore`，队内 `creditShare` 归一；仅读事件日志，不进入赛季单挑 Elo。
+- **Werewolf Arena（`4e8994e`，Apache-2.0）→ `services/match/speaking_auction.py` + `docs/zh-CN/WEREWOLF-AUCTION-REPORT.md`**：复刻其 `get_next_speaker` 的最高价竞价、提及双权重与排除上一发言者规则，做成确定性实验模块并给出 1200 seed 模拟报告；不接入默认 Secret Mafia，避免破坏 TextArena 轮次与既有事件契约。
+- **AgentScope（`818e574`，Apache-2.0）**：对照其 MsgHub 多智能体消息分组/私聊/并发调度结构，用于确认角色归因应保持纯事件侧统计、不改动主循环消息通道。
+- **测试**：`services/match/tests/test_role_stats.py`（7 项固定回放、聚合、archive 范围与竞价确定性）；浏览器实测首页分角色榜与战报分角色表现区。

@@ -2,7 +2,7 @@
 import { html } from '../vendor/lit-html.js'
 import { paint as litRender } from './paint.js'
 import { api, clipTicket, clipUrl, el, gameMeta, shareUrl, toast, winnerLabel } from './api.js'
-import { t } from './i18n.js'
+import { getLang, t } from './i18n.js'
 import { bootstrapPage, shareLink, showError } from './ui.js'
 
 bootstrapPage({ active: 'recap', titleKey: 'recap.title' })
@@ -96,6 +96,8 @@ async function load() {
       el('highlights'),
     )
 
+    renderRoleStats(data.roleStats)
+
     const perPlayer = data.perPlayer || {}
     litRender(
       Object.keys(perPlayer).length
@@ -135,6 +137,44 @@ const PER_PLAYER_KEYS = {
   rejected: 'recap.fouls',
   thoughts: 'recap.thoughts',
   moves: 'recap.moves',
+}
+
+function localizedPair(pair, fallback = '') {
+  if (!pair) return fallback
+  const lang = getLang()
+  return pair[lang] || pair.en || pair.zh || fallback
+}
+
+function renderRoleStats(stats) {
+  const section = el('roleSection')
+  const box = el('roleStats')
+  if (!section || !box) return
+  if (!stats || !stats.supported || !Array.isArray(stats.players) || !stats.players.length) {
+    section.hidden = true
+    box.textContent = ''
+    return
+  }
+  section.hidden = false
+  const rows = [...stats.players].sort((a, b) => (b.roleScore - a.roleScore) || String(a.player).localeCompare(String(b.player)))
+  litRender(
+    html`${rows.map((row) => html`<article class="role-card ${row.mvp ? 'mvp' : ''}">
+      <div class="role-top">
+        <div><b>${row.player}</b><span class="role-badge">${localizedPair(row.roleLabel, row.role)}</span>${row.mvp ? html`<span class="role-mvp">${t('recap.mvp')}</span>` : html``}</div>
+        <div class="role-score"><b>${row.roleScore}</b><span>${t('recap.roleScore')}</span></div>
+      </div>
+      <div class="role-team">${localizedPair(row.teamLabel, row.team)} · ${row.won ? t('recap.wonTeam') : t('recap.lostTeam')} · ${row.aliveAtEnd ? t('recap.survived') : t('recap.eliminated')}</div>
+      <div class="role-bar" role="img" aria-label="${t('recap.roleScore')} ${row.roleScore}"><i style="width:${Math.max(0, Math.min(100, Number(row.roleScore) || 0))}%"></i></div>
+      <div class="role-metrics">
+        <span>${t('recap.actionScore')} <b>${row.actionScore}</b></span>
+        <span>${t('recap.creditShare')} <b>${Math.round((Number(row.creditShare) || 0) * 100)}%</b></span>
+        <span>${t('recap.roundsSurvived')} <b>${row.roundsSurvived}</b></span>
+      </div>
+      ${(row.keyActions || []).length
+        ? html`<div class="role-keys">${row.keyActions.slice(0, 3).map((action) => html`<span>${localizedPair(action.label, action.type)}</span>`)}</div>`
+        : html``}
+    </article>`)}`,
+    box,
+  )
 }
 
 function labelOf(key) {

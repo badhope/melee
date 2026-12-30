@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from .messages import format_message
+from .role_stats import build_role_stats
 from .teams import is_known_team, team_reference
 
 
@@ -620,6 +621,7 @@ def build_recap(events: list[dict[str, Any]]) -> dict[str, Any]:
         "guesses": counts.guesses,
         "rejected": counts.rejected,
         "perPlayer": counts.per_player,
+        "roleStats": build_role_stats(events),
         "highlights": [h.as_dict() for h in find_highlights(events)],
         "problems": verify_summary(summary, events),
         # 观战与战报的"这一手为什么慢"：全部来自真实观测，没有就是 0 / null。

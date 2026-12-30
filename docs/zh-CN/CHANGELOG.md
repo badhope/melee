@@ -4,6 +4,16 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [2.15.0] — 2026-12-30
+
+### 新增 — 多人赛制分角色/阵营贡献评分、角色榜与 Werewolf 竞价发言实验
+
+- **角色归因引擎（`role_stats.py`）**：纯事件日志模块，支持 `secret-mafia`、`coup`、`codenames`。推导每名选手的角色/阵营（黑手党/侦探/医生/村民；Coup 手牌与主角色；Codenames 队长/队员与动态队伍）、存活情况、关键动作（夜间击杀/医生救人/调查/投票/发言；Coup 声称/政变/刺杀/抢劫/质疑/阻挡/翻牌；Codenames 线索/正确/中立/对手/刺客翻牌/弃权），计算 `actionScore`（单场归一 0–100）与 `roleScore = 60% 操作分 + 40% 团队胜负 credit`；队内 `creditShare` 之和为 1.0；确定性 MVP。不触碰赛季单挑 Elo。
+- **洞察/战报/榜单 API**：`/matches/{id}/insights` 与 `/recap` 返回 `roleStats`（双语角色/阵营标签、按评分排序的选手、关键动作、队伍汇总）；`/stats` 新增 `roleLeaderboard`，聚合最近 60 场站内多人赛制（`coup`、`codenames`、`secret-mafia`），只统计 melee（导入统计返回空），含按赛制/角色/选手的场次、胜场、胜率、平均/最高角色评分与 MVP 次数。
+- **界面**：战报页新增「分角色表现」区（角色/阵营徽章、角色评分条、操作分、队内贡献、存活、关键动作、MVP 高亮）；首页侧栏新增「分角色榜」卡片，角色标签按语言显示；补齐中英 i18n 键。
+- **Werewolf Arena 竞价发言实验**：新增 `services/match/speaking_auction.py`，确定性复刻 Werewolf Arena 的竞价选人（最高价入选、排除上一发言者、并列时被提及者权重 ×2、种子随机），并新增 `docs/zh-CN/WEREWOLF-AUCTION-REPORT.md`，含 1200 seed 模拟表（并列约 50/50；被提及约 66.5%；排除上一发言者 100%；唯一最高价 100%）。不改 Secret Mafia 默认轮次与事件契约，不引入上游运行依赖。
+- **测试/实测**：新增 `test_role_stats.py`（7 项：Coup/Codenames/Secret Mafia 固定回放贡献断言、事件不可变、团队 credit/MVP/占比不变量、榜单聚合、archive overview 仅站内范围、竞价确定性与边界）。浏览器实测首页分角色榜（6 行）与代号战报（4 张角色卡 + MVP 高亮），零控制台/页面报错。全量门禁通过；未重打 Windows 二进制。
+
 ## [2.14.0] — 2026-12-30
 
 ### 新增 — Inspect AI 式冻结 manifest、任务契约与 EvalLog 端点

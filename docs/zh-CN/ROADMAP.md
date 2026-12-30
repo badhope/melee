@@ -159,6 +159,17 @@
 
 ## 已发布
 
+### 2.15.0 — 2026-12-30
+
+**多人/组队分角色贡献评分与社交赛制实验（minor）。**
+
+| 项 | 原因 | 验收 |
+|---|---|---|
+| 角色归因引擎 | 团队赛榜单只按胜场，无法区分角色贡献 | `role_stats.py`：Secret Mafia / Coup / Codenames 的角色、阵营、存活、关键动作、actionScore 与团队胜负 credit（`roleScore = 60% 操作 + 40% 团队`）、队内 creditShare 之和为 1、确定性 MVP；纯事件日志，不碰单挑 Elo |
+| 洞察 + 战报 + 榜单 | 分角色表现必须进入对局洞察与榜单 | `/matches/{id}/insights` 与 `/recap` 返回 `roleStats`；`/stats` 新增最近 60 场站内多人赛制的 `roleLeaderboard`；双语标签 |
+| 界面 | 观众需要可读的分角色区 | 战报页分角色表现卡片（徽章、评分条、操作分、队内贡献、存活、关键动作、MVP）；首页分角色榜卡片；中英 i18n |
+| Werewolf 竞价 | 评估竞价发言且不破坏默认规则 | `speaking_auction.py` 确定性最高价 / 提及双权重 / 排除上一发言者 + `docs/zh-CN/WEREWOLF-AUCTION-REPORT.md` 1200 seed 结果；默认 Secret Mafia 不变 |
+
 ### 2.14.0 — 2026-12-30
 
 **Inspect AI 式冻结 manifest、任务契约与 EvalLog 端点（minor）。**

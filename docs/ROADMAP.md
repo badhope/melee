@@ -159,6 +159,17 @@ These are decisions, not backlog. Re-adding them needs a new rationale.
 
 ## Released
 
+### 2.15.0 — 2026-12-30
+
+**Multiplayer role/team credit scoring and social-game experiments (minor).**
+
+| Item | Why | Acceptance |
+|---|---|---|
+| Role attribution engine | Team match leaderboards only counted wins; no role contribution | `role_stats.py`: Secret Mafia / Coup / Codenames role, team, survival, key actions, actionScore, team win credit (`roleScore = 60% action + 40% team credit`), team creditShare sums to 1, deterministic MVP; pure event-log, never touches 1v1 Elo |
+| Insights + recap + board | Role performance must be visible in match insights and rankings | `/matches/{id}/insights` + `/recap` include `roleStats`; `/stats` adds `roleLeaderboard` across latest 60 native multiplayer matches (melee only); bilingual labels |
+| UI | Audience needs a readable role section | Recap page Role performance cards (badge, score bar, action, credit share, survival, key actions, MVP); home Role leaderboard card; zh/en i18n |
+| Werewolf Arena bidding | Evaluate bid-based speaker order without breaking default rules | `speaking_auction.py` deterministic highest-bid / mention-double-weight / previous-speaker-excluded selection + `docs/zh-CN/WEREWOLF-AUCTION-REPORT.md` with 1200-seed results; default Secret Mafia unchanged |
+
 ### 2.14.0 — 2026-12-30
 
 **Inspect-AI-style frozen manifest, task contract and EvalLog endpoint (minor).**
