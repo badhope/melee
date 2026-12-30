@@ -723,7 +723,7 @@ def test_eval_route_edges(tmp_path, monkeypatch):
     reset_settings()
     client = make_client(tmp_path, monkeypatch, worker=False)
     try:
-        assert client.get("/eval/tasks").json()["count"] == 31
+        assert client.get("/eval/tasks").json()["count"] == 35
         assert client.delete("/eval/models/em_missing").status_code == 404
         assert client.get("/eval/runs/er_missing").status_code == 404
         assert client.get("/eval/leaderboard?track=invalid").status_code == 400
@@ -913,7 +913,7 @@ def test_leaderboard_repeat_stats_confidence_interval_and_mean_sort(tmp_path):
     # mean 80 ± 4.303 * 20 / sqrt(3) = 80 ± 49.69, clamped to [30.31, 100].
     assert stats["ci95Low"] == 30.31 and stats["ci95High"] == 100.0
     assert stats["passRate"] == 33.33               # 1 of 3 task attempts passed
-    assert v["overallScore"] == 12.5 and v["meanOverallScore"] == 10.0
+    assert v["overallScore"] == 11.11 and v["meanOverallScore"] == 8.89
     assert v["runs"] == 3 and v["totalAttempts"] == 3 and v["repeatedTracks"] == 1
     assert v["avgTrackStddev"] == 20.0
 
@@ -922,7 +922,7 @@ def test_leaderboard_repeat_stats_confidence_interval_and_mean_sort(tmp_path):
     assert s_stats["attempts"] == 2 and s_stats["meanScore"] == 75.0 and s_stats["stddev"] == 0.0
     assert s_stats["ci95Low"] == 75.0 and s_stats["ci95High"] == 75.0
     assert s_stats["passRate"] == 0.0
-    assert s["runs"] == 2 and s["meanOverallScore"] == 9.38
+    assert s["runs"] == 2 and s["meanOverallScore"] == 8.33
     assert s["avgTrackStddev"] == 0.0
 
     # Best-score ranking favors a lucky high result; mean ranking favors the steadier model.

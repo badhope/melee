@@ -77,8 +77,8 @@ def test_manifest_is_deterministic_frozen_and_declares_inspect_contract():
     assert first["id"] == MANIFEST_ID == "melee-eval-v2-2026-12-30"
     assert first["manifestVersion"] == 1
     assert first["suiteVersion"] == "eval-v2"
-    assert first["taskCount"] == 31 and first["trackCount"] == 8 and len(first["tracks"]) == 8
-    assert len(first["tasks"]) == 31
+    assert first["taskCount"] == 35 and first["trackCount"] == 9 and len(first["tracks"]) == 9
+    assert len(first["tasks"]) == 35
     assert [item["id"] for item in first["tasks"]] == sorted(item["id"] for item in first["tasks"])
     assert first["scorerVersion"] == VERIFIER_VERSION and first["solverVersion"] == "solver-v1"
     policy = first["sandboxPolicy"]
@@ -99,7 +99,7 @@ def test_manifest_is_deterministic_frozen_and_declares_inspect_contract():
         assert field in public
     assert "verifier" not in public and "env_spec" not in public
     summary = manifest_summary(first)
-    assert summary["manifestHash"] == first["manifestHash"] and summary["taskCount"] == 31
+    assert summary["manifestHash"] == first["manifestHash"] and summary["taskCount"] == 35
 
     # Mutating any task definition changes the task hash and the manifest hash.
     tasks = build_all_tasks(0)
@@ -221,10 +221,10 @@ def test_api_manifest_evallog_and_manifest_isolated_board(tmp_path, monkeypatch)
     client = make_client(tmp_path, monkeypatch, worker=False)
     try:
         manifest = client.get("/eval/manifest").json()
-        assert manifest["manifestHash"] == current_manifest_hash() and manifest["taskCount"] == 31
+        assert manifest["manifestHash"] == current_manifest_hash() and manifest["taskCount"] == 35
         tracks = client.get("/eval/tracks").json()
         assert tracks["manifestHash"] == manifest["manifestHash"] and tracks["manifestId"] == manifest["id"]
-        assert tracks["manifest"]["taskCount"] == 31
+        assert tracks["manifest"]["taskCount"] == 35
         tasks_res = client.get("/eval/tasks").json()
         assert tasks_res["manifestHash"] == manifest["manifestHash"]
         assert all({"dataset", "solver", "scorer", "sandbox"} <= set(item) for item in tasks_res["tasks"])

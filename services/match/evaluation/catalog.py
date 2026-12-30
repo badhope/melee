@@ -1,7 +1,7 @@
 """Evaluation suite metadata, task selection and public serialization.
 
 Suite ``eval-v2`` is the frontier-oriented hard suite. It adds multi-turn tool
-environments and harder deterministic single-turn tasks in 8 tracks. Hidden
+environments and harder deterministic single-turn tasks in 9 tracks. Hidden
 verifier specs / environment state stay in the server-side run snapshot and
 are never returned by the public task API.
 """
@@ -79,6 +79,17 @@ TRACKS: tuple[dict[str, Any], ...] = (
         "descriptionEn": "Controlled multi-turn tool environments: calendar scheduling, config incident remediation and a SQL audit report — graded on final state.",
         "skills": ["长程规划", "工具调用", "状态管理", "规则遵守"],
         "skillsEn": ["Long-horizon Planning", "Tool Use", "State Management", "Rule Following"],
+        "verifier": "interactive_state",
+    },
+    {
+        "id": "incident",
+        "name": "生产事故会诊",
+        "nameEn": "Incident Response",
+        "icon": "siren",
+        "description": "真实运维场景多轮会诊：查询指标、日志、变更、配置与 runbook，执行安全缓解动作并提交根因、证据链与回滚判断；禁止危险变更。",
+        "descriptionEn": "Real-world on-call incident drills: investigate metrics, logs, changes, configs and the runbook, apply one safe mitigation and submit root cause, evidence chain and rollback decision — dangerous changes are rejected.",
+        "skills": ["故障定位", "证据链", "变更安全", "回滚判断", "工具调用"],
+        "skillsEn": ["Root Cause Analysis", "Evidence Chain", "Change Safety", "Rollback Judgment", "Tool Use"],
         "verifier": "interactive_state",
     },
     {

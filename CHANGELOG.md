@@ -4,6 +4,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 The full history, including the early 0.x builds, lives in the [Chinese archive](docs/zh-CN/CHANGELOG.md). This file keeps the releases a reader is most likely to care about.
 
+## [2.18.0] — 2026-12-30
+
+### Added — Production Incident Response track in eval-v2 (real-world engineering drill)
+
+- **New `incident` track (4 hard multi-turn tasks, eval-v2 now 9 tracks / 35 tasks):** `incident-payments-timeout`, `incident-orders-db-lock`, `incident-catalog-cache-stampede`, `incident-notify-cert-expiry`. Each is a deterministic on-call drill with realistic metrics, noisy logs, change records, configs, topology and a runbook containing safe decoys plus forbidden high-risk actions.
+- **`IncidentEnv` (`services/match/evaluation/incidents.py`):** controlled in-process tool environment exposing `query_metrics`, `search_logs`, `get_changes`, `get_config`, `get_topology`, `get_runbook`, `apply_mitigation`, `get_state` and `final`; unknown services/tools/actions return readable errors; evidence IDs are only revealed by tool output and tracked as `seen`; forbidden actions are rejected by change-safety policy and recorded.
+- **Strict deterministic grading:** root cause code 0.30, evidence chain 0.25 (one ID from each required evidence group, only valid and tool-observed IDs), correct mitigation applied via `apply_mitigation` 0.15 + named in final 0.10, rollback target 0.10, no forbidden-change attempt 0.10; passed requires all six checks. Final JSON: `root_cause / evidence / mitigation / rollback / summary`; environment also accepts markdown-fenced JSON, prose-wrapped JSON and structured object answers.
+- **Catalog, manifest, UI and docs:** `catalog.TRACKS` adds `incident` (生产事故会诊 / Incident Response); manifest now freezes 35 tasks / 9 tracks (hash recomputed); `eval.js` `TRACK_ORDER` gains `incident`, i18n adds `eval.trackShort.incident`, quick/full labels become 9/35 across bilingual copy, `eval.html` fallback text updated. `docs/EVALUATION.md` + zh document the new track, rubric, tools and scenarios; README advances to 2.18.0.
+- **Tests:** new `services/match/tests/test_incident_track.py` (14 tests) covers all four scenarios' golden tool paths, forbidden-action rejection, partial credit, invalid/unseen evidence, rollback and JSON parsing edge cases, tool filtering/errors, determinism and multi-turn runner integration with a scripted model; existing eval tests updated from 31/8 to 35/9 and include golden scripts for all incident tasks.
+
 ## [2.17.0] — 2026-12-30
 
 ### Added — Benchmark Arena completion: all 10 planned benchmarks go native live (45 live games)

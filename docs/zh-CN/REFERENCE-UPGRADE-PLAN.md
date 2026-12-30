@@ -74,7 +74,7 @@
 
 ### v2.14.0 · 评测内核 Inspect AI / Terminal-Bench 化
 **参考：** Inspect AI（Dataset/Solver/Scorer/Sandbox + EvalLog）、Terminal-Bench（冻结任务集 + 容器验证）。
-- 新增 `evaluation/manifest.py`：把 eval-v2 的 31 题、8 赛道、评分器版本与任务哈希冻结为 `suite-v2-<date>` manifest；`eval_runs` 记录 `manifest_hash`；榜单只比较同一 manifest（跨版本不混榜）。
+- 新增 `evaluation/manifest.py`：把 eval-v2 的题集（2.18 起 35 题、9 赛道）、评分器版本与任务哈希冻结为 `suite-v2-<date>` manifest；`eval_runs` 记录 `manifest_hash`；榜单只比较同一 manifest（跨版本不混榜）。
 - 对齐 Inspect 的概念：任务定义中显式声明 `dataset / solver / scorer / sandbox` 字段，新增 `/eval/manifest` 与 `/eval/runs/{id}/log`（EvalLog 风格的 samples + scores + token 使用 + sandbox 隔离声明）。
 - 多轮交互环境与 Terminal-Bench 的验证方式对齐：每条任务声明验证器、超时、只读沙箱策略、禁止网络；在 runner 日志里落 `verifier_version`。
 - 测试：manifest hash 稳定性、跨版本榜单隔离、旧 run 兼容处理、API 契约测试。

@@ -4,6 +4,16 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [2.18.0] — 2026-12-30
+
+### 新增 — eval-v2「生产事故会诊」赛道（现实工程演练）
+
+- **新增 `incident` 赛道（4 道高难多轮题，eval-v2 现为 9 赛道 / 35 题）**：`incident-payments-timeout`、`incident-orders-db-lock`、`incident-catalog-cache-stampede`、`incident-notify-cert-expiry`。每个场景都是确定性值班演练，带逼真的指标、噪声日志、变更记录、配置、拓扑，以及包含安全干扰项与禁止高危动作的 runbook。
+- **`IncidentEnv`（`services/match/evaluation/incidents.py`）**：受控进程内工具环境，提供 `query_metrics`、`search_logs`、`get_changes`、`get_config`、`get_topology`、`get_runbook`、`apply_mitigation`、`get_state`、`final`；未知服务/工具/动作返回可读错误；证据 id 只能从工具输出看到并记录 `seen`；禁止动作被变更安全策略拒绝并记录尝试。
+- **严格确定性判分**：根因代码 0.30、证据链 0.25（每组必需证据命中一个，且只能引用存在且通过工具查看过的 EV id）、正确缓解动作已执行 0.15 + final 写明动作 id 0.10、回滚对象 0.10、未尝试危险变更 0.10；六项全过才算 passed。final JSON 字段：`root_cause / evidence / mitigation / rollback / summary`；同时接受 Markdown 代码块、带说明文字的嵌入 JSON 与结构化对象答案。
+- **目录/清单/界面/文档**：`catalog.TRACKS` 新增 `incident`（生产事故会诊 / Incident Response）；manifest 冻结 35 题 / 9 赛道并重算哈希；`eval.js` 的 `TRACK_ORDER` 加入 `incident`，i18n 新增 `eval.trackShort.incident`，快速/完整档位文案改为 9/35（中英同步），`eval.html` 静态回退文案同步；`docs/EVALUATION.md` 与中文版补充赛道、工具、场景表与评分细则；README 更新至 2.18.0。
+- **测试**：新增 `services/match/tests/test_incident_track.py`（14 项），覆盖 4 个场景的黄金工具路径、禁止动作拒绝、部分得分、非法/未查看证据、回滚与 JSON 解析边界、工具过滤与错误、确定性与脚本化模型多轮 runner 集成；既有评测测试计数从 31/8 更新为 35/9，并为事故题补充黄金脚本。
+
 ## [2.17.0] — 2026-12-30
 
 ### 新增 — Benchmark 竞技场计划清零：10 个原 planned benchmark 全部原生 live（45 个 live 赛制）

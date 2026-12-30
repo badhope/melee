@@ -159,6 +159,17 @@ These are decisions, not backlog. Re-adding them needs a new rationale.
 
 ## Released
 
+### 2.18.0 — 2026-12-30
+
+**Production Incident Response track — first real-world engineering scenario in eval-v2 (minor).**
+
+| Item | Why | Acceptance |
+|---|---|---|
+| `incident` track with 4 drills | melee needed a concrete engineering scenario beyond games | `IncidentEnv` + 4 deterministic multi-turn scenarios (payments timeout, orders DB lock, catalog cache stampede, notify cert expiry), each with metrics/logs/changes/configs/topology/runbook and safe/forbidden actions |
+| Strict deterministic rubric | A drill must grade real diagnosis and safe change behaviour, not prose | root cause 0.30 + evidence chain 0.25 (required groups, valid + tool-observed IDs) + applied mitigation 0.15 + mitigation field 0.10 + rollback 0.10 + change safety 0.10; all six required to pass |
+| eval-v2 integration | Reuse BYOK, runner, EvalLog, leaderboard and bilingual UI | catalogue 9 tracks / 35 tasks (quick 9), manifest hash refreshed, `eval.js` `TRACK_ORDER`, i18n track labels and counts, docs `EVALUATION` + README + release docs updated |
+| Tests / release | Prove golden path and failure modes | new `test_incident_track.py` (14 tests) + updated evaluation/manifest tests; full gates green; three-platform sync + melee-hk deployment |
+
 ### 2.17.0 — 2026-12-30
 
 **Benchmark Arena completion — all planned benchmark titles native live (minor), 45 live games.**

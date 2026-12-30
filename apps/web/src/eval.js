@@ -6,8 +6,8 @@ import { can, loadMe } from './role.js'
 
 bootstrapPage({ active: 'eval', titleKey: 'eval.pageTitle' })
 
-const TRACK_ORDER = ['cyber', 'code', 'web', 'sql', 'data', 'agent', 'math', 'office']
-let meta = { tracks: [], quickTasks: 0, fullTasks: 0, trackCount: 8, tracksById: new Map() }
+const TRACK_ORDER = ['cyber', 'code', 'web', 'sql', 'data', 'agent', 'incident', 'math', 'office']
+let meta = { tracks: [], quickTasks: 0, fullTasks: 0, trackCount: 9, tracksById: new Map() }
 let models = []
 let runs = []
 let board = null
@@ -95,7 +95,7 @@ function switchTab(tab, { keepHash = false } = {}) {
 function updateKpis() {
   el('evKpiModels').textContent = board ? String(board.totalModels ?? 0) : '—'
   el('evKpiRuns').textContent = String(runs.length)
-  el('evKpiTracks').textContent = String(meta.trackCount || meta.tracks.length || 8)
+  el('evKpiTracks').textContent = String(meta.trackCount || meta.tracks.length || 9)
   el('evKpiTasks').textContent = String(meta.fullTasks || 0)
 }
 
@@ -425,8 +425,8 @@ function renderCompare() {
     const latencies = entries.map((entry) => (entry.bestElapsedMs === null || entry.bestElapsedMs === undefined ? null : Number(entry.bestElapsedMs)))
     addRow(t('eval.compareOverall'), overall.map((value, index) => ({ text: fmtPct(value), title: t('eval.compareDelta', { gap: fmtPct(Math.max(...overall) - value) }) })), { bestIndex: maxIndex(overall) })
     addRow(t('eval.compareMeanOverall'), meanOverall.map((value, index) => ({ text: fmtPct(value), title: t('eval.compareDelta', { gap: fmtPct(Math.max(...meanOverall) - value) }) })), { bestIndex: maxIndex(meanOverall) })
-    addRow(t('eval.compareCoverage'), coverage.map((value, index) => ({ text: `${value}/${entries[index].trackCount || 8}` })), { bestIndex: maxIndex(coverage) })
-    addRow(t('eval.compareRepeated'), repeated.map((value, index) => ({ text: `${value}/${entries[index].trackCount || 8}` })), { bestIndex: maxIndex(repeated) })
+    addRow(t('eval.compareCoverage'), coverage.map((value, index) => ({ text: `${value}/${entries[index].trackCount || 9}` })), { bestIndex: maxIndex(coverage) })
+    addRow(t('eval.compareRepeated'), repeated.map((value, index) => ({ text: `${value}/${entries[index].trackCount || 9}` })), { bestIndex: maxIndex(repeated) })
     addRow(t('eval.compareVolatility'), volatility.map((value, index) => ({ text: value === null ? '—' : `σ ${value.toFixed(2)}`, title: value === null ? t('eval.noRepeat') : t('eval.compareVolatilityTitle', { n: entries[index].totalAttempts || entries[index].runs || 0, sd: value.toFixed(2) }) })), { bestIndex: minIndex(volatility) })
     addRow(t('eval.compareCost'), costs.map((value) => ({ text: value === null ? '—' : `$${value.toFixed(4)}` })), { bestIndex: minIndex(costs) })
     addRow(t('eval.compareLatency'), latencies.map((value) => ({ text: value === null ? '—' : `${value} ms` })), { bestIndex: minIndex(latencies) })

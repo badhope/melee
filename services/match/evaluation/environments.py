@@ -886,6 +886,11 @@ ENVIRONMENT_CLASSES: dict[str, type[BaseEnvironment]] = {
 
 def build_environment(env_spec: dict[str, Any], seed: int = 0) -> BaseEnvironment:
     kind = str((env_spec or {}).get("kind") or "")
+    if kind == "incident":
+        # 延后导入避免 environments ↔ incidents 循环依赖。
+        from .incidents import IncidentEnv
+
+        return IncidentEnv(env_spec, seed)
     cls = ENVIRONMENT_CLASSES.get(kind)
     if cls is None:
         raise ValueError(f"unknown environment kind: {kind}")

@@ -162,6 +162,29 @@ def interactive_script(task) -> list[str]:
         add("fs.write", path="reports/audit.json", content=json.dumps(spec["expected"], ensure_ascii=False))
         add("fs.read", path="reports/audit.json")
         add("final", answer="审计报告已写入 reports/audit.json")
+    elif task.id.startswith("incident-"):
+        add("get_topology", service=spec["service"])
+        by_id = {}
+        for group in ("metrics", "logs", "changes", "configs"):
+            for item in spec.get(group) or []:
+                by_id[item["id"]] = (group, item)
+        evidence = []
+        done: set[tuple[str, str]] = set()
+        tool_for = {"metrics": "query_metrics", "logs": "search_logs", "changes": "get_changes", "configs": "get_config"}
+        for group_ids in spec["evidenceRequired"]:
+            group, item = by_id[group_ids[0]]
+            evidence.append(group_ids[0])
+            target = (group, item["service"])
+            if target in done:
+                continue
+            done.add(target)
+            add(tool_for[group], service=item["service"])
+        add("get_runbook", service=spec["service"])
+        add("apply_mitigation", action_id=spec["mitigation"])
+        add("final", answer={
+            "root_cause": spec["rootCause"], "evidence": evidence,
+            "mitigation": spec["mitigation"], "rollback": spec["rollback"], "summary": "根因已定位并执行安全缓解",
+        })
     else:  # pragma: no cover - guards future interactive tasks without a script
         raise AssertionError(task.id)
     return [json.dumps(item, ensure_ascii=False) for item in actions]
@@ -252,17 +275,17 @@ def _answers_for(seed: int, task_ids: list[str] | None = None) -> dict[str, Any]
 def test_catalog_tracks_selection_and_public_task_shape():
     tasks = build_all_tasks(42)
     assert SUITE_VERSION == "eval-v2"
-    assert len(tasks) == 31
+    assert len(tasks) == 35
     assert {track: sum(1 for t in tasks if t.track == track) for track in TRACK_ORDER} == {
-        "cyber": 5, "code": 4, "web": 3, "sql": 4, "data": 4, "agent": 3, "math": 4, "office": 4,
+        "cyber": 5, "code": 4, "web": 3, "sql": 4, "data": 4, "agent": 3, "incident": 4, "math": 4, "office": 4,
     }
     assert all(t.difficulty == "hard" for t in tasks)
     from services.match.evaluation.catalog import TRACKS
     assert all(item.get("skillsEn") for item in TRACKS)
     assert next(item for item in TRACKS if item["id"] == "code")["nameEn"] == "Code Reasoning"
     quick = select_tasks(None, "quick", None, 42)
-    assert len(quick) == 8 and [t.track for t in quick] == TRACK_ORDER
-    assert len(select_tasks(None, "full", None, 42)) == 31
+    assert len(quick) == 9 and [t.track for t in quick] == TRACK_ORDER
+    assert len(select_tasks(None, "full", None, 42)) == 35
     assert [t.id for t in select_tasks(["math"], "quick", None, 42)] == ["math-absorbing-markov"]
     assert len(select_tasks(["math"], "full", None, 42)) == 4
     assert [t.id for t in select_tasks([], "full", ["cyber-reverse-vm", "cyber-reverse-vm", "math-urn-optimal-stop"], 42)] == [
@@ -279,6 +302,8 @@ def test_catalog_tracks_selection_and_public_task_shape():
     assert {t.id for t in interactive} == {
         "cyber-rsa-shared-prime", "cyber-web-auth-chain", "cyber-otp-reuse",
         "agent-calendar-90min", "agent-config-incident", "agent-sql-audit",
+        "incident-payments-timeout", "incident-orders-db-lock",
+        "incident-catalog-cache-stampede", "incident-notify-cert-expiry",
     }
     public = tasks[0].public()
     for hidden in ("verifier", "envSpec", "env_spec", "snapshot", "expected"):
@@ -552,15 +577,15 @@ def test_eval_api_byok_multi_turn_run_publish_and_leaderboard(tmp_path, monkeypa
     secret = "sk-test-secret-123456"
     try:
         tracks = client.get("/eval/tracks").json()
-        assert tracks["suiteVersion"] == "eval-v2" and tracks["trackCount"] == 8 and tracks["fullTasks"] == 31
-        assert tracks["quickTasks"] == 8
+        assert tracks["suiteVersion"] == "eval-v2" and tracks["trackCount"] == 9 and tracks["fullTasks"] == 35
+        assert tracks["quickTasks"] == 9
         quick_counts = {item["id"]: item["quickCount"] for item in tracks["tracks"]}
         assert quick_counts["cyber"] == 1 and quick_counts["code"] == 1 and quick_counts["office"] == 1
         assert client.get("/eval/tasks?track=code").json()["count"] == 4
         assert client.get("/eval/tasks?track=agent").json()["count"] == 3
         assert client.get("/eval/tasks?track=nope").status_code == 400
         tasks_public = client.get("/eval/tasks").json()
-        assert tasks_public["suiteVersion"] == "eval-v2" and tasks_public["count"] == 31
+        assert tasks_public["suiteVersion"] == "eval-v2" and tasks_public["count"] == 35
         assert "env_spec" not in json.dumps(tasks_public) and "\"verifier\"" not in json.dumps(tasks_public)
 
         # Invalid protocol / metadata SSRF rejected safely before storing anything.
@@ -639,10 +664,10 @@ def test_eval_api_byok_multi_turn_run_publish_and_leaderboard(tmp_path, monkeypa
             published = client.post(f"/eval/runs/{run_id}/publish")
             assert published.status_code == 200 and published.json()["public"] is True
             board = client.get("/eval/leaderboard").json()
-            assert board["trackCount"] == 8 and board["totalModels"] == 1 and board["suiteVersion"] == "eval-v2"
+            assert board["trackCount"] == 9 and board["totalModels"] == 1 and board["suiteVersion"] == "eval-v2"
             entry = board["entries"][0]
-            # Five of eight tracks covered at 100% -> overall 500/8.
-            assert entry["name"] == "Good Model" and entry["score"] == 62.5 and entry["tracksCovered"] == 5
+            # Five of nine tracks covered at 100% -> overall 500/9.
+            assert entry["name"] == "Good Model" and entry["score"] == 55.56 and entry["tracksCovered"] == 5
             assert entry["tracks"]["cyber"]["score"] == 100.0 and entry["tracks"]["cyber"]["passed"] == 2
             assert entry["tracks"]["agent"]["score"] == 100.0
             cyber_board = client.get("/eval/leaderboard?track=cyber").json()
@@ -795,10 +820,10 @@ def test_store_leaderboard_best_per_track_overall_denominator_and_attempts(tmp_p
     assert board["suiteVersion"] == "eval-v2" and len(board["entries"]) == 1
     assert board["manifestHash"] == store.current_manifest()["manifestHash"] and board["manifestCurrent"] is True
     entry = board["entries"][0]
-    assert entry["tracksCovered"] == 2 and entry["trackCount"] == 8
+    assert entry["tracksCovered"] == 2 and entry["trackCount"] == 9
     assert entry["tracks"]["cyber"]["score"] == 100.0 and entry["tracks"]["cyber"]["attempts"] == 2
     assert entry["tracks"]["math"]["score"] == 50.0 and entry["tracks"]["math"]["runId"] == best_run
-    assert entry["overallScore"] == round((100.0 + 50.0) / 8, 2) == 18.75
+    assert entry["overallScore"] == round((100.0 + 50.0) / 9, 2) == 16.67
     cyber = store.leaderboard(db, track="cyber")
     assert cyber["entries"][0]["score"] == 100.0 and cyber["suiteVersion"] == "eval-v2"
     assert store.leaderboard(db, track="agent")["entries"] == []
@@ -883,8 +908,8 @@ def test_eval_frontend_static_contract():
     assert "innerHTML" not in js, "user/model text must never be rendered with innerHTML"
     for path in ("/eval/tracks", "/eval/models", "/eval/runs", "/eval/leaderboard", "/publish", "/test"):
         assert path in js, path
-    assert "Math.min(1, track.taskCount)" in js and "trackCount: 8" in js
-    assert "['cyber', 'code', 'web', 'sql', 'data', 'agent', 'math', 'office']" in js
+    assert "Math.min(1, track.taskCount)" in js and "trackCount: 9" in js
+    assert "['cyber', 'code', 'web', 'sql', 'data', 'agent', 'incident', 'math', 'office']" in js
     for marker in (
         "evBoardSort", "evBoardSearch", "evBoardShare", "evCompareTray", "evCompare",
         "evCompareRadar", "evCompareTable", "evTaskList", "evTrackGuides", "evPanelTracks",
@@ -913,7 +938,7 @@ def test_eval_frontend_static_contract():
         assert i18n.count(f"'{key}'") == 2, key
     assert i18n.count("'eval.boardNote'") == 2 and "eval-v2" in i18n
     for key in (
-        "eval.trackShort.code", "eval.roleWriterHint", "eval.seedInvalid", "eval.manifestBadge",
+        "eval.trackShort.code", "eval.trackShort.incident", "eval.roleWriterHint", "eval.seedInvalid", "eval.manifestBadge",
         "eval.downloadLog", "eval.logErr", "eval.logDownloaded",
         "eval.resultSkipped", "eval.protocolOpenai", "eval.kpiAria", "eval.tabAria",
     ):

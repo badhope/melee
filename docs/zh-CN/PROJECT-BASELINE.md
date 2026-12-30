@@ -2,7 +2,7 @@
 
 > 这是全团队唯一的信息锚点。基线版本以远程 `main` 已发布的提交为准；工作树里的未提交改动只能标为“进行中”，不能写成已交付。
 >
-> 远端基线：tag `v2.17.0`（Benchmark 竞技场计划清零：十个原生确定性 benchmark 引擎、45 个 live 赛制、目录零 planned；发布提交以 tag 为准，精确 hash 以 `git rev-parse v2.17.0` 为准）
+> 远端基线：tag `v2.18.0`（eval-v2「生产事故会诊」赛道：4 个确定性多轮 SRE 演练、9 赛道 / 35 题、严格证据与变更安全评分；精确 hash 以 `git rev-parse v2.18.0` 为准）
 > 基线日期：2026-12-30
 > 维护规则：每次发版同时更新本文件、`CHANGELOG.md` 与 `services/match/version.py`；三处版本必须一致。
 
@@ -11,7 +11,8 @@
 | 项 | 当前值 | 说明 |
 |---|---|---|
 | 产品定位 | AI 原生可视化对抗观赛平台 | 不做“谁更强”的排行榜，核心是“这一局发生了什么、为什么、教练能否改变” |
-| 已发布版本 | `2.17.0` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v2.17.0`。在 2.16.0 之上：十个原生确定性 benchmark 引擎（`go`、`dark-hex`、`bargaining`、`word-association`、`word-art`、`coin-game`、`stratego`、`catan`、`diplomacy`、`avalon`）、默认策略 + 10 份 PromptProfile + 双语标签/演示名单、隐藏信息安全 `observe()`、2D 与通用 3D 矩形棋盘、23 项规则/边界新测试、完整 269 项契约测试；`/benchmarks` 零 planned，45 个 live 赛制（未装 TextArena 时 44 个）；全量门禁通过；未重打 Windows 二进制 |
+| 已发布版本 | `2.18.0` | 三平台（GitHub / Gitee / GitCode）`main` 与 tag `v2.18.0`。在 2.17.0 之上：eval-v2 新增现实工程「生产事故会诊」赛道——4 个确定性多轮演练（支付超时、订单库锁表、商品缓存雪崩、通知证书过期）、`IncidentEnv` 受控工具环境、严格六项判分（根因、已查看证据 id、已执行安全缓解、回滚、变更安全），9 赛道 / 35 题（快速 9）、manifest 重算、评测界面/i18n/文档更新、14 项新测试；全量门禁通过；未重打 Windows 二进制 |
+| 2.18.0 门禁 | 1795 passed / 1 skipped | 行覆盖率 93.17%、分支覆盖率 86.01%；UI 审计 Chromium 49/49（本机未装 Firefox/WebKit，记为 SKIP）、对比度 26/26、i18n 23/0、无障碍 10 页 0 问题、前端 gzip 体积 296.4/720 KiB（html 27.8、css 37.0、js 231.6）、外部验收 38/0（45 个赛制）、复杂场景韧性 15/0、前端单测 78/78、视觉回归 4 图零差异、安装器模板 v2.18.0；ruff/bandit/licenses/contract/CVE（1 条 moderate：Pillow GHSA-rr9w-vmjp-9cg9）/Docker/installer 全过；ALL GREEN（日志 `/tmp/melee-verify-2180.log`） |
 | 2.17.0 门禁 | 1781 passed / 1 skipped | 行覆盖率 93.1%、分支覆盖率 85.88%；UI 审计 Chromium 49/49（本机未装 Firefox/WebKit，记为 SKIP）、对比度 26/26、i18n 23/0、无障碍 10 页 0 问题、前端 gzip 体积 296.4/720 KiB（html 27.8、css 37.0、js 231.6）、外部验收 38/0（45 个赛制）、复杂场景韧性 15/0、前端单测 78/78、视觉回归 4 图零差异、安装器模板 v2.17.0；ruff/bandit/licenses/contract/CVE（1 条 moderate：Pillow GHSA-rr9w-vmjp-9cg9）/Docker/installer 全过；ALL GREEN（日志 `/tmp/melee-verify-2170.log`） |
 | 2.16.0 门禁 | 1678 passed / 1 skipped | 行覆盖率 91.2%、分支覆盖率 85.87%；UI 审计 Chromium 49/49（本机未装 Firefox/WebKit，记为 SKIP）、对比度 26/26、i18n 23/0、无障碍 10 页 0 问题、前端 gzip 体积 296.0/720 KiB（html 27.8、css 37.0、js 231.2）、外部验收 38/0（35 个赛制）、复杂场景韧性 15/0、前端单测 78/78、视觉回归 4 图零差异、安装器模板 v2.16.0；ruff/bandit/licenses/contract/CVE（1 条 moderate：Pillow GHSA-rr9w-vmjp-9cg9）/Docker/installer 全过；ALL GREEN（日志 `/tmp/melee-verify-2160.log`） |
 | 2.15.0 门禁 | 1665 passed / 1 skipped | 行覆盖率 93.0%、分支覆盖率 85.67%；UI 审计 Chromium 49/49（本机未装 Firefox/WebKit，记为 SKIP）、对比度 26/26、i18n 23/0、无障碍 10 页 0 问题、前端 gzip 体积 291.7/720 KiB（html 27.5、css 36.8、js 227.4）、外部验收 38/0（35 个赛制）、复杂场景韧性 15/0、前端单测 78/78、视觉回归 4 图零差异、安装器模板 v2.15.0；ruff/bandit/licenses/contract/CVE（1 条 moderate：Pillow GHSA-rr9w-vmjp-9cg9）/Docker/installer 全过；ALL GREEN（日志 `/tmp/melee-verify-2150.log`） |
@@ -19,7 +20,7 @@
 | 2.13.0 门禁 | 1654 passed / 1 skipped | 行覆盖率 93.0%、分支覆盖率 85.81%；UI 审计 Chromium 49/49（本机未装 Firefox/WebKit，记为 SKIP）、对比度 26/26、i18n 23/0、无障碍 10 页 0 问题、前端 gzip 体积 289.5/720 KiB（html 27.0、css 36.8、js 225.7）、外部验收 38/0（35 个赛制）、复杂场景韧性 15/0、前端单测 78/78、视觉回归 4 图零差异、安装器模板 v2.13.0；ruff/bandit/licenses/contract/CVE（1 条 moderate：Pillow GHSA-rr9w-vmjp-9cg9）/Docker/installer 全过；ALL GREEN（日志 `/tmp/melee-verify-2130.log`） |
 | 2.12.0 门禁 | 1646 passed / 1 skipped | 行覆盖率 93.24%、分支覆盖率 86.13%；UI 审计 Chromium 49/49（本机未装 Firefox/WebKit，记为 SKIP）、对比度 26/26、i18n 23/0、无障碍 10 页 0 问题、前端 gzip 体积 289.2/720 KiB（html 27.0、css 36.8、js 225.4）、外部验收 38/0（35 个赛制）、复杂场景韧性 15/0、前端单测 78/78、视觉回归 4 图零差异、安装器模板 v2.12.0；ruff/bandit/licenses/contract/CVE（1 条 moderate：Pillow GHSA-rr9w-vmjp-9cg9）/Docker/installer 全过；ALL GREEN（日志 `/tmp/melee-verify-2120.log`） |
 | 2.11.0 门禁 | 1641 passed / 1 skipped | 行覆盖率 93.24%、分支覆盖率 86.13%；UI 审计 Chromium 49/49（本机未装 Firefox/WebKit，记为 SKIP）、对比度 26/26、i18n 23/0、无障碍 10 页 0 问题、前端 gzip 体积 286.4/720 KiB（html 27.0、css 36.8、js 222.6）、外部验收 38/0（35 个赛制）、复杂场景韧性 15/0、前端单测 74/74、视觉回归 4 图零差异、安装器模板 v2.11.0；ruff/bandit/licenses/contract/CVE（1 条 moderate：Pillow GHSA-rr9w-vmjp-9cg9）/Docker/installer 全过；ALL GREEN（日志 `/tmp/melee-verify-2110.log`） |
-| 工作树状态 | clean | 2.17.0 发布提交后工作树 clean |
+| 工作树状态 | clean | 2.18.0 发布提交后工作树 clean |
 | 2.10.0 门禁 | 1635 passed / 1 skipped | 行覆盖率 93.24%、分支覆盖率 86.16%；UI 审计 Chromium 49/49（本机未装 Firefox/WebKit，记为 SKIP）、对比度 26/26、i18n 23/0、无障碍 10 页 0 问题、前端 gzip 体积 282.1/720 KiB（html 27.0、css 36.8、js 218.3）、外部验收 38/0（35 个赛制）、复杂场景韧性 15/0、前端单测 67/67、视觉回归 4 图零差异、安装器模板 v2.10.0；ruff/bandit/licenses/contract/CVE（1 条 moderate：Pillow GHSA-rr9w-vmjp-9cg9）/Docker/installer 全过；ALL GREEN（日志 `/tmp/melee-verify-2100.log`） |
 | 2.9.0 门禁 | 1627 passed / 1 skipped | 行覆盖率 93.22%、分支覆盖率 86.14%；UI 审计 Chromium 49/49（本机未装 Firefox/WebKit，记为 SKIP）、对比度 26/26、i18n 23/0、无障碍 10 页 0 问题、前端 gzip 体积 275.3/720 KiB（html 27.0、css 36.8、js 211.5）、外部验收 38/0（35 个赛制）、复杂场景韧性 15/0、前端单测 67/67、视觉回归 4 图零差异、安装器模板 v2.9.0；ruff/bandit/licenses/contract/CVE（1 条 moderate：Pillow GHSA-rr9w-vmjp-9cg9）/Docker/installer 全过；ALL GREEN（日志 `/tmp/melee-verify-290.log`） |
 | 2.8.0 门禁 | 1623 passed / 1 skipped | 行覆盖率 93.24%、分支覆盖率 86.16%；UI 审计 Chromium 49/49（本机未装 Firefox/WebKit，记为 SKIP）、对比度 26/26、i18n 23/0、无障碍 10 页 0 问题、前端 gzip 体积 271.8/720 KiB（html 27.0、css 36.8、js 208.0）、外部验收 38/0（35 个赛制）、复杂场景韧性 15/0、前端单测 65/65、视觉回归 4 图零差异（首页基线已更新为含 CC0 天际线版本）、安装器模板 v2.8.0；ruff/bandit/licenses/contract/CVE（1 条 moderate：Pillow GHSA-rr9w-vmjp-9cg9）/Docker/installer 全过；ALL GREEN（日志 `/tmp/melee-verify-280.log`） |

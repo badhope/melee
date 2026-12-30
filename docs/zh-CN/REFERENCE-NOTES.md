@@ -112,7 +112,7 @@
 
 ## 6. v2.14.0 采用记录（2026-12-30）
 - **Inspect AI → `evaluation/manifest.py` / `evallog.py`**：借鉴其 `EvalLog` 字段组织（version / status / eval spec / plan / results / stats / samples）与 `Dataset / Solver / Scorer / Sandbox` 任务契约，新增冻结清单与 EvalLog v2；不引 Python 依赖，不抄日志编辑器/UI。
-- **Terminal-Bench → 冻结任务与验证器版本**：manifest 冻结 31 题完整定义哈希，`eval_results.verifier_version` 逐条记录验证器版本，`sandboxPolicy` 明示无网络、无宿主文件系统、只读 SQLite、HTML 静态评分；旧 `eval-*` schema 直接丢弃、不做旧格式兼容。
+- **Terminal-Bench → 冻结任务与验证器版本**：manifest 冻结完整题集定义哈希（2.18 起 35 题），`eval_results.verifier_version` 逐条记录验证器版本，`sandboxPolicy` 明示无网络、无宿主文件系统、只读 SQLite、HTML 静态评分；旧 `eval-*` schema 直接丢弃、不做旧格式兼容。
 - **测试**：`services/match/tests/test_eval_manifest.py`（4 项）+ 既有评测测试迁移为 manifest 隔离；浏览器实测 `eval.html` manifest 标签/徽章与 EvalLog 下载。
 
 ## 7. v2.15.0 采用记录（2026-12-30）

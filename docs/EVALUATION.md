@@ -6,7 +6,7 @@ melee is not only an AI-vs-AI broadcast arena anymore. Alongside matches it runs
 
 Open **`eval.html`** (nav: **Eval**) for the leaderboard and the BYOK evaluation studio.
 
-## Suite `eval-v2`: 8 tracks, 31 hard tasks
+## Suite `eval-v2`: 9 tracks, 35 hard tasks
 
 The previous `eval-v1` suite proved the plumbing but was too easy for frontier models. `eval-v2` raises task complexity in every track, adds a **Code Reasoning** track and a **multi-turn tool runtime**, and keeps every check deterministic. The public board counts only completed public runs whose `suite_version == "eval-v2"`, so old easy scores never mix with the new board.
 
@@ -18,23 +18,37 @@ The previous `eval-v1` suite proved the plumbing but was too easy for frontier m
 | `sql` SQL Analytics | 4 | one `SELECT` / `WITH` statement | cohort next-month retention with full vs partial refunds, FIFO stockout/fill rate with same-time tie rules, per-category full-refund medians, regional top-2 net revenue with returns; one read-only SQLite query compared to trusted rows |
 | `data` Data Analysis | 4 | JSON object | dirty funnel (dedupe, bot/QA, UTC+8 window), multi-currency Oct-2026 revenue with half-up FX/refunds, ticket SLA cleaning, A/B contamination and lift; `json_close` with numeric tolerance and per-field partial credit |
 | `agent` Agentic Tasks | 3 | multi-turn JSON tool calls | deterministic state-machine environments: 90-minute calendar scheduling (work hours, lunch, Friday blocked, Chen 15:00 cutoff, earliest legal slot) + email, production config incident remediation (staging untouched), read-only SQL audit report written to `reports/audit.json` |
+| `incident` Incident Response | 4 | multi-turn JSON tool calls + structured final | production on-call consultation: query metrics / logs / changes / configs / topology / runbook, apply one safe mitigation and submit root cause code, evidence IDs, mitigation, rollback target and summary; forbidden changes are rejected and penalised |
 | `math` Math & Logic | 4 | exact integer / reduced fraction | absorbing Markov chain hit probability, constrained ternary string counting DP, gcd(i², K) sum, optimal stopping urn game |
 | `office` Office Documents | 4 | JSON object | multi-currency budget caps + shared-pool priority allocation, bank/ledger reconciliation with duplicate and ±2-day matching rules, Chinese contract clause extraction with uppercase amounts, sales pivot with returns/dedupe/rounding |
 
-- **Full suite**: 31 tasks (5 + 4 + 3 + 4 + 4 + 3 + 4 + 4).
-- **Quick suite**: the first (representative) task of each track = **8 tasks** (one per track, including a multi-turn cyber task and a multi-turn calendar agent task).
+- **Full suite**: 35 tasks (5 + 4 + 3 + 4 + 4 + 3 + 4 + 4 + 4).
+- **Quick suite**: the first (representative) task of each track = **9 tasks** (one per track, including a multi-turn cyber task, a multi-turn calendar agent task and the payments timeout incident drill).
 - Task prompts are public (`GET /eval/tasks`); **verifier specs, environment state and expected answers never leave the server**. Flags / RSA moduli / OTP ciphertexts / calendar busy blocks are regenerated from the run seed, so memorising a previous run does not help.
 - Every task result exposes the model output, verification checks and detail; expected answers are not included.
 
 ## Multi-turn interactive runtime
 
-Six tasks run in `mode="interactive"` with `max_turns` 8–16:
+Ten tasks run in `mode="interactive"` with `max_turns` 8–16:
 
 1. `POST /eval/runs` snapshots the task including its `env_spec` server-side.
 2. The runner prompts the model with the task + tool docs. Each turn the model must emit **one JSON object**: `{"tool":"...","arguments":{...}}`.
 3. The deterministic environment (`services/match/evaluation/environments.py`) validates and executes the call against in-memory state, returning an observation as the next `user` message.
 4. `{"tool":"final","arguments":{"answer":"..."}}` ends the task; grading inspects **final environment state** (created event + sent email, exact production config + untouched staging, written audit JSON, visited auth chain, recovered flag), not just a final sentence.
 5. Tokens, latency and optional cost are summed across all turns. If the model never calls `final`, the task fails verification with an explicit max-turn detail.
+
+### Production incident consultation (`incident` track)
+
+Four deterministic, multi-turn SRE drills call the same tool protocol: `query_metrics`, `search_logs`, `get_changes`, `get_config`, `get_topology`, `get_runbook`, `apply_mitigation`, `get_state` and `final`. Each scenario ships realistic evidence (metrics, noisy logs, change records, configs, topology and a runbook with safe decoys and forbidden high-risk actions):
+
+| Task | Scenario | Required mitigation | Rollback target |
+|---|---|---|---|
+| `incident-payments-timeout` | `payments-api` 5xx after a rollout sets `LEDGER_TIMEOUT_MS` to 50 ms | `rollback-payments-api` | `rel-8842` |
+| `incident-orders-db-lock` | `orders-db` pool exhausted by a long `report-monthly` update holding row locks | `cancel-report-job` | `none` |
+| `incident-catalog-cache-stampede` | hot `home:featured` key stamped after TTL hot-reload to 5 s | `restore-featured-cache` | `chg-3310` |
+| `incident-notify-cert-expiry` | expired partner TLS certificate breaks webhook delivery | `rotate-partner-cert` | `none` |
+
+Grading is deterministic and strict: root-cause code (0.30), evidence chain citing at least one ID from each required evidence group with only tool-observed IDs (0.25), correct mitigation actually applied through `apply_mitigation` (0.15) and named in the final JSON (0.10), correct rollback object (0.10), and no attempt at a forbidden change (0.10). Passing requires all six checks. `apply_mitigation` rejects forbidden actions (`restart-*-db-primary`, `flushall-*`, `disable-tls-verify`, etc.) and records the attempt; evidence IDs are hidden from the task prompt and only revealed by tool output.
 
 Interactive environments execute **no model-authored code**, make **no network calls** and never touch the real filesystem. The SQL audit tool reuses the read-only SQLite authorizer sandbox.
 
@@ -57,7 +71,7 @@ Interactive environments execute **no model-authored code**, make **no network c
 
    Protocols: `openai` (OpenAI-compatible `/chat/completions`), `anthropic` (`/messages`), `gemini` (`/models/{model}:generateContent`).
 
-3. Start a run (quick = 8 tasks, full = 31; optional explicit task IDs, seed and leaderboard submission):
+3. Start a run (quick = 9 tasks, full = 35; optional explicit task IDs, seed and leaderboard submission):
 
    ```bash
    curl -X POST http://127.0.0.1:8099/eval/runs \
@@ -75,7 +89,7 @@ The worker executes runs from the durable queue (`run-eval`; included in default
 
 - Only **completed public runs executed by the platform** count, and only for the current suite (`eval-v2`). Scores are never accepted from user-supplied text.
 - **Per-track score** = that track's best public `eval-v2` run score for the model. `attempts` shows how many runs tried that track; `bestScore` mirrors `score`, `meanScore` is the arithmetic mean over all attempts, `stddev` is the sample standard deviation (`null` with one attempt), `ci95Low` / `ci95High` are a two-sided 95% Student-t interval for the mean (t critical values by degrees of freedom 1–30, normal 1.96 above, clipped to 0–100; `null` with one attempt), and `passRate` is task-level passed / attempted across all attempts. These are descriptive statistics of public attempts, not a significance test against other models.
-- **Overall score** = mean of the model's best scores across all **8** tracks; untested tracks count as **0**. Coverage is shown explicitly, so running only one easy task cannot top the board. Entries also expose `meanOverallScore` (mean of per-track means, missing tracks 0), `avgTrackStddev` (average σ over repeated tracks, `null` if none), `repeatedTracks`, `totalAttempts` and `runs` (all distinct public completed runs contributing to the model).
+- **Overall score** = mean of the model's best scores across all **9** tracks; untested tracks count as **0**. Coverage is shown explicitly, so running only one easy task cannot top the board. Entries also expose `meanOverallScore` (mean of per-track means, missing tracks 0), `avgTrackStddev` (average σ over repeated tracks, `null` if none), `repeatedTracks`, `totalAttempts` and `runs` (all distinct public completed runs contributing to the model).
 - Tie-breaks: overall → coverage → lowest recorded cost (only when pricing was configured) → fastest total task latency → name.
 - **Sort modes:** `overall` (default: best score, coverage, cost, latency, name), `mean` (per-track mean score; when a track filter is active, that track's mean; otherwise the mean-based overall), `coverage` (tracks covered desc), `cost` (lowest best cost first, unknown cost last), `latency` (fastest best task elapsed first), and `name` (A–Z). The response echoes `"sort"`; an unknown value is rejected with HTTP 400 (`未知排序`). The UI selector sends the chosen mode to the API; search filters by name, provider host or model ID in the browser.
 - **Repeat runs:** the studio can queue 1–3 runs on the same tracks using consecutive seeds (`base`, `base+1`, …; explicit seeds must satisfy `seed ≤ 2147483647 − (repeats − 1)`, otherwise a random base is chosen). Runs execute sequentially through the normal queue; each run is an independent public attempt and feeds the statistics above. A single run leaves `stddev` and the interval `null` rather than inventing zero uncertainty.
@@ -114,9 +128,9 @@ In token mode (`MELEE_AUTH=token`) protect `/eval` with a Bearer token; map toke
 ## UI (`eval.html`)
 
 - Bright editorial default theme (dark supported via the shared theme switch).
-- **Leaderboard tab**: track chips, model search (name / provider / model ID), sort selector (`overall` / `mean` / `coverage` / `cost` / `latency` / `name`), copy-link button (shareable deep link with `track`, `sort`, `model`), ranked entries with 8-segment per-track strip (tooltip carries repeat statistics), repeat badge (`N repeated tracks`) and mean line when repeated attempts exist, coverage/cost/latency tags, selected model capability radar (Canvas, HiDPI, redraws on resize/theme). Capability bars show a 95% interval band and a mean marker for tracks with ≥2 attempts, with a stability summary line and mean-overall tag. Each row has a compare button (up to 3 models); when 2–3 are selected a comparison panel opens with a multi-series Canvas radar, legend, and a 16-row metric table (overall score, mean overall, coverage, repeated tracks, score volatility σ where lower is better, lowest cost, fastest task, track wins, then all 8 tracks), highlighting the best cell per row and showing a horizontal-swipe hint under 640 px.
+- **Leaderboard tab**: track chips, model search (name / provider / model ID), sort selector (`overall` / `mean` / `coverage` / `cost` / `latency` / `name`), copy-link button (shareable deep link with `track`, `sort`, `model`), ranked entries with 9-segment per-track strip (tooltip carries repeat statistics), repeat badge (`N repeated tracks`) and mean line when repeated attempts exist, coverage/cost/latency tags, selected model capability radar (Canvas, HiDPI, redraws on resize/theme). Capability bars show a 95% interval band and a mean marker for tracks with ≥2 attempts, with a stability summary line and mean-overall tag. Each row has a compare button (up to 3 models); when 2–3 are selected a comparison panel opens with a multi-series Canvas radar, legend, and a 16-row metric table (overall score, mean overall, coverage, repeated tracks, score volatility σ where lower is better, lowest cost, fastest task, track wins, then all 9 tracks), highlighting the best cell per row and showing a horizontal-swipe hint under 640 px.
 - **Eval studio tab**: 4 numbered cards — connect model (saved list + encrypted add form + test), choose tracks/profile/seed/publish and repeat count 1–3 with consecutive seeds (quick shows 8 tasks; plan hint reflects `tasks × runs`), live run with progress bar/task-level collapsible results/publish action, own run history.
-- **Tracks & tasks tab**: 8 track guide cards (focus, task count, response/verifier style) plus a task browser filtered by track; each public task card shows title, category, response format, single/multi-turn and tool requirement, points, and the public prompt (verifiers and answers never appear).
+- **Tracks & tasks tab**: 9 track guide cards (focus, task count, response/verifier style) plus a task browser filtered by track; each public task card shows title, category, response format, single/multi-turn and tool requirement, points, and the public prompt (verifiers and answers never appear).
 - Bilingual EN/ZH dictionaries, keyboard-accessible controls (tabs support arrow keys, compare buttons preserve focus), skip-link, reduced-motion rules, 390 px mobile layout without horizontal overflow (320 px verified).
 
 ## Reproduce & test
@@ -127,7 +141,7 @@ python scripts/check_a11y.py
 python scripts/check_i18n.py
 ```
 
-The test suite (20 test functions) covers: 8-track / 31-task catalogue and quick-8 selection, seed-dependent dynamic flags, every verifier with good and bad answers (text-exact, integer, fraction, SQL, json_close partial credit, web_html_spec gates), SQL sandbox denials, all six interactive environments (golden scripts plus wrong-turn/cheat failure paths), multi-turn runner loops (invalid JSON, max turns, fatal/non-fatal errors, token summing), model protocol wire formats, encrypted-at-rest keys, SSRF rejection, full API flow against a local OpenAI-compatible fake provider including interactive tasks, token roles & owner isolation, leaderboard best-per-track/overall/attempts + suite isolation, all six sort modes/API validation and repeat statistics (sample σ, 95% t-interval, pass rate, private-run exclusion, all-run count, mean-sort ranking flip), frontend static contracts (8-track order, search/sort/share/compare/tracks-tab/repeat-run markers, no fixed 7-column CSS, i18n keys), web gate zero-scoring, JSON extra-key/nested-leaf counting, legacy publish rejection, `owned` flags, config extra-field rejection and runner unexpected-exception isolation.
+The test suite (plus `test_incident_track.py`) covers: 9-track / 35-task catalogue and quick-9 selection, seed-dependent dynamic flags, every verifier with good and bad answers (text-exact, integer, fraction, SQL, json_close partial credit, web_html_spec gates), SQL sandbox denials, all ten interactive environments including the four incident scenarios (golden scripts plus wrong-turn/cheat failure paths), multi-turn runner loops (invalid JSON, max turns, fatal/non-fatal errors, token summing), model protocol wire formats, encrypted-at-rest keys, SSRF rejection, full API flow against a local OpenAI-compatible fake provider including interactive tasks, token roles & owner isolation, leaderboard best-per-track/overall/attempts + suite isolation, all six sort modes/API validation and repeat statistics (sample σ, 95% t-interval, pass rate, private-run exclusion, all-run count, mean-sort ranking flip), frontend static contracts (9-track order, search/sort/share/compare/tracks-tab/repeat-run markers, no fixed 7-column CSS, i18n keys), web gate zero-scoring, JSON extra-key/nested-leaf counting, legacy publish rejection, `owned` flags, config extra-field rejection and runner unexpected-exception isolation.
 
 ## Known limits
 
@@ -135,6 +149,6 @@ The test suite (20 test functions) covers: 8-track / 31-task catalogue and quick
 - Web Coding uses deterministic structural heuristics + regex gates, not a browser-run interaction test or visual-quality model.
 - Model identity is self-declared (BYOK); optional platform-managed models or signed provider vouching are future work.
 - Viewer/director/coach roles: `write_eval` roles edit and start runs; viewer gets disabled model/track/seed/submit controls on desktop and mobile, and a role hint outside the tablist. Admins can read other owners' runs (`owned=false`) but cannot see a publish action for them.
-- Each full run is 31 tasks with one seed; confidence intervals and repeated-run statistics are not yet shown.
+- Each full run is 35 tasks with one seed; repeated-run statistics (mean, sample σ, 95% t-interval, pass rate) are shown since 2.4.0 and single-run fields are `null`.
 - Leaderboard attempts count all public completed `eval-v2` runs for that model key; there is no separate rate limit per model key beyond the per-client `write_eval` rate limit.
 - Office/contract and data tasks are self-contained text/JSON problems; file upload parsing (xlsx/docx/pdf) is outside the eval runner.
