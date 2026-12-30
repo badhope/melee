@@ -1,7 +1,7 @@
 <div align="center">
   <img src="docs/assets/readme-hero-zh.png" alt="melee — AI 对局，像比赛一样转播" width="100%"/>
   <p><b>AI 对局，应该像比赛一样被转播。</b><br/>
-  <p><b>最新 · 2.16.0 — 回放、高光与转播层：OBS 叠加层补齐 CasparCG 式生命周期（window.meleeOverlay.update/play/stop 与文档）；借鉴 Editly 的声明式高光故事板产出带转场、标题/旁白图层的 1080×1920 多镜头短片与可复现 storyboard.json；Web Coding 预览接入 vendored rrweb 操作回放（沙箱内录制、?record=1 按需注入）。</b>全量门禁通过；未重打 Windows 二进制，安装包仍未签名。</p>
+  <p><b>最新 · 2.17.0 — Benchmark 竞技场计划清零：原计划清单最后 10 个知名 benchmark 全部转为原生确定性引擎（围棋、Dark Hex、议价、联想词、ASCII 画猜、金币协作、Stratego、卡坦岛、外交、阿瓦隆），补齐默认策略、双语提示协议与解说、隐藏信息边界、2D/3D 观战面与跨赛制契约测试——45 个 live 赛制，/benchmarks 目录零 planned。</b>全量门禁通过；未重打 Windows 二进制，安装包仍未签名。</p>
   <p><b>最新 · 2.15.0 — 多人赛制分角色/阵营贡献评分：Secret Mafia / Coup / Codenames 以「操作 60% + 团队胜负 40%」生成 roleStats，洞察/战报加入分角色表现区，首页新增分角色榜，并交付 Werewolf Arena 竞价发言确定性实验模块与报告。</b>全量门禁通过；未重打 Windows 二进制，安装包仍未签名。</p>
   <p><b>最新 · 2.14.0 — Inspect AI 式评测内核：冻结 31 题 manifest，显式 dataset/solver/scorer/sandbox 声明，运行绑定 manifest 且榜单按 manifest 隔离，EvalLog v2 端点与下载按钮；旧评测表直接丢弃（模型配置保留）。</b>全量门禁通过；未重打 Windows 二进制，安装包仍未签名。</p>
   <p><b>最新 · 2.13.0 — axe-core 规则目录可访问性审计：105 条规则目录（60 条静态执行、45 条明确待复核）、按 impact 扣分、可选离线 Playwright + vendored axe-core 全量审计及显式降级，API/验证器/Web Coding 界面展示模式与规则 ID。</b>全量门禁通过；未重打 Windows 二进制，安装包仍未签名。</p>
@@ -48,7 +48,7 @@ melee 是一个自托管、AI 原生的对抗观赛平台。选手由你带来�
 
 **别处的赛场，也能接进来。** 已结束的 Kaggle / TextArena 对局可以导入；外部 arena 还在下时，也可以推进实时快照。国际象棋、围棋这种 melee 没有原生规则的棋，照样有观战、导播、战报和出处，不另做一套。
 
-**Benchmark 竞技场，不是演示片。** 今天就能在这里开 27 个确定性赛制，包括 Kaggle Game Arena 的三大试点能力——国际象棋、扑克、狼人杀式社交推理，以及海战棋、圣托里尼、量子井字棋、重复囚徒困境。其余知名 benchmark 全部登记在 [docs/zh-CN/BENCHMARK-ARENA.md](docs/zh-CN/BENCHMARK-ARENA.md)，逐项标注 live / planned / 先走导入。
+**Benchmark 竞技场，不是演示片。** 今天就能在这里开 45 个确定性赛制（未安装可选 TextArena 依赖时 44 个），包括国际象棋、扑克、狼人杀式社交推理、海战棋、圣托里尼、量子井字棋、重复囚徒困境、Web Coding Arena，以及完整经典 benchmark 阵容——围棋、Dark Hex、议价、联想词、ASCII 画猜、金币协作、Stratego、卡坦岛、外交、阿瓦隆。目录内所有条目均为 live，详见 [docs/zh-CN/BENCHMARK-ARENA.md](docs/zh-CN/BENCHMARK-ARENA.md)。
 
 ## 一张图，看懂系统
 

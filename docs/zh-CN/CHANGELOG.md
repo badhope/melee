@@ -4,6 +4,16 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [2.17.0] — 2026-12-30
+
+### 新增 — Benchmark 竞技场计划清零：10 个原 planned benchmark 全部原生 live（45 个 live 赛制）
+
+- **十个纯函数确定性引擎**：`go`（9×9 围棋：提子、自杀禁入、简单劫、连续停着 / 162 手中国规则数子、黑贴 5.5 目）、`dark-hex`（7×7 暗棋六边形连接：撞子探明并交出回合、满盘按子数结算）、`bargaining`（4 件私密估值物品轮流报价、接受/拒绝、六次未成交判和）、`word-association`（2 队 × 2 人、线索类别 → 6 候选词、3/2/1 分、4 回合轮换出题/猜词）、`word-art`（2 队 × 2 人、10 张预置 ASCII 图案、4 候选词、3/2/1 分、3 回合）、`coin-game`（2v2 私有 6×6 棋盘、队友偏好颜色、+1/−1 金币、`[红1, 蓝1, 红2, 蓝2]` 严格交替）、`stratego`（10×10 隐藏 40 子阵型、侦察兵滑行、工兵拆弹/间谍刺元帅/炸弹同归、夺旗即胜）、`catan`（19 格岛屿 54 顶点/72 边、蛇形开局、确定性骰子、强盗、修路/定居/城市、4:1 银行、先到 10 分）、`diplomacy`（12 领地紧凑地图 2–4 人同时 hold/move/support、支援切断、对撞弹回、击退、补给中心过半胜）、`avalon`（5–6 人梅林/派西维尔/忠臣对刺客/莫甘娜、提案与 5 连否决、任务、刺杀梅林）。
+- **目录收口**：`services/match/benchmarks.py` 所有条目都带 `gameId` 且为 `live`；安装 TextArena 时 `liveGames == 45`（未安装 44），`planned` 清零。`registry.catalog()` 为 10 个新 id 提供 label/players/family/benchmark，`source: builtin`。
+- **选手 / 提示 / 转播接线**：`agents/strategy.py` 为 10 个新赛制补齐确定性默认策略（围棋/Stratego/卡坦岛/阿瓦隆/画猜/金币等），默认 `BoardAgent` 可合法完赛；`prompting.py` 新增 10 份 `PromptProfile` 规则协议；`messages.py` 与 `apps/web/src/i18n.js` 补齐中英 `game.*` 赛制名；`teams.py` 与 `messages.py` 新增 `good`/`evil`（仁方/影方）；`api.js` 新增图标/色调；`scripts/_demo.py` 与 `scripts/seed_demo.py` 补齐双语演示名单与演示顺序。
+- **观战面**：新引擎统一暴露矩形 `gameState.board`，2D `renderBoard` 与通用 3D 网格无需特判即可呈现围棋 9×9、Dark Hex 7×7、Stratego 10×10、卡坦岛 5×5、外交 2×6、阿瓦隆 1×N、议价 1×4、联想词 1×6、ASCII 画猜 6×12 与金币协作 6×12 双棋盘。
+- **文档与测试**：`docs/BENCHMARK-ARENA.md` 与中文版新增第 7 批、列出 45 赛制完整库并把「计划中 / 先走导入」改为无；README/README.zh-CN、STATUS、ROADMAP、PROJECT-BASELINE 推进到 2.17.0。新增 `services/match/tests/test_benchmark_games_batch5.py`（23 项）覆盖 10 个引擎规则、隐藏信息边界、非法/错误分支、弃权、确定性与 JSON 序列化；`test_benchmark_games_batch4.py`、`test_coup.py`、`scripts/acceptance.py` 的旧计数 35/34 更新为 45/44；`test_benchmark_games.py` 改为断言全目录 live。全部赛制通过完整 `test_games_parity.py` 契约套件（269 项：解说、导播提示、离线/在线一致、战报核验、帧渲染）。
+
 ## [2.16.0] — 2026-12-30
 
 ### 新增 — 回放、高光与转播层（叠加层生命周期、竖屏故事板短片、rrweb 操作回放）

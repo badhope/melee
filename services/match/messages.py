@@ -224,6 +224,8 @@ MESSAGES: dict[str, dict[str, str]] = {
     "team.assassin": {"en": "Assassin", "zh": "刺客"},
     "team.mafia": {"en": "Mafia", "zh": "黑手党"},
     "team.village": {"en": "Village", "zh": "村民阵营"},
+    "team.good": {"en": "Good", "zh": "仁方"},
+    "team.evil": {"en": "Evil", "zh": "影方"},
     "team.indexed": {"en": "Team {n}", "zh": "第 {n} 队"},
 
     # ---- 分享落地页 ----
@@ -365,6 +367,16 @@ MESSAGES: dict[str, dict[str, str]] = {
     "game.five-in-a-row": {"en": "Five in a Row", "zh": "五子连珠"},
     "game.chess-openings": {"en": "Chess Openings", "zh": "开局国际象棋"},
     "game.coup": {"en": "Coup", "zh": "政变 Coup"},
+    "game.go": {"en": "Go", "zh": "围棋"},
+    "game.dark-hex": {"en": "Dark Hex", "zh": "Dark Hex"},
+    "game.bargaining": {"en": "Bargaining", "zh": "议价 Bargaining"},
+    "game.word-association": {"en": "Word Association", "zh": "联想词"},
+    "game.word-art": {"en": "Word Art", "zh": "ASCII 画猜"},
+    "game.coin-game": {"en": "Coin Game", "zh": "金币协作"},
+    "game.stratego": {"en": "Stratego", "zh": "Stratego"},
+    "game.catan": {"en": "Settlers of Catan", "zh": "卡坦岛"},
+    "game.diplomacy": {"en": "Diplomacy", "zh": "外交 Diplomacy"},
+    "game.avalon": {"en": "Avalon", "zh": "阿瓦隆"},
 }
 
 

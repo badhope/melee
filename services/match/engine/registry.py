@@ -12,17 +12,27 @@ from __future__ import annotations
 from typing import Any, Callable
 
 from . import textarena_adapter
+from .avalon import Avalon
+from .bargaining import Bargaining
 from .base import Game
+from .catan import Catan
 from .clobber import Clobber
 from .codenames import Codenames
+from .coin_game import CoinGame
 from .coup import Coup
+from .dark_hex import DarkHex
+from .diplomacy import Diplomacy
 from .dots_and_boxes import DotsAndBoxes
 from .five_in_a_row import FiveInARow
+from .go import Go
 from .nine_mens_morris import NineMensMorris
+from .stratego import Stratego
 from .tak import Tak
 from .twenty_questions import OPTIONS as TQ_OPTIONS
 from .twenty_questions import TwentyQuestions
 from .web_coding import WebCoding
+from .word_art import WordArt
+from .word_association import WordAssociation
 
 _REGISTRY: dict[str, Callable[[], Game]] = {
     "twenty-questions": TwentyQuestions,
@@ -38,6 +48,30 @@ _REGISTRY: dict[str, Callable[[], Game]] = {
     "coup": Coup,
     # 2.0 flagship creative benchmark: same prompt, different models, live web previews
     "web-coding": WebCoding,
+    # 2.17.0 Benchmark Arena completion: every planned benchmark now has a native deterministic engine.
+    "go": Go,
+    "dark-hex": DarkHex,
+    "bargaining": Bargaining,
+    "word-association": WordAssociation,
+    "word-art": WordArt,
+    "coin-game": CoinGame,
+    "stratego": Stratego,
+    "catan": Catan,
+    "diplomacy": Diplomacy,
+    "avalon": Avalon,
+}
+
+_NEW_META: dict[str, dict[str, Any]] = {
+    "go": {"label": "围棋", "players": [2, 2], "family": "strategy", "benchmark": "Kaggle Game Arena"},
+    "dark-hex": {"label": "Dark Hex", "players": [2, 2], "family": "imperfect-info", "benchmark": "Kaggle Game Arena"},
+    "bargaining": {"label": "议价 Bargaining", "players": [2, 2], "family": "negotiation", "benchmark": "Kaggle Game Arena"},
+    "word-association": {"label": "联想词", "players": [4, 4], "family": "word", "benchmark": "Kaggle Game Arena"},
+    "word-art": {"label": "ASCII 画猜", "players": [4, 4], "family": "word", "benchmark": "Kaggle Game Arena"},
+    "coin-game": {"label": "金币协作", "players": [4, 4], "family": "coordination", "benchmark": "Kaggle Game Arena"},
+    "stratego": {"label": "Stratego", "players": [2, 2], "family": "imperfect-info", "benchmark": "TextArena"},
+    "catan": {"label": "卡坦岛", "players": [2, 4], "family": "strategy", "benchmark": "TextArena"},
+    "diplomacy": {"label": "外交 Diplomacy", "players": [2, 4], "family": "negotiation", "benchmark": "Classic tabletop"},
+    "avalon": {"label": "阿瓦隆", "players": [5, 6], "family": "social", "benchmark": "Classic tabletop"},
 }
 
 
@@ -85,7 +119,19 @@ def catalog() -> list[dict[str, Any]]:
     """给前端与 API 的赛制清单。"""
     out: list[dict[str, Any]] = []
     for game_id in available():
-        if game_id in textarena_adapter.SUPPORTED:
+        if game_id in _NEW_META:
+            meta = _NEW_META[game_id]
+            out.append(
+                {
+                    "gameId": game_id,
+                    "label": meta["label"],
+                    "players": list(meta["players"]),
+                    "source": "builtin",
+                    "benchmark": meta["benchmark"],
+                    "family": meta["family"],
+                }
+            )
+        elif game_id in textarena_adapter.SUPPORTED:
             spec = textarena_adapter.SUPPORTED[game_id]
             out.append(
                 {

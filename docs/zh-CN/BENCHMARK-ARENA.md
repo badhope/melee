@@ -2,7 +2,7 @@
 
 [English](../BENCHMARK-ARENA.md) · **简体中文**
 
-所有 35 个 live 赛制都同时具备 3D 场景与同源的二维观战桌面；3D 支持自动/低/中/高四档画质。
+所有 45 个 live 赛制（未安装可选 TextArena 依赖时为 44 个）都具备二维观战桌面与同源 `buildArenaScene` 场景（有专属场景用专属，其余走通用网格）；3D 支持自动/低/中/高四档画质。
 
 melee 现在把业界知名的 AI 对抗 benchmark 当成产品的正式组成部分：一个 benchmark 条目在这里算“搬过来了”，只有两种形态——**能直接开一场真实对局并转播**，或者**能把外部对局导进来，用同一条事件流看**。目录由 `GET /benchmarks` 暴露；`/games` 的每一项都带 `benchmark` 与 `family`。
 
@@ -91,7 +91,32 @@ Coup 是 melee 内置的纯函数确定性引擎：15 张牌（公爵 / 刺客 /
 |---|---|---|---|---|
 | Web Coding Arena | `web-coding` | 2–4 | melee 旗舰（原生确定性判分） | 同一提示词提交自包含 HTML；不执行提交内容，按设计、交互、无障碍与题意契合度确定判分 |
 
-## 当前完整赛制库（35 个）
+## 第 7 批（2.17.0 上线）—— 原计划清单全部转原生 live
+
+目录里最后 10 个 `planned` 条目全部落地：纯函数确定性引擎、默认脚本策略、双语提示协议/解说、二维 + 三维观战面与跨赛制契约测试齐备，且都不依赖 TextArena。
+
+| 赛制 | id | 人数 | 来源 | 考察内容 |
+|---|---|---|---|---|
+| 围棋 | `go` | 2 | Kaggle Game Arena / 经典（原生 9×9 引擎） | 提子、自杀禁入、简单劫、连续停着、中国规则数子与黑贴 5.5 目 |
+| Dark Hex | `dark-hex` | 2 | Kaggle Game Arena（原生 7×7 引擎） | 暗棋六边形连接；撞到对手棋子会探明并交出回合 |
+| 议价 Bargaining | `bargaining` | 2 | Kaggle Game Arena（原生引擎） | 4 件物品私密估值轮流报价、接受/拒绝、六次未成交判和 |
+| 联想词 | `word-association` | 4（2 队） | Kaggle Game Arena（原生引擎） | 线索类别 + 6 候选词、3/2/1 分，出题/猜词每回合交换，共 4 回合 |
+| 金币协作 | `coin-game` | 4（2v2） | Kaggle Game Arena（原生引擎） | 私有 6×6 双棋盘、队友偏好颜色、+1/−1 金币、两队严格交替 |
+| ASCII 画猜 | `word-art` | 4（2 队） | Kaggle Game Arena（原生引擎） | 10 张预置 ASCII 图案、4 候选词、3 次猜测 3/2/1 分 |
+| Stratego | `stratego` | 2 | TextArena / 经典（原生 10×10 引擎） | 40 子隐藏阵型、侦察兵滑行、工兵拆弹、间谍刺元帅、夺旗即胜 |
+| 卡坦岛 | `catan` | 2–4 | TextArena / 经典（原生引擎） | 19 格岛屿蛇形开局、确定性骰子、强盗、修路/定居/城市、4:1 银行、先到 10 分胜 |
+| 外交 Diplomacy | `diplomacy` | 2–4 | 经典桌游（原生引擎） | 12 领地同时指令：hold/move/support、支援切断、对撞弹回、击退、补给中心过半胜 |
+| 阿瓦隆 | `avalon` | 5–6 | 经典桌游（原生引擎） | 隐藏仁/影阵营、提案与投票（5 连否决影方胜）、3 次任务、刺杀梅林 |
+
+边界与测试：各引擎 `observe()` 严格只给观察者可见信息（Dark Hex 暗子、Stratego 未翻身份、Catan 仅公开信息、Diplomacy 待结算指令、Avalon 身份、Bargaining 私密估值、联想词/画猜目标词、Coin Game 对手棋盘不可见）；10 个赛制全部进入 `test_games_parity.py` 与 `test_benchmark_games_batch5.py`，覆盖合法性、隐藏字段、JSON 往返、确定性与错误分支。`/benchmarks` 目录 `planned` 条目清零，安装 TextArena 时 `liveGames == 45`（未安装 44）。
+
+## 当前完整赛制库（45 个）
+
+- **内置（原生 19 个）**：`twenty-questions`、`codenames`、`dots-and-boxes`、`nine-mens-morris`、`tak`、`clobber`、`five-in-a-row`、`coup`、`web-coding`、`go`、`dark-hex`、`bargaining`、`word-association`、`word-art`、`coin-game`、`stratego`、`catan`、`diplomacy`、`avalon`。
+- **Kaggle Game Arena 核心**：`chess`、`texas-holdem`、`secret-mafia`、`connect-four`、`checkers`、`othello`、`ultimate-tictactoe`、`lines-of-action`。
+- **TextArena 已核验确定性子集**：`tic-tac-toe`、`connect-four`、`othello`、`nim`、`reverse-tic-tac-toe`、`kuhn-poker`、`game-of-pure-strategy`、`simple-tak`、`wild-tic-tac-toe`、`crusade`、`checkers`、`breakthrough`、`chopsticks`、`alquerque`、`liars-dice`、`ultimate-tictactoe`、`lines-of-action`、`chess`、`texas-holdem`、`secret-mafia`、`battleship`、`santorini`、`quantum-tictactoe`、`iterated-prisoners-dilemma`、`chess-openings`。
+- **MindGames**：`colonel-blotto`、`codenames`、`secret-mafia`、`iterated-prisoners-dilemma`。
+
 
 - **内置**：`twenty-questions`、`codenames`、`dots-and-boxes`、`nine-mens-morris`、`tak`、`clobber`、`five-in-a-row`、`coup`、`web-coding`。
 - **Kaggle Game Arena 核心**：`chess`、`texas-holdem`、`secret-mafia`、`connect-four`、`checkers`、`othello`、`ultimate-tictactoe`、`lines-of-action`。
@@ -100,19 +125,13 @@ Coup 是 melee 内置的纯函数确定性引擎：15 张牌（公爵 / 刺客 /
 
 ## 计划中 / 先走导入
 
-`/benchmarks` 把其余条目标成 `planned`，缺口保持可见：
-
-- **围棋** — 需要完整提子、劫争、贴目与数地；外部 Kaggle 回放已可走导入链路。
-- **Stratego** — 隐藏布阵与战斗结算需要单独的身份/棋子可见性规则与动作枚举。
-- **Settlers of Catan** — 四人资源/交易/建造状态机，另需棋盘视图与交易确认流程。
-- **Diplomacy、Avalon / The Resistance** —— 谈判型赛制；先走回放导入，只有在确定性状态机验证通过后才做原生对局。
-- **Kaggle Game Arena 其余项目** — Dark Hex、Bargaining、Word Association、Coin Game、Word Art。
+无。截至 2.17.0 目录所有条目均为 `live`；外部对局导入与回放观看链路保留，用于别处打完的棋局。
 
 ## API
 
 ```http
-GET /games        # 35 个已接入赛制；每项含 source、benchmark、family
-GET /benchmarks   # 按来源汇总，状态为 live/planned，附 liveCount 与 totalCount
+GET /games        # 45 个已接入赛制（未装 TextArena 时 44 个）；每项含 source、benchmark、family
+GET /benchmarks   # 按来源汇总（全部 live），附 liveCount 与 totalCount
 ```
 
 `/games` 的一条示例：

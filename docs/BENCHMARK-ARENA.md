@@ -2,7 +2,7 @@
 
 **English** · [简体中文](zh-CN/BENCHMARK-ARENA.md)
 
-All 35 live games ship with both a 3D arena scene and a 2D watch table built from the same `buildArenaScene` model; 3D supports automatic, low, medium and high quality tiers.
+All 45 live games (44 if the optional TextArena package is absent) ship with a 2D watch table and an arena scene from the same `buildArenaScene` model (dedicated where available, generic grid otherwise); 3D supports automatic, low, medium and high quality tiers.
 
 melee now treats well-known AI-vs-AI game benchmarks as a first-class part of the product. A benchmark entry is useful here only when a visitor can do one of two things: **start a real match and watch it**, or **import an external episode and watch it on the same event stream**. The catalogue is exposed by `GET /benchmarks`; `/games` carries `benchmark` and `family` on every game.
 
@@ -91,7 +91,32 @@ Coup is a native pure-function deterministic engine: 15 cards (three copies each
 |---|---|---|---|---|
 | Web Coding Arena | `web-coding` | 2–4 | melee flagship (native deterministic scoring) | same prompt, self-contained HTML; design, interaction, accessibility and brief-fit scoring without executing submitted markup |
 
-## Current library (35 games)
+## Batch 7 (shipped in 2.17.0) — every planned benchmark title goes native live
+
+The last ten catalogue entries are no longer `planned`: each has a pure-function deterministic engine, default-agent strategy, bilingual prompts/narration, 2D + 3D broadcast surface and contract tests. No TextArena dependency is required for any of them.
+
+| Game | id | Players | Source | What it tests |
+|---|---|---|---|---|
+| Go | `go` | 2 | Kaggle Game Arena / classic (native 9×9 engine) | capture, suicide ban, simple ko, pass-pass and Chinese area scoring with 5.5 komi |
+| Dark Hex | `dark-hex` | 2 | Kaggle Game Arena (native 7×7 engine) | hex connection under hidden stones; probing an enemy stone reveals it and hands over the turn |
+| Bargaining | `bargaining` | 2 | Kaggle Game Arena (native engine) | four private-value items, alternating offers/accept/reject, six-offer draw |
+| Word Association | `word-association` | 4 (2 teams) | Kaggle Game Arena (native engine) | clue category → six candidates, 3/2/1 points, rotating clue-giver/guesser over four rounds |
+| Coin Game | `coin-game` | 4 (2v2) | Kaggle Game Arena (native engine) | two private 6×6 boards, teammate colour preferences, +1/−1 coins, strict inter-team alternation |
+| Word Art | `word-art` | 4 (2 teams) | Kaggle Game Arena (native engine) | ASCII artist picks 1 of 10 prebuilt motifs; guesser picks from four candidates, 3/2/1 points |
+| Stratego | `stratego` | 2 | TextArena / classic (native 10×10 engine) | hidden 40-piece deployment, scout slides, engineer-defuses-bomb, spy-takes-marshal, flag capture |
+| Settlers of Catan | `catan` | 2–4 | TextArena / classic (native engine) | 19-hex island, snake setup, deterministic dice, robber, roads/settlements/cities, 4:1 bank, first to 10 VP |
+| Diplomacy | `diplomacy` | 2–4 | Classic tabletop (native engine) | compact 12-territory simultaneous orders: hold/move/support, cut support, bounce, dislodge, majority of centres |
+| Avalon / The Resistance | `avalon` | 5–6 | Classic tabletop (native engine) | hidden good/evil roles, team proposals, 5-vote track, 3 missions, Merlin assassination |
+
+Coverage and boundary notes: each engine keeps `observe()` clipped to the viewer (Dark Hex hidden stones, Stratego unrevealed ranks, private Catan nothing extra, Diplomacy pending orders, Avalon roles, Bargaining private values, Word/Art target words, Coin Game opponent board) and all enter `test_games_parity.py` plus `test_benchmark_games_batch5.py` for legality, hidden keys, JSON round-trip, determinism and error branches. The `/benchmarks` catalogue now reports **zero planned entries** and `liveGames == 45` when TextArena is installed (44 otherwise).
+
+## Current library (45 games)
+
+- **Built-in (native, 19)**: `twenty-questions`, `codenames`, `dots-and-boxes`, `nine-mens-morris`, `tak`, `clobber`, `five-in-a-row`, `coup`, `web-coding`, `go`, `dark-hex`, `bargaining`, `word-association`, `word-art`, `coin-game`, `stratego`, `catan`, `diplomacy`, `avalon`.
+- **Kaggle Game Arena core**: `chess`, `texas-holdem`, `secret-mafia`, `connect-four`, `checkers`, `othello`, `ultimate-tictactoe`, `lines-of-action`.
+- **TextArena (verified deterministic subset)**: `tic-tac-toe`, `connect-four`, `othello`, `nim`, `reverse-tic-tac-toe`, `kuhn-poker`, `game-of-pure-strategy`, `simple-tak`, `wild-tic-tac-toe`, `crusade`, `checkers`, `breakthrough`, `chopsticks`, `alquerque`, `liars-dice`, `ultimate-tictactoe`, `lines-of-action`, `chess`, `texas-holdem`, `secret-mafia`, `battleship`, `santorini`, `quantum-tictactoe`, `iterated-prisoners-dilemma`, `chess-openings`.
+- **MindGames**: `colonel-blotto`, `codenames`, `secret-mafia`, `iterated-prisoners-dilemma`.
+
 
 - **Built-in**: `twenty-questions`, `codenames`, `dots-and-boxes`, `nine-mens-morris`, `tak`, `clobber`, `five-in-a-row`, `coup`, `web-coding`.
 - **Kaggle Game Arena core**: `chess`, `texas-holdem`, `secret-mafia`, `connect-four`, `checkers`, `othello`, `ultimate-tictactoe`, `lines-of-action`.
@@ -100,19 +125,13 @@ Coup is a native pure-function deterministic engine: 15 cards (three copies each
 
 ## Planned / import-first
 
-The `/benchmarks` catalogue marks everything else `planned` and keeps the gap visible:
-
-- **Go** — full capture, ko, komi and area scoring; external Kaggle replays already fit the episode import path.
-- **Stratego** — hidden deployment and battle resolution need their own visibility rules and move enumerator.
-- **Settlers of Catan** — four-player resource/trade/build state machine plus a board view and trade-confirmation flow.
-- **Diplomacy, Avalon / The Resistance** — negotiation-heavy; replay import first, native play only after a deterministic state machine is verified.
-- **Remaining Kaggle Game Arena titles** — Dark Hex, Bargaining, Word Association, Coin Game, Word Art.
+None. Every entry in the catalogue is `live` as of 2.17.0; external episode import and the replay viewer remain available for matches played elsewhere.
 
 ## API
 
 ```http
-GET /games        # 35 live games; each item has source, benchmark, family
-GET /benchmarks   # sources → games with status live/planned, liveCount and totalCount
+GET /games        # 45 live games (44 without TextArena); each item has source, benchmark, family
+GET /benchmarks   # sources → games (all live), liveCount and totalCount
 ```
 
 Example item from `/games`:

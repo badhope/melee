@@ -159,6 +159,17 @@
 
 ## 已发布
 
+### 2.17.0 — 2026-12-30
+
+**Benchmark 竞技场计划清零——全部原 planned 赛制原生 live（minor），45 个 live 赛制。**
+
+| 项 | 为什么 | 验收 |
+|---|---|---|
+| 十个原生 benchmark 引擎 | `/benchmarks` 最后 10 条仍是 planned/先走导入 | `go`、`dark-hex`、`bargaining`、`word-association`、`word-art`、`coin-game`、`stratego`、`catan`、`diplomacy`、`avalon` 实现纯确定性 `init/observe/legal_moves/apply/public_state`、隐藏信息裁剪与 JSON 安全棋盘 |
+| 目录收口 | 访客应能开赛目录里的每一个 benchmark | `services/match/benchmarks.py` 全部 live 且带 `gameId`，planned 清零；安装 TextArena 时 `liveGames == 45`（未装 44） |
+| 选手/提示/i18n/转播 | 新赛制必须能打、能看 | 10 个默认确定性策略、10 份 PromptProfile、双语 `game.*` 与 `good`/`evil` 标签、图标/色调、演示名单与 seed 顺序、矩形棋盘在 2D 与通用 3D 渲染 |
+| 测试/文档/发布 | 契约门禁与文档必须保持真实 | 新增 `test_benchmark_games_batch5.py`（23 项）、完整 `test_games_parity.py` 269 项、更新 45/44 计数，双语 BENCHMARK-ARENA/CHANGELOG/README/STATUS/PROJECT-BASELINE 同步；全量门禁通过 |
+
 ### 2.16.0 — 2026-12-30
 
 **回放、高光与转播层（minor）。**

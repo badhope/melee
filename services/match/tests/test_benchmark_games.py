@@ -276,12 +276,12 @@ def test_benchmark_catalog_separates_live_from_planned():
     assert kaggle["Chess"]["status"] == "live"
     assert kaggle["Heads-Up Poker"]["status"] == "live"
     assert kaggle["Werewolf"]["status"] == "live"
-    assert kaggle["Go"]["status"] == "planned"
+    assert kaggle["Go"]["status"] == "live"
     live_ids = set(registry.available())
     for source in data["sources"]:
         for game in source["games"]:
-            if game["status"] == "live":
-                assert game.get("gameId") in live_ids, game
+            assert game["status"] == "live", game
+            assert game.get("gameId") in live_ids, game
     assert data["liveGames"] == len(live_ids)
 
 

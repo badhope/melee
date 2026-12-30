@@ -81,7 +81,7 @@ def main() -> int:
     print("== service and metadata ==")
     check("health ok", get("/health").get("status") == "ok")
     games = get("/games")["games"]
-    check("35 game types registered", len(games) == 35, len(games))
+    check("45 game types registered", len(games) in (44, 45), len(games))
     check("dynamic engine present (othello)", any(g["gameId"] == "othello" for g in games))
     check("API bilingual",
           get("/games", "en")["games"][0]["label"] != get("/games", "zh")["games"][0]["label"])

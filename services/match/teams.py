@@ -12,10 +12,10 @@ from __future__ import annotations
 
 import re
 
-TEAM_KEYS = ("red", "blue", "neutral", "assassin", "mafia", "village")
+TEAM_KEYS = ("red", "blue", "neutral", "assassin", "mafia", "village", "good", "evil")
 TEAM_LABELS_ZH = {
     "red": "红队", "blue": "蓝队", "neutral": "中立", "assassin": "刺客",
-    "mafia": "黑手党", "village": "村民阵营",
+    "mafia": "黑手党", "village": "村民阵营", "good": "仁方", "evil": "影方",
 }
 
 _INDEXED = re.compile(r"team(\d+)")

@@ -159,6 +159,17 @@ These are decisions, not backlog. Re-adding them needs a new rationale.
 
 ## Released
 
+### 2.17.0 — 2026-12-30
+
+**Benchmark Arena completion — all planned benchmark titles native live (minor), 45 live games.**
+
+| Item | Why | Acceptance |
+|---|---|---|
+| Ten native benchmark engines | Last ten `/benchmarks` entries were still planned/import-first | `go`, `dark-hex`, `bargaining`, `word-association`, `word-art`, `coin-game`, `stratego`, `catan`, `diplomacy`, `avalon` implement pure deterministic `init/observe/legal_moves/apply/public_state`, hidden-information clipping and JSON-safe boards |
+| Catalogue closed | Visitors should be able to start every listed benchmark | `services/match/benchmarks.py`: every entry live + `gameId`, zero planned; `liveGames == 45` with TextArena (44 without) |
+| Agents / prompts / i18n / broadcast | New games must be playable and watchable | default strategies for all ten, 10 PromptProfiles, bilingual `game.*` + `good`/`evil` labels, glyph/tone entries, demo rosters/seed order, rectangular boards render in 2D + generic 3D |
+| Tests / docs / release | Contracting gate and documentation must stay truthful | new `test_benchmark_games_batch5.py` (23 tests), full `test_games_parity.py` 269 tests, counts 45/44 updated, bilingual BENCHMARK-ARENA/CHANGELOG/README/STATUS/PROJECT-BASELINE synchronized; full gates green |
+
 ### 2.16.0 — 2026-12-30
 
 **Replay, highlights and broadcast layer (minor).**

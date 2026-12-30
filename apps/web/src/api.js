@@ -261,6 +261,16 @@ const GAME_TONES = {
   'five-in-a-row': 32,
   'chess-openings': 33,
   coup: 34,
+  go: 1,
+  'dark-hex': 2,
+  bargaining: 3,
+  'word-association': 4,
+  'word-art': 5,
+  'coin-game': 6,
+  stratego: 7,
+  catan: 8,
+  diplomacy: 9,
+  avalon: 10,
 }
 
 const GAME_GLYPHS = {
@@ -299,6 +309,16 @@ const GAME_GLYPHS = {
   'chess-openings': '♟',
   coup: '♛',
   'web-coding': '⌘',
+  go: '●',
+  'dark-hex': '⬡',
+  bargaining: '⚖',
+  'word-association': '?',
+  'word-art': '✎',
+  'coin-game': '◎',
+  stratego: '♜',
+  catan: '⬢',
+  diplomacy: '✉',
+  avalon: '♛',
 }
 
 export function gameMeta(gameId, fallbackLabel = '') {

@@ -847,6 +847,224 @@ def five_in_a_row_move(state: dict, moves: list) -> str:
     return best[1]
 
 
+def _parse_ints(move: str) -> list[int]:
+    out = []
+    for token in re.findall(r"-?\d+", str(move or "")):
+        out.append(int(token))
+    return out
+
+
+def go_move(state: dict, moves: list) -> str:
+    """9×9 围棋：避开 pass，优先中心/接触点，直到棋盘填满或只剩 pass。"""
+    board = (state.get("gameState") or {}).get("board") or []
+    candidates = [m for m in moves if str(m).strip() != "[pass]"]
+    if not candidates:
+        return "[pass]"
+    rows = len(board) or 9
+    cols = len(board[0]) if board and isinstance(board[0], list) else 9
+    center = (rows - 1) / 2.0
+
+    def score(move: str) -> tuple[float, str]:
+        nums = _parse_ints(move)
+        if len(nums) != 2:
+            return (-1e9, move)
+        r, c = nums
+        total = -(abs(r - center) + abs(c - center)) * 0.8
+        for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            nr, nc = r + dr, c + dc
+            if 0 <= nr < rows and 0 <= nc < cols and board[nr][nc]:
+                total += 2.0 if board[nr][nc] != ("B" if state.get("yourColor") == "B" else "W") else 1.0
+        return (total, move)
+
+    return max(candidates, key=score)
+
+
+def dark_hex_move(state: dict, moves: list) -> str:
+    board = (state.get("gameState") or {}).get("board") or []
+    rows = (state.get("gameState") or {}).get("rows") or 7
+    cols = (state.get("gameState") or {}).get("cols") or 7
+    mid = (rows - 1) / 2.0
+
+    def score(move: str) -> tuple[float, str]:
+        nums = _parse_ints(move)
+        if len(nums) != 2:
+            return (-1e9, move)
+        r, c = nums
+        cell = board[r][c] if 0 <= r < rows and 0 <= c < cols else ""
+        known_block = 2.0 if cell == "?" else 0.0
+        return (-(abs(r - mid) + abs(c - mid)) - known_block, move)
+
+    return max(moves, key=score)
+
+
+def stratego_move(state: dict, moves: list) -> str:
+    board = (state.get("gameState") or {}).get("board") or []
+    seat = state.get("yourSeat") or 0
+    rows = len(board) or 10
+
+    def score(move: str) -> tuple[float, str]:
+        nums = _parse_ints(move)
+        if len(nums) != 4:
+            return (-1e9, move)
+        r1, c1, r2, c2 = nums
+        target = board[r2][c2] if 0 <= r2 < rows and board and 0 <= c2 < len(board[r2]) else ""
+        value = 0.0
+        if target == "?":
+            value += 4.0
+        elif target:
+            value += 5.0
+        # 向前推进：seat0 向行号增大方向，seat1 向行号减小方向。
+        value += (r2 - r1) * (1.5 if seat == 0 else -1.5)
+        return (value, move)
+
+    return max(moves, key=score)
+
+
+def catan_move(state: dict, moves: list) -> str:
+    game_state = state.get("gameState") or {}
+    hexes = game_state.get("hexes") or []
+    vertices = {v["id"]: v for v in (game_state.get("vertices") or [])}
+    pips = {2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 8: 5, 9: 4, 10: 3, 11: 2, 12: 1}
+
+    def settle_choice(candidates: list[str]) -> str:
+        def score(move: str) -> tuple[float, str]:
+            nums = _parse_ints(move)
+            if not nums or nums[0] not in vertices:
+                return (-1.0, move)
+            total = 0.0
+            seen = set()
+            for hid in vertices[nums[0]].get("hexes", []):
+                if 0 <= hid < len(hexes):
+                    h = hexes[hid]
+                    total += pips.get(h.get("number"), 0)
+                    if h.get("terrain") not in seen:
+                        seen.add(h.get("terrain"))
+                        total += 1.0
+            return (total, move)
+        return max(candidates, key=score)
+
+    def first(prefix: str):
+        for move in moves:
+            if str(move).startswith(prefix):
+                return move
+        return None
+
+    if any(str(m).startswith("[roll") for m in moves):
+        return next(m for m in moves if str(m).startswith("[roll"))
+    if any(str(m).startswith("[robber") for m in moves):
+        return next(m for m in moves if str(m).startswith("[robber"))
+    settles = [m for m in moves if str(m).startswith("[settle")]
+    if settles:
+        return settle_choice(settles)
+    for prefix in ("[road", "[city"):
+        found = first(prefix)
+        if found:
+            return found
+    return "[end]" if "[end]" in moves else moves[0]
+
+
+def diplomacy_move(state: dict, moves: list) -> str:
+    # 优先向相邻领地推进，制造占领与对撞；没有 move 时原地驻守。
+    for move in moves:
+        if str(move).startswith("[move"):
+            return move
+    for move in moves:
+        if str(move).startswith("[hold"):
+            return move
+    return moves[0]
+
+
+def avalon_move(state: dict, moves: list) -> str:
+    if any(str(m).startswith("[team") for m in moves):
+        return next(m for m in moves if str(m).startswith("[team"))
+    if "[approve]" in moves:
+        return "[approve]"
+    role = state.get("yourRole")
+    if "[success]" in moves or "[fail]" in moves:
+        if role in {"assassin", "morgana"} and "[fail]" in moves:
+            return "[fail]"
+        if "[success]" in moves:
+            return "[success]"
+    for move in moves:
+        if str(move).startswith("[assassinate"):
+            return move
+    return moves[0]
+
+
+def bargaining_move(state: dict, moves: list) -> str:
+    if "[accept]" in moves:
+        return "[accept]"
+    for move in moves:
+        if str(move).startswith("[offer"):
+            return move
+    return moves[0]
+
+
+def word_association_move(state: dict, moves: list) -> str:
+    if state.get("isClueGiver") and state.get("targetCategory"):
+        clue = f"[clue {state['targetCategory']}]"
+        if clue in moves:
+            return clue
+    if any(str(m).startswith("[clue") for m in moves):
+        return moves[0]
+    clue = ((state.get("gameState") or {}).get("clue")) or ""
+    candidates = (state.get("gameState") or {}).get("candidates") or []
+    try:
+        from ..engine.word_association import WORD_BANK
+
+        match = next((w for w in candidates if w in WORD_BANK.get(clue, ())), None)
+        if match and f"[guess {match}]" in moves:
+            return f"[guess {match}]"
+    except Exception:  # noqa: BLE001 - 策略失败退回首个合法动作
+        pass
+    return moves[0]
+
+
+def word_art_move(state: dict, moves: list) -> str:
+    if any(str(m).startswith("[draw") for m in moves):
+        target = state.get("target")
+        motifs = state.get("motifs") or []
+        if target in motifs:
+            idx = motifs.index(target) + 1
+            choice = f"[draw {idx}]"
+            if choice in moves:
+                return choice
+        return moves[0]
+    return moves[0]
+
+
+def coin_game_move(state: dict, moves: list) -> str:
+    board = state.get("ownBoard") or []
+    team_prefs = set(state.get("teamPrefs") or [])
+    seat = state.get("yourSeat") or 0
+    mark = ("A", "B") if seat in (0, 1) else ("C", "D")
+    local_mark = mark[seat % 2]
+    pos = None
+    for r, row in enumerate(board):
+        for c, cell in enumerate(row):
+            if cell == local_mark:
+                pos = (r, c)
+    if pos is None:
+        return "[stand]" if "[stand]" in moves else moves[0]
+    deltas = {"up": (-1, 0), "down": (1, 0), "left": (0, -1), "right": (0, 1), "stand": (0, 0)}
+    sym = {"R": "red", "B": "blue", "Y": "yellow"}
+
+    def score(move: str) -> tuple[float, str]:
+        action = str(move).strip("[] ")
+        dr, dc = deltas.get(action, (0, 0))
+        nr, nc = pos[0] + dr, pos[1] + dc
+        if not (0 <= nr < len(board) and 0 <= nc < len(board[0])):
+            return (-10.0, move)
+        cell = board[nr][nc]
+        if cell in mark:
+            return (-9.0, move)
+        if cell in sym:
+            return ((5.0 if sym[cell] in team_prefs else -5.0), move)
+        return (0.0 if action != "stand" else -0.1, move)
+
+    return max(moves, key=score)
+
+
 STRATEGIES = {
     "tic-tac-toe": lambda s, m: tic_tac_toe_move(s, m),
     "reverse-tic-tac-toe": lambda s, m: tic_tac_toe_move(s, m, reverse=True),
@@ -864,6 +1082,16 @@ STRATEGIES = {
     "tak": tak_move,
     "clobber": clobber_move,
     "five-in-a-row": five_in_a_row_move,
+    "go": go_move,
+    "dark-hex": dark_hex_move,
+    "stratego": stratego_move,
+    "catan": catan_move,
+    "diplomacy": diplomacy_move,
+    "avalon": avalon_move,
+    "bargaining": bargaining_move,
+    "word-association": word_association_move,
+    "word-art": word_art_move,
+    "coin-game": coin_game_move,
 }
 
 

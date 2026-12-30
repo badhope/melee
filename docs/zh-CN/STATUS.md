@@ -1,5 +1,9 @@
 # 项目状态
 
+- v2.17.0 完成 Benchmark 竞技场全部计划：原 planned 的最后 10 个知名 benchmark 全部落地为原生纯函数确定性引擎——围棋、Dark Hex、议价、联想词、ASCII 画猜、金币协作、Stratego、卡坦岛、外交、阿瓦隆——补齐默认策略、10 份 PromptProfile、双语 `game.*`/阵营标签、演示名单、2D 与通用 3D 矩形棋盘、隐藏信息安全的 `observe()`、23 项规则/边界新测试与完整 269 项跨赛制契约测试；`/benchmarks` 目录零 planned，45 个 live 赛制（未装 TextArena 时 44 个）。全量门禁通过；未重打 Windows 二进制。
+
+
+
 - v2.16.0 新增回放/高光/转播层：CasparCG 式叠加层生命周期 `window.meleeOverlay.update/play/stop`（`stop()` 保留最后一帧、`play()` 重连 SSE、中英文档）；Editly 式声明式高光故事板 `highlight_spec.py` 与 `render_storyboard()` 产出带淡入叠化、标题/副标题/旁白图层的 1080×1920 多镜头短片及可下载 `storyboard.json`（`GET /matches/{id}/storyboard`、`POST /matches/{id}/storyboard/render`、战报页按钮）；Web Coding 预览接入 vendored rrweb 2.4.2 操作回放（`?record=1` 按需注入沙箱预览、postMessage 桥接、Replayer 弹窗）。全量门禁通过；未重打 Windows 二进制。
 
 - v2.15.0 新增多人赛制分角色/阵营贡献评分：`role_stats.py` 为 Secret Mafia、Coup、Codenames 推导角色/阵营/关键动作/存活，计算操作分与 `roleScore = 60% 操作 + 40% 团队胜负 credit`，队内 creditShare 之和为 1、确定性 MVP（不触碰单挑 Elo）；`/matches/{id}/insights` 与 `/recap` 返回 `roleStats`；`/stats` 新增最近站内多人赛制 `roleLeaderboard`；战报与首页加入分角色界面；交付 Werewolf Arena 竞价发言确定性实验模块与报告（`docs/zh-CN/WEREWOLF-AUCTION-REPORT.md`），不改默认 Secret Mafia 规则。全量门禁通过；未重打 Windows 二进制。

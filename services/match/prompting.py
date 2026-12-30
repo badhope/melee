@@ -279,6 +279,56 @@ PROFILES: dict[str, PromptProfile] = {
         "使用语义地标、可访问按钮与响应式布局，做出与题目相关的真实内容与交互；"
         "动作格式 {\"kind\":\"submit\",\"value\":\"<!DOCTYPE html>...\"}，建议 maxTokens 设置到 4096 以上。",
     ),
+    "go": PromptProfile(
+        "go", "strategy", "在 9×9 棋盘上围出比对手更多的地盘（中国规则数子，黑贴 5.5 目）",
+        "动作 [r c]（0–8）落子或 [pass]；禁止自杀与立即还原上一手之前局面的劫争；"
+        "连续两次 pass 或达到 162 手按棋子+围地数子结算。",
+    ),
+    "dark-hex": PromptProfile(
+        "dark-hex", "imperfect-info", "在 7×7 暗棋六边形棋盘上连通己方两条边（座位 0 上下，座位 1 左右）",
+        "动作 [r c]（0–6）；你看不到对手棋子，撞到对方棋子会探明该格并交出回合；"
+        "只根据自己观察到的棋盘与公开碰撞记录推理，不要假设未探明的格子。",
+    ),
+    "bargaining": PromptProfile(
+        "bargaining", "negotiation", "用报价与接受/拒绝最大化自己的真实估值收益",
+        "4 件物品 0–3，双方估值私密；报价 [offer 0 2] 把列出的物品给对手，其余归自己（[offer] 表示全归自己）；"
+        "对手回复 [accept]/[reject]；累计 6 次报价未成交判和。",
+    ),
+    "word-association": PromptProfile(
+        "word-association", "word", "通过语义线索让队友猜中目标词，同时比对手队拿到更高分",
+        "4 人 2 队，出题者看到目标词后只能从 6 个线索类别中选择 [clue 类别]；"
+        "猜题者用 [guess 候选词] 最多猜 3 次，第 1/2/3 次猜中得 3/2/1 分；出题者与猜题者每回合交换，共 4 回合。",
+    ),
+    "word-art": PromptProfile(
+        "word-art", "word", "用 ASCII 图案向队友传达目标词，同时比对手队拿到更高分",
+        "4 人 2 队，作画者看到目标词后从 10 张预置图案中选一张 [draw 1]…[draw 10]；"
+        "猜题者看图案与 4 个候选词，用 [guess 候选词] 最多猜 3 次，3/2/1 分；共 3 回合，角色每回合交换。",
+    ),
+    "coin-game": PromptProfile(
+        "coin-game", "coordination", "与同队队友协作，在自己队伍的私有棋盘上收集本队偏好颜色的金币并避开双方都不想要的颜色",
+        "4 人 2v2；每手 [up] [down] [left] [right] [stand]；你看不到对手棋盘，只看到本队棋盘、两项队友偏好与分数；"
+        "偏好颜色 +1 分，其它颜色 −1 分；每人 8 手，32 手后分数高者胜。",
+    ),
+    "stratego": PromptProfile(
+        "stratego", "imperfect-info", "通过布阵与战斗夺取对手军旗，或让对手无子可动",
+        "10×10，每手 [r1 c1 r2 c2]；普通棋子正交一步，侦察兵（02）可沿空直线滑行；"
+        "炸弹与军旗不可动；高阶胜、同阶同归于尽、工兵拆炸弹、间谍进攻元帅胜；吃军旗立即获胜。",
+    ),
+    "catan": PromptProfile(
+        "catan", "strategy", "通过布点、修路、建城与资源交易率先达到 10 胜利点",
+        "2–4 人 19 格岛屿；开局先 [settle 顶点] 再 [road 边]；主回合先 [roll]，掷 7 用 [robber 地形] 移动强盗；"
+        "行动阶段可 [road 边] [settle 顶点] [city 顶点] [bank 给出 获得]（4:1）或 [end]；只使用公开状态里的顶点/边编号。",
+    ),
+    "diplomacy": PromptProfile(
+        "diplomacy", "negotiation", "通过同时下达军队指令控制过半补给中心（≥6）或在 10 轮后拥有最多补给中心",
+        "2–4 人 12 领地 A–L；按提示逐支军队提交 [hold T] [move T D] [support T D]；"
+        "支援可被攻击切断，同目标多支军队按兵力比较、唯一最高且严格大于守军才占领；不泄露对手未结算指令。",
+    ),
+    "avalon": PromptProfile(
+        "avalon", "social", "仁方完成 3 次任务并保护梅林，或影方让 3 次任务失败/刺杀梅林",
+        "5–6 人隐藏阵营：队长 [team 座位...] 提案，全员按序 [approve]/[reject]（连续 5 次否决影方胜）；"
+        "任务成员 [success]/[fail]（仁方只能 success）；3 次成功后刺客 [assassinate 座位] 猜梅林；不要泄露自己的隐藏身份与私有信息。",
+    ),
 }
 
 _FALLBACK = PromptProfile(
