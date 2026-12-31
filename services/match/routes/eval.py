@@ -265,28 +265,29 @@ async def eval_runs_list(request: Request, limit: int = Query(default=40, ge=1, 
     principal, _ = guard(request, "read")
     db_path = db_path_of(request)
     owner = None if principal.role == "admin" else principal.name
-    items = store.list_runs(db_path, owner=owner, limit=limit)
+    is_admin = principal.role == "admin"
+    items = store.list_runs(db_path, owner=owner, limit=limit, include_owner=is_admin)
     for item in items:
+        run_owner = item.pop("owner", None)
         item["mine"] = True
-        if principal.role == "admin":
-            raw = store.get_run_internal(db_path, item["runId"])
-            item["owned"] = bool(raw is not None and raw["owner"] == principal.name)
-        else:
-            item["owned"] = True
+        item["owned"] = True if run_owner is None else run_owner == principal.name
     return {"count": len(items), "runs": items}
 
 
 @router.get("/eval/runs/{run_id}")
 async def eval_runs_get(run_id: str, request: Request) -> dict[str, Any]:
     principal, _ = guard(request, "read")
-    detail = store.get_run_detail(db_path_of(request), run_id)
-    if detail is None:
+    db_path = db_path_of(request)
+    raw = store.get_run_meta(db_path, run_id)
+    if raw is None:
         raise HTTPException(status_code=404, detail="评测记录不存在")
-    raw = store.get_run_internal(db_path_of(request), run_id)
-    owner = raw["owner"] if raw is not None else ""
+    owner = str(raw.get("owner") or "")
     mine = owner == principal.name or principal.role == "admin"
-    public_visible = bool(detail.get("public")) and detail.get("status") == "completed"
+    public_visible = bool(raw.get("public")) and raw.get("status") == "completed"
     if not mine and not public_visible:
+        raise HTTPException(status_code=404, detail="评测记录不存在")
+    detail = store.get_run_detail(db_path, run_id)
+    if detail is None:
         raise HTTPException(status_code=404, detail="评测记录不存在")
     detail["mine"] = mine
     detail["owned"] = owner == principal.name
@@ -297,14 +298,16 @@ async def eval_runs_get(run_id: str, request: Request) -> dict[str, Any]:
 async def eval_runs_log(run_id: str, request: Request) -> dict[str, Any]:
     principal, _ = guard(request, "read")
     db_path = db_path_of(request)
+    raw = store.get_run_meta(db_path, run_id)
+    if raw is None:
+        raise HTTPException(status_code=404, detail="评测记录不存在")
+    owner = str(raw.get("owner") or "")
+    mine = owner == principal.name or principal.role == "admin"
+    public_visible = bool(raw.get("public")) and raw.get("status") == "completed"
+    if not mine and not public_visible:
+        raise HTTPException(status_code=404, detail="评测记录不存在")
     detail = store.get_run_detail(db_path, run_id)
     if detail is None:
-        raise HTTPException(status_code=404, detail="评测记录不存在")
-    raw = store.get_run_internal(db_path, run_id)
-    owner = raw["owner"] if raw is not None else ""
-    mine = owner == principal.name or principal.role == "admin"
-    public_visible = bool(detail.get("public")) and detail.get("status") == "completed"
-    if not mine and not public_visible:
         raise HTTPException(status_code=404, detail="评测记录不存在")
     return build_eval_log(detail, store.get_run_manifest(db_path, run_id))
 

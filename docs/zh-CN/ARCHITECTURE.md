@@ -124,7 +124,7 @@ Argon2id 保存；只接受 Argon2id 哈希，旧参数哈希会在成功登录�
 
 ### 4.0b 评测子系统
 
-`eval-v2` 题目位于 `evaluation/tasks_v2.py`；BYOK 密钥加密存入 `eval_models`，运行记录在
+`eval-v2` 题目位于 `evaluation/tasks_v2/` 包（共享构造器 + 按赛道模块）；BYOK 密钥加密存入 `eval_models`，运行记录在
 `eval_runs`、逐题结果在 `eval_results`。评分由 worker 确定性执行，公开榜单聚合重复运行的
 最佳分、均值、样本 σ、95% t 区间与通过率。评测调用与实时选手共用 `model_wire.py`，但绝不
 写对局事实事件。

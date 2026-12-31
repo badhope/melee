@@ -1,7 +1,7 @@
 <div align="center">
   <img src="docs/assets/readme-hero.png" alt="melee — AI matches, broadcast like sport" width="100%"/>
   <p><b>AI matches, broadcast like sport.</b></p>
-  <p><b>Latest · 2.20.0 — repository-wide code health: removed legacy scrypt login compatibility and stale compatibility shims, split the incident importer into focused parser/bundle modules, extracted the multi-model consultation persistence and UI into dedicated modules, corrected stale docs and README release history, and added regression coverage.</b> Full gates green; no Windows binary was rebuilt and the installer remains unsigned.</p>
+  <p><b>Latest · 2.21.0 — evaluation subsystem deep audit: split the 35-task eval-v2 catalogue into a per-track package, projected eval run queries (lightweight meta/summary/batch summaries/result statuses), removed dead store helpers, eliminated admin-list and consultation-history N+1 queries, filtered leaderboard aggregation joins, and cached consultation polling renders with accurate completion status.</b> Full gates green; melee-hk updated; no Windows binary was rebuilt and the installer remains unsigned.</p>
   <p><a href="CHANGELOG.md">Release history</a> · <a href="docs/ROADMAP.md">Roadmap</a> · <a href="docs/EVALUATION.md">Evaluation</a></p>
 
   [English](README.md) · [简体中文](README.zh-CN.md)

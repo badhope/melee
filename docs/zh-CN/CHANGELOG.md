@@ -4,6 +4,16 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [2.21.0] — 2026-12-31
+
+### 变更 — 评测子系统深挖：按赛道拆包题库、查询字段投影、批量会诊摘要
+
+- **题库模块化：** 1,347 行的 `services/match/evaluation/tasks_v2.py` 拆为 `evaluation/tasks_v2/` 包——`common.py`（共享 `_task`/`_interactive` 构造器）、`builder.py`（按固定赛道顺序组装 `build_v2_tasks`），以及每赛道一个聚焦模块（`cyber`、`code`、`web`、`sql`、`data`、`agent`、`incident`、`math`、`office`）。`catalog.py` 与 `manifest.py` 继续从包导入 `build_v2_tasks`；题 ID、顺序与评分均未改变。
+- **运行查询投影与死代码清理：** `store.py` 定义统一的 `_RUN_PUBLIC_COLUMNS` 投影，供 `get_run_detail`、`get_run_summary`、`list_runs` 与新增的 `get_run_meta`（附带 `owner`，不读 snapshot/manifest/结果载荷）共用。`get_run_snapshot` 与 `get_run_manifest` 只读各自单列，`publish_run` 只校验状态/manifest 列，删除无调用的 `get_run_internal` 与 `published_run_for`。`list_runs(include_owner=True)` 消除管理员列表 N+1；`run_eval_job` 改用 `get_run_meta` + 新的 `get_run_result_statuses`，不再重复加载完整 snapshot/detail；运行详情与日志路由先从元数据鉴权，通过后才加载结果正文。
+- **榜单与批量摘要：** `leaderboard()` 只选聚合所需运行列，并用 `eval_results JOIN eval_runs` 限定为当前 manifest 下公开且完成的运行，不再全表分组结果。新增 `get_run_summaries()` 单连接批量返回轻量摘要（窗口函数取首条结果），`list_consultations()` 用它把逐 run 连接替换为一次批量查询。合成基准（10 场会诊 × 6 模型 × 35 条结果，120KB 快照 + 20KB manifest、5KB 输出，7 次中位数）：榜单 35.75ms → 11.70ms，`list_runs(owner, 50)` 27.20ms → 3.29ms，`list_consultations(owner, 30)` 28.94ms → 12.78ms。
+- **会诊正确性与界面渲染：** `_consultation_status()` 成为详情与历史共用的唯一状态规则（全完成→completed、完成+失败混合→completed、全失败→failed、有运行中→running、其余 queued），并补显式单测。`eval-consult.js` 缓存详情与历史签名，2 秒轮询在内容未变化时跳过 DOM 重建；`#evConsultStatus` 更新为运行中进度或最终「All N/N models finished / 全部 N/N 个模型已完成」（中英新增 i18n 键），无活动会诊时清空该行。
+- **测试、门禁与发布：** `test_evaluation_edges.py` 覆盖 `get_run_meta`、单列快照/manifest 读取、损坏 JSON 回退、`include_owner` 与批量首条结果一致性；`test_consultation.py` 增加状态规则、批量存储与前端契约标记；架构中英文文档改为 `tasks_v2/` 包说明。全量 `scripts/verify_all.sh` 门禁 ALL GREEN（`/tmp/melee-verify-2210.log`）：1810 passed / 1 skipped，行覆盖率 93.22%、分支覆盖率 86.12%，Chromium UI 审计 49/49（本机缺 Firefox/WebKit：SKIP），对比度 26/26，i18n 23/0，无障碍 10 页 0 问题，前端 gzip 302.3/720 KiB（html 28.3、css 37.5、js 236.5），外部验收 38/0（45 个赛制），韧性 15/0，前端单测 78/78，视觉回归 4 图零差异，安装器模板 v2.21.0；ruff、bandit（0 medium）、licenses、contract、CVE（1 条 moderate：Pillow GHSA-rr9w-vmjp-9cg9）、Docker、installer 全过。版本 2.21.0；未重打 Windows 二进制，安装包仍未签名；仅 BYOK 边界不变。发布与部署记录见 `docs/archive/plans/2026-12-31-v2.21-code-deepening-plan.md`。
+
 ## [2.20.0] — 2026-12-31
 
 ### 变更 — 全仓代码体检：移除旧兼容壳、聚焦模块拆分、更轻的会诊历史

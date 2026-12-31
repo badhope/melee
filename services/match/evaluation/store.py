@@ -355,6 +355,15 @@ def create_run(
     return get_run_detail(db_path, run_id)
 
 
+# Public run projection: list/detail views never pay for snapshot or manifest bodies.
+_RUN_PUBLIC_COLUMNS = (
+    "run_id, model_id, model_key, model_name, provider, provider_model, tracks, profile, seed, suite_version, "
+    "manifest_id, manifest_hash, verifier_version, solver_version, status, total_tasks, completed_tasks, passed_tasks, "
+    "score, max_score, percent, elapsed_ms, input_tokens, output_tokens, cost_usd, public, published_at, error, "
+    "created_at, started_at, finished_at"
+)
+
+
 def _run_public(row: sqlite3.Row | dict[str, Any]) -> dict[str, Any]:
     data = dict(row)
     total = int(data["total_tasks"]) or 0
@@ -456,41 +465,72 @@ def _tracks_summary(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return out
 
 
-def get_run_internal(db_path: str | Path, run_id: str) -> dict[str, Any] | None:
+def get_run_meta(db_path: str | Path, run_id: str) -> dict[str, Any] | None:
+    """Run aggregates + owner without snapshot/manifest/result payloads."""
     conn = connect_eval(db_path)
     try:
-        row = conn.execute("SELECT * FROM eval_runs WHERE run_id = ?", (run_id,)).fetchone()
-        return dict(row) if row is not None else None
+        row = conn.execute(
+            f"SELECT {_RUN_PUBLIC_COLUMNS}, owner FROM eval_runs WHERE run_id = ?",  # nosec B608 - constant column list
+            (run_id,),
+        ).fetchone()
+        if row is None:
+            return None
+        run = _run_public(row)
+        run["owner"] = row["owner"]
+        return run
     finally:
         conn.close()
 
 
 def get_run_snapshot(db_path: str | Path, run_id: str) -> list[dict[str, Any]]:
-    row = get_run_internal(db_path, run_id)
+    conn = connect_eval(db_path)
+    try:
+        row = conn.execute("SELECT snapshot FROM eval_runs WHERE run_id = ?", (run_id,)).fetchone()
+    finally:
+        conn.close()
     if row is None:
         return []
     try:
-        data = json.loads(row.get("snapshot") or "[]")
+        data = json.loads(row["snapshot"] or "[]")
     except json.JSONDecodeError:
         return []
     return data if isinstance(data, list) else []
 
 
 def get_run_manifest(db_path: str | Path, run_id: str) -> dict[str, Any]:
-    row = get_run_internal(db_path, run_id)
+    conn = connect_eval(db_path)
+    try:
+        row = conn.execute("SELECT manifest_snapshot FROM eval_runs WHERE run_id = ?", (run_id,)).fetchone()
+    finally:
+        conn.close()
     if row is None:
         return {}
     try:
-        data = json.loads(row.get("manifest_snapshot") or "{}")
+        data = json.loads(row["manifest_snapshot"] or "{}")
     except (TypeError, json.JSONDecodeError):
         return {}
     return data if isinstance(data, dict) else {}
 
 
+def get_run_result_statuses(db_path: str | Path, run_id: str) -> dict[str, str]:
+    """Task id -> status map for resumable jobs (no prompt/output/check payloads)."""
+    conn = connect_eval(db_path)
+    try:
+        rows = conn.execute(
+            "SELECT task_id, status FROM eval_results WHERE run_id = ?", (run_id,)
+        ).fetchall()
+    finally:
+        conn.close()
+    return {str(row["task_id"]): str(row["status"] or "") for row in rows}
+
+
 def get_run_detail(db_path: str | Path, run_id: str) -> dict[str, Any] | None:
     conn = connect_eval(db_path)
     try:
-        row = conn.execute("SELECT * FROM eval_runs WHERE run_id = ?", (run_id,)).fetchone()
+        row = conn.execute(
+            f"SELECT {_RUN_PUBLIC_COLUMNS} FROM eval_runs WHERE run_id = ?",  # nosec B608 - constant column list
+            (run_id,),
+        ).fetchone()
         if row is None:
             return None
         run = _run_public(row)
@@ -514,10 +554,7 @@ def get_run_summary(db_path: str | Path, run_id: str) -> dict[str, Any] | None:
     conn = connect_eval(db_path)
     try:
         row = conn.execute(
-            "SELECT run_id, model_id, model_key, model_name, provider, provider_model, tracks, profile, seed, "
-            "suite_version, status, total_tasks, completed_tasks, passed_tasks, score, max_score, percent, "
-            "elapsed_ms, input_tokens, output_tokens, cost_usd, public, published_at, error, created_at, "
-            "started_at, finished_at FROM eval_runs WHERE run_id = ?",
+            f"SELECT {_RUN_PUBLIC_COLUMNS} FROM eval_runs WHERE run_id = ?",  # nosec B608 - constant column list
             (run_id,),
         ).fetchone()
         if row is None:
@@ -533,21 +570,68 @@ def get_run_summary(db_path: str | Path, run_id: str) -> dict[str, Any] | None:
     return run
 
 
-def list_runs(db_path: str | Path, owner: str | None = None, *, limit: int = 50) -> list[dict[str, Any]]:
+def get_run_summaries(db_path: str | Path, run_ids: list[str]) -> dict[str, dict[str, Any]]:
+    """Batch form of get_run_summary: one connection for consultation history views."""
+    ids = list(dict.fromkeys(run_id for run_id in run_ids if run_id))
+    if not ids:
+        return {}
+    result: dict[str, dict[str, Any]] = {}
+    conn = connect_eval(db_path)
+    try:
+        for start in range(0, len(ids), 400):
+            chunk = json.dumps(ids[start:start + 400])
+            rows = conn.execute(
+                f"SELECT {_RUN_PUBLIC_COLUMNS} FROM eval_runs WHERE run_id IN (SELECT value FROM json_each(?))",  # nosec B608 - constant column list
+                (chunk,),
+            ).fetchall()
+            first_rows = conn.execute(
+                "SELECT run_id, task_id, status, score, passed, error FROM ("
+                "SELECT run_id, task_id, status, score, passed, error, "
+                "ROW_NUMBER() OVER (PARTITION BY run_id ORDER BY rowid ASC) AS rn "
+                "FROM eval_results WHERE run_id IN (SELECT value FROM json_each(?))"
+                ") WHERE rn = 1",
+                (chunk,),
+            ).fetchall()
+            first_by_run = {row["run_id"]: row for row in first_rows}
+            for row in rows:
+                run = _run_public(row)
+                first = first_by_run.get(run["runId"])
+                run["firstResult"] = (
+                    {key: first[key] for key in ("task_id", "status", "score", "passed", "error")}
+                    if first is not None else None
+                )
+                result[run["runId"]] = run
+    finally:
+        conn.close()
+    return result
+
+
+def list_runs(
+    db_path: str | Path, owner: str | None = None, *, limit: int = 50, include_owner: bool = False
+) -> list[dict[str, Any]]:
+    columns = _RUN_PUBLIC_COLUMNS + (", owner" if include_owner else "")
     conn = connect_eval(db_path)
     try:
         if owner is None:
             rows = conn.execute(
-                "SELECT * FROM eval_runs ORDER BY created_at DESC, rowid DESC LIMIT ?", (limit,)
+                f"SELECT {columns} FROM eval_runs ORDER BY created_at DESC, rowid DESC LIMIT ?",  # nosec B608 - constant column list
+                (limit,),
             ).fetchall()
         else:
             rows = conn.execute(
-                "SELECT * FROM eval_runs WHERE owner = ? ORDER BY created_at DESC, rowid DESC LIMIT ?",
+                f"SELECT {columns} FROM eval_runs WHERE owner = ? "  # nosec B608 - constant column list
+                "ORDER BY created_at DESC, rowid DESC LIMIT ?",
                 (owner, limit),
             ).fetchall()
-        return [_run_public(row) for row in rows]
     finally:
         conn.close()
+    items: list[dict[str, Any]] = []
+    for row in rows:
+        item = _run_public(row)
+        if include_owner:
+            item["owner"] = row["owner"]
+        items.append(item)
+    return items
 
 
 def mark_run_running(db_path: str | Path, run_id: str) -> None:
@@ -667,7 +751,10 @@ def fail_run(db_path: str | Path, run_id: str, error: str) -> None:
 def publish_run(db_path: str | Path, run_id: str, owner: str) -> dict[str, Any]:
     conn = connect_eval(db_path)
     try:
-        row = conn.execute("SELECT * FROM eval_runs WHERE run_id = ? AND owner = ?", (run_id, owner)).fetchone()
+        row = conn.execute(
+            "SELECT status, manifest_hash, manifest_id FROM eval_runs WHERE run_id = ? AND owner = ?",
+            (run_id, owner),
+        ).fetchone()
         if row is None:
             raise EvaluationStoreError("评测记录不存在")
         if row["status"] != "completed":
@@ -729,7 +816,8 @@ def leaderboard(
     conn = connect_eval(db_path)
     try:
         rows = conn.execute(
-            "SELECT * FROM eval_runs WHERE public = 1 AND status = 'completed' AND manifest_hash = ? "
+            "SELECT run_id, model_key, model_name, provider, provider_model, finished_at, manifest_id "
+            "FROM eval_runs WHERE public = 1 AND status = 'completed' AND manifest_hash = ? "
             "ORDER BY finished_at ASC, rowid ASC",
             (selected_manifest,),
         ).fetchall()
@@ -738,12 +826,15 @@ def leaderboard(
             data = dict(row)
             runs[data["run_id"]] = data
         track_rows = conn.execute(
-            "SELECT run_id, track, COUNT(*) AS total, "
-            "SUM(CASE WHEN passed = 1 THEN 1 ELSE 0 END) AS passed, "
-            "COALESCE(SUM(score), 0) AS score, COALESCE(SUM(max_score), 0) AS max_score, "
-            "SUM(elapsed_ms) AS elapsed_ms, "
-            "CASE WHEN COUNT(cost_usd) > 0 THEN SUM(cost_usd) ELSE NULL END AS cost_usd "
-            "FROM eval_results GROUP BY run_id, track"
+            "SELECT r.run_id, r.track, COUNT(*) AS total, "
+            "SUM(CASE WHEN r.passed = 1 THEN 1 ELSE 0 END) AS passed, "
+            "COALESCE(SUM(r.score), 0) AS score, COALESCE(SUM(r.max_score), 0) AS max_score, "
+            "SUM(r.elapsed_ms) AS elapsed_ms, "
+            "CASE WHEN COUNT(r.cost_usd) > 0 THEN SUM(r.cost_usd) ELSE NULL END AS cost_usd "
+            "FROM eval_results r JOIN eval_runs e ON e.run_id = r.run_id "
+            "WHERE e.public = 1 AND e.status = 'completed' AND e.manifest_hash = ? "
+            "GROUP BY r.run_id, r.track",
+            (selected_manifest,),
         ).fetchall()
     finally:
         conn.close()
@@ -899,10 +990,3 @@ def leaderboard(
         "totalModels": len(entries),
         "generatedAt": utcnow(),
     }
-
-
-def published_run_for(db_path: str | Path, run_id: str) -> dict[str, Any] | None:
-    row = get_run_internal(db_path, run_id)
-    if row is None:
-        return None
-    return row

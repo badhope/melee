@@ -159,6 +159,18 @@ These are decisions, not backlog. Re-adding them needs a new rationale.
 
 ## Released
 
+### 2.21.0 — 2026-12-31
+
+**Evaluation subsystem deep audit — per-track catalogue package, projected eval queries, batched consultation summaries (minor).**
+
+| Item | Why | Acceptance |
+|---|---|---|
+| Catalogue package | A 1,347-line `tasks_v2.py` mixed nine unrelated tracks | `evaluation/tasks_v2/` package with common builders, ordered `builder.py` and per-track modules; `build_v2_tasks` import, task ids, order and scores unchanged; catalogue/manifest/consultation tests pass |
+| Query projections & dead code | Run list/detail/meta paths re-read snapshot, manifest and result bodies | `_RUN_PUBLIC_COLUMNS` projection, single-column snapshot/manifest reads, `get_run_meta`, `get_run_result_statuses`; `get_run_internal`/`published_run_for` deleted; detail/log authorise before loading results |
+| Leaderboard & batch summaries | Leaderboard grouped every result row; admin list and consultation history opened one connection per run | Leaderboard selects aggregate columns and joins public completed runs for the selected manifest; `get_run_summaries` batches one connection for consultation history; synthetic benchmark 35.75→11.70ms leaderboard, 27.20→3.29ms owner list, 28.94→12.78ms consultation history |
+| Consultation rendering | 2s polling rebuilt identical DOM; status line stayed at "started" | Detail/history signature caches skip no-op polls; running/completed status line with EN/ZH keys; no `innerHTML`; status-rule unit tests |
+| Docs & release | Version, architecture and release docs must match shipped code | ARCHITECTURE EN/ZH `tasks_v2/` package; CHANGELOG/BASELINE/STATUS/README EN+ZH advance to 2.21.0; full gates, three-platform sync, melee-hk deploy |
+
 ### 2.20.0 — 2026-12-31
 
 **Repository-wide code health — remove legacy shims, split large modules, lighten consultation history (minor).**

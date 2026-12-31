@@ -13,6 +13,25 @@ export function createConsultController({ errorText, getActiveTab, getModels, ge
   let consultLoaded = false
   let consultPicked = new Set()
   let consultPickedTouched = false
+  let lastDetailSignature = ''
+  let lastHistorySignature = ''
+
+  function detailSignature(detail) {
+    if (!detail) return 'empty'
+    const columns = (detail.columns || []).map((column) => {
+      const result = column.result || {}
+      const output = String(result.output || '')
+      const checks = Array.isArray(result.checks) ? result.checks.length : 0
+      return `${column.runId || column.modelId}:${column.status}:${column.passed ? 1 : 0}:${column.percent}:${result.output ? output.length : 0}:${checks}`
+    }).join(',')
+    return `${detail.consultationId}:${detail.status}:${detail.completedModels || 0}:${detail.totalModels || 0}:${columns}`
+  }
+
+  function historySignature(items) {
+    return `${activeConsultationId}|` + (items || []).map((item) =>
+      `${item.consultationId}:${item.status}:${item.completedModels || 0}:${item.taskTitle || item.taskId}`
+    ).join('|')
+  }
 
   function consultStatusLabel(status) {
     const map = { queued: 'eval.consultQueued', running: 'eval.consultRunning', completed: 'eval.consultCompleted', failed: 'eval.consultFailed' }
@@ -88,9 +107,12 @@ export function createConsultController({ errorText, getActiveTab, getModels, ge
     updateConsultStartState()
   }
 
-  function renderConsultHistory() {
+  function renderConsultHistory(force = false) {
     const box = el('evConsultHistory')
     if (!box) return
+    const signature = historySignature(consultations)
+    if (!force && signature === lastHistorySignature) return
+    lastHistorySignature = signature
     box.textContent = ''
     if (!consultations.length) {
       const empty = document.createElement('p')
@@ -124,12 +146,22 @@ export function createConsultController({ errorText, getActiveTab, getModels, ge
     }
   }
 
-  function renderConsultDetail() {
+  function renderConsultDetail(force = false) {
     const live = el('evConsultLive')
     const progress = el('evConsultProgress')
-    if (progress) progress.textContent = activeConsult
-      ? t('eval.consultProgress', { done: activeConsult.completedModels || 0, total: activeConsult.totalModels || activeConsult.columns?.length || 0 })
-      : ''
+    const signature = detailSignature(activeConsult)
+    if (!force && signature === lastDetailSignature) return
+    lastDetailSignature = signature
+    const done = activeConsult ? (activeConsult.completedModels || 0) : 0
+    const total = activeConsult ? (activeConsult.totalModels || activeConsult.columns?.length || 0) : 0
+    if (progress) progress.textContent = activeConsult ? t('eval.consultProgress', { done, total }) : ''
+    const statusLine = el('evConsultStatus')
+    if (statusLine) {
+      if (!activeConsult) statusLine.textContent = ''
+      else if (['completed', 'failed'].includes(activeConsult.status)) {
+        statusLine.textContent = t('eval.consultFinished', { done, total })
+      } else statusLine.textContent = t('eval.consultInProgress', { done, total })
+    }
     if (!live) return
     live.textContent = ''
     if (!activeConsult) {

@@ -463,7 +463,7 @@ def test_runner_recovery_and_error_branches(tmp_path, monkeypatch):
     done = store.create_run(db, owner="local", model=model_row, tasks=[math_task.snapshot()], tracks=["math"], profile="quick", seed=5, suite_version="eval-v2")
     store.finish_run(db, done["runId"])
     runner.run_eval_job(db, {"runId": done["runId"]})
-    assert store.get_run_internal(db, done["runId"])["status"] == "completed"
+    assert store.get_run_meta(db, done["runId"])["status"] == "completed"
 
     gone = store.create_run(db, owner="local", model=model_row, tasks=[math_task.snapshot()], tracks=["math"], profile="quick", seed=5, suite_version="eval-v2")
     conn = sqlite3.connect(db)
@@ -471,8 +471,8 @@ def test_runner_recovery_and_error_branches(tmp_path, monkeypatch):
     conn.commit()
     conn.close()
     runner.run_eval_job(db, {"runId": gone["runId"]})
-    assert store.get_run_internal(db, gone["runId"])["status"] == "failed"
-    assert "模型配置不存在" in store.get_run_internal(db, gone["runId"])["error"]
+    assert store.get_run_meta(db, gone["runId"])["status"] == "failed"
+    assert "模型配置不存在" in store.get_run_meta(db, gone["runId"])["error"]
 
     model = store.create_model(
         db, owner="local", name="Runner2", base_url="http://127.0.0.1:9/v1", model="m", protocol="openai",
@@ -481,7 +481,7 @@ def test_runner_recovery_and_error_branches(tmp_path, monkeypatch):
     archived = store.create_run(db, owner="local", model=store.get_model_internal(db, model["modelId"]), tasks=[math_task.snapshot()], tracks=["math"], profile="quick", seed=5, suite_version="eval-v2")
     store.archive_model(db, model["modelId"], "local")
     runner.run_eval_job(db, {"runId": archived["runId"]})
-    assert store.get_run_internal(db, archived["runId"])["status"] == "failed"
+    assert store.get_run_meta(db, archived["runId"])["status"] == "failed"
 
     model = store.create_model(
         db, owner="local", name="Runner3", base_url="http://127.0.0.1:9/v1", model="m", protocol="openai",
@@ -492,14 +492,14 @@ def test_runner_recovery_and_error_branches(tmp_path, monkeypatch):
     monkeypatch.delenv("MELEE_SECRET_KEY", raising=False)
     reset_settings()
     runner.run_eval_job(db, {"runId": no_key_run["runId"]})
-    assert store.get_run_internal(db, no_key_run["runId"])["status"] == "failed"
-    assert "MELEE_SECRET_KEY" in store.get_run_internal(db, no_key_run["runId"])["error"]
+    assert store.get_run_meta(db, no_key_run["runId"])["status"] == "failed"
+    assert "MELEE_SECRET_KEY" in store.get_run_meta(db, no_key_run["runId"])["error"]
     monkeypatch.setenv("MELEE_SECRET_KEY", generate_key())
     reset_settings()
     bad_key_run = store.create_run(db, owner="local", model=model_row, tasks=[math_task.snapshot()], tracks=["math"], profile="quick", seed=5, suite_version="eval-v2")
     runner.run_eval_job(db, {"runId": bad_key_run["runId"]})
-    assert store.get_run_internal(db, bad_key_run["runId"])["status"] == "failed"
-    assert "解密失败" in store.get_run_internal(db, bad_key_run["runId"])["error"]
+    assert store.get_run_meta(db, bad_key_run["runId"])["status"] == "failed"
+    assert "解密失败" in store.get_run_meta(db, bad_key_run["runId"])["error"]
 
     cipher = cipher_from_env()
     model = store.create_model(
@@ -648,7 +648,7 @@ def test_store_edges_and_corrupt_rows(tmp_path):
         store.create_run(db, owner="alice", model=model, tasks=[], tracks=[], profile="quick", seed=1, suite_version="eval-v2")
     assert store.get_run_detail(db, "missing") is None
     assert store.get_run_snapshot(db, "missing") == []
-    assert store.published_run_for(db, "missing") is None
+    assert store.get_run_meta(db, "missing") is None
     tasks = build_all_tasks(3)
     task = next(t for t in tasks if t.id == "math-constrained-strings")
     run = store.create_run(db, owner="alice", model=model, tasks=[task.snapshot()], tracks=["math"], profile="quick", seed=3, suite_version="eval-v2")
@@ -656,11 +656,18 @@ def test_store_edges_and_corrupt_rows(tmp_path):
     with pytest.raises(store.EvaluationStoreError):
         store.publish_run(db, run_id, "alice")
     assert store.list_runs(db) and store.list_runs(db, owner="alice") and store.list_runs(db, owner="bob") == []
+    assert store.list_runs(db, include_owner=True)[0]["owner"] == "alice"
+    batch = store.get_run_summaries(db, [run_id, "missing"])
+    assert set(batch) == {run_id} and batch[run_id]["firstResult"] == store.get_run_summary(db, run_id)["firstResult"]
     conn = store.connect_eval(db)
-    conn.execute("UPDATE eval_runs SET tracks = '{broken', snapshot = '{broken' WHERE run_id = ?", (run_id,))
+    conn.execute(
+        "UPDATE eval_runs SET tracks = '{broken', snapshot = '{broken', manifest_snapshot = '{broken' WHERE run_id = ?",
+        (run_id,),
+    )
     conn.execute("UPDATE eval_results SET check_json = '{broken' WHERE run_id = ?", (run_id,))
     conn.commit()
     conn.close()
+    assert store.get_run_snapshot(db, run_id) == [] and store.get_run_manifest(db, run_id) == {}
     detail = store.get_run_detail(db, run_id)
     assert detail["tracks"] == [] and detail["results"][0]["checks"] == [] and detail["results"][0]["detail"] == ""
     assert store.get_run_snapshot(db, run_id) == []

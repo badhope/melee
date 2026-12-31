@@ -159,6 +159,18 @@
 
 ## 已发布
 
+### 2.21.0 — 2026-12-31
+
+**评测子系统深挖——按赛道拆包题库、评测查询字段投影、批量会诊摘要（minor）。**
+
+| 项 | 为什么 | 验收 |
+|---|---|---|
+| 题库拆包 | 1,347 行的 `tasks_v2.py` 混放九个互不相关的赛道 | `evaluation/tasks_v2/` 包：共享构造器、固定顺序的 `builder.py`、每赛道独立模块；`build_v2_tasks` 导入、题 ID、顺序与评分不变；题库/manifest/会诊测试通过 |
+| 查询投影与死代码 | 运行列表/详情/meta 反复读取 snapshot、manifest 与结果正文 | `_RUN_PUBLIC_COLUMNS` 投影、快照/manifest 单列读取、`get_run_meta`、`get_run_result_statuses`；删除 `get_run_internal`/`published_run_for`；详情/日志先鉴权后加载结果 |
+| 榜单与批量摘要 | 榜单对全部结果全表分组；管理员列表与会诊历史逐 run 开连接 | 榜单只选聚合列并 JOIN 限定当前 manifest 公开完成运行；`get_run_summaries` 单连接批量供会诊历史使用；合成基准：榜单 35.75→11.70ms、owner 列表 27.20→3.29ms、会诊历史 28.94→12.78ms |
+| 会诊渲染 | 2 秒轮询在内容未变时重建 DOM；状态行停在「已开始」 | 详情/历史签名缓存跳过无变化轮询；运行中/完成状态行与中英键；不使用 `innerHTML`；状态规则单测 |
+| 文档与发布 | 版本、架构与发布文档必须与交付代码一致 | 架构中英文改为 `tasks_v2/` 包；CHANGELOG/BASELINE/STATUS/README 中英文推进 2.21.0；全量门禁、三端同步、melee-hk 部署 |
+
 ### 2.20.0 — 2026-12-31
 
 **全仓代码体检——移除旧兼容壳、拆分大模块、减轻会诊历史负担（minor）。**

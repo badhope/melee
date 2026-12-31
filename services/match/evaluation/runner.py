@@ -168,15 +168,14 @@ def run_eval_job(db_path: str | Path, payload: dict[str, Any]) -> None:
     run_id = str(payload.get("runId") or "")
     if not run_id:
         return
-    run = store.get_run_internal(db_path, run_id)
+    run = store.get_run_meta(db_path, run_id)
     if run is None or run["status"] in {"completed", "failed"}:
         return
     store.mark_run_running(db_path, run_id)
 
     tasks_data = store.get_run_snapshot(db_path, run_id)
-    detail = store.get_run_detail(db_path, run_id) or {}
-    existing = {item["taskId"]: item for item in detail.get("results") or []}
-    model_row = store.get_model_internal(db_path, run["model_id"])
+    existing = store.get_run_result_statuses(db_path, run_id)
+    model_row = store.get_model_internal(db_path, run["modelId"])
     if model_row is None or model_row.get("archived"):
         store.fail_run(db_path, run_id, "模型配置不存在或已归档")
         return
@@ -213,14 +212,13 @@ def run_eval_job(db_path: str | Path, payload: dict[str, Any]) -> None:
                 status="error",
                 error=f"任务快照无效：{type(exc).__name__}",
                 check={"detail": "任务配置错误", "checks": []},
-                verifier_version=str(run.get("verifier_version") or VERIFIER_VERSION),
+                verifier_version=str(run.get("verifierVersion") or VERIFIER_VERSION),
             )
             continue
-        previous = existing.get(task.id)
-        if previous is not None and previous.get("status") in {"done", "error"}:
+        if existing.get(task.id) in {"done", "error"}:
             continue
 
-        verifier_version = str((task.scorer or {}).get("version") or run.get("verifier_version") or VERIFIER_VERSION)
+        verifier_version = str((task.scorer or {}).get("version") or run.get("verifierVersion") or VERIFIER_VERSION)
         max_tokens = int(model_row["max_tokens"])
         if task.max_output_tokens:
             max_tokens = min(max_tokens, int(task.max_output_tokens))

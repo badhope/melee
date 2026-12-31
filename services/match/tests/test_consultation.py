@@ -175,6 +175,18 @@ def test_consultation_store_missing_run_and_ownership_filters(tmp_path):
     assert summary["status"] == "queued" and summary["completedModels"] == 0
 
 
+def test_consultation_status_rules_and_batch_summary(tmp_path):
+    assert consultation_store._consultation_status([]) == "queued"
+    assert consultation_store._consultation_status([{"status": "completed"}]) == "completed"
+    assert consultation_store._consultation_status([{"status": "failed"}, {"status": "failed"}]) == "failed"
+    assert consultation_store._consultation_status([{"status": "completed"}, {"status": "failed"}]) == "completed"
+    assert consultation_store._consultation_status([{"status": "running"}, {"status": "completed"}]) == "running"
+    assert consultation_store._consultation_status([{"status": "completed"}, {"status": ""}]) == "queued"
+    db_path = tmp_path / "batch.db"
+    assert store.get_run_summaries(db_path, []) == {}
+    assert store.get_run_summaries(db_path, ["run_missing"]) == {}
+
+
 def test_consultation_frontend_contract():
     from pathlib import Path
 
@@ -196,9 +208,10 @@ def test_consultation_frontend_contract():
     for marker in (
         "startConsultation", "refreshConsultActive", "ensureConsultData", "renderConsultDetail",
         "renderConsultSetup", "renderConsultHistory", "/eval/consultations", "consultPollTimer",
-        "scheduleConsultPoll", "clearConsultPoll",
+        "scheduleConsultPoll", "clearConsultPoll", "detailSignature", "historySignature",
+        "eval.consultInProgress", "eval.consultFinished",
     ):
-        assert marker in consult_js, marker
+        assert marker in (consult_js + js + i18n), marker
     assert "innerHTML" not in combined_js
     assert ".evConsultGrid" in css and ".evConsultTrace" in css and "evConsultHistItem" in css
     for key in (

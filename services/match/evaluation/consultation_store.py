@@ -7,7 +7,7 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
-from .store import _eid, connect_eval, get_run_detail, get_run_summary, utcnow
+from .store import _eid, connect_eval, get_run_detail, get_run_summaries, get_run_summary, utcnow
 
 
 def _consultation_public(row: sqlite3.Row | dict[str, Any]) -> dict[str, Any]:
@@ -37,8 +37,23 @@ def _consultation_public(row: sqlite3.Row | dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _consultation_status(columns: list[dict[str, Any]]) -> str:
+    """One status rule for detail and history: any running wins, mixed failures stay completed."""
+    if not columns:
+        return "queued"
+    statuses = {str(column.get("status") or "") for column in columns}
+    if statuses <= {"completed"}:
+        return "completed"
+    if statuses <= {"completed", "failed"}:
+        return "completed" if "completed" in statuses else "failed"
+    if "running" in statuses:
+        return "running"
+    return "queued"
+
+
 def _consultation_columns(db_path: str | Path, models: list[dict[str, Any]], run_ids: list[str],
-                          *, include_result: bool) -> list[dict[str, Any]]:
+                          *, include_result: bool,
+                          summaries: dict[str, dict[str, Any]] | None = None) -> list[dict[str, Any]]:
     columns: list[dict[str, Any]] = []
     for index, model in enumerate(models):
         run_id = run_ids[index] if index < len(run_ids) else ""
@@ -46,7 +61,10 @@ def _consultation_columns(db_path: str | Path, models: list[dict[str, Any]], run
             detail = get_run_detail(db_path, run_id) if run_id else None
             result = ((detail.get("results") or [None])[0]) if detail else None
         else:
-            detail = get_run_summary(db_path, run_id) if run_id else None
+            if run_id and summaries is not None:
+                detail = summaries.get(run_id)
+            else:
+                detail = get_run_summary(db_path, run_id) if run_id else None
             first = detail.get("firstResult") if detail else None
             result = {
                 "taskId": first.get("task_id", "") if first else "",
@@ -123,19 +141,7 @@ def get_consultation(db_path: str | Path, consultation_id: str, *, include_resul
     item = _consultation_public(row)
     columns = _consultation_columns(db_path, item["models"], item["runIds"], include_result=include_result)
     item["columns"] = columns
-    statuses = {str(column.get("status") or "") for column in columns}
-    if not statuses or statuses <= {"completed"}:
-        status = "completed"
-    elif "failed" in statuses and statuses <= {"failed", "completed"}:
-        status = "failed"
-    elif "running" in statuses:
-        status = "running"
-    else:
-        status = "queued"
-    # A single failed model does not cancel the others; status stays completed-with-errors unless every model failed.
-    if status == "failed" and any(column.get("status") == "completed" for column in columns):
-        status = "completed"
-    item["status"] = status
+    item["status"] = _consultation_status(columns)
     item["completedModels"] = sum(1 for column in columns if column.get("status") == "completed")
     item["totalModels"] = len(columns)
     return item
@@ -155,20 +161,16 @@ def list_consultations(db_path: str | Path, owner: str | None = None, *, limit: 
             ).fetchall()
     finally:
         conn.close()
+    parsed = [_consultation_public(row) for row in rows]
+    summaries = get_run_summaries(db_path, [run_id for item in parsed for run_id in item["runIds"]])
     items: list[dict[str, Any]] = []
-    for row in rows:
-        item = _consultation_public(row)
-        columns = _consultation_columns(db_path, item["models"], item["runIds"], include_result=False)
+    for item in parsed:
+        columns = _consultation_columns(
+            db_path, item["models"], item["runIds"], include_result=False, summaries=summaries
+        )
         item["columns"] = columns
         item["completedModels"] = sum(1 for column in columns if column.get("status") == "completed")
         item["totalModels"] = len(columns)
-        if columns and all(column.get("status") == "completed" for column in columns):
-            item["status"] = "completed"
-        elif columns and any(column.get("status") == "running" for column in columns):
-            item["status"] = "running"
-        elif columns and all(column.get("status") in {"failed", "completed"} for column in columns):
-            item["status"] = "failed" if any(column.get("status") == "completed" for column in columns) is False else "completed"
-        else:
-            item["status"] = "queued"
+        item["status"] = _consultation_status(columns)
         items.append(item)
     return items

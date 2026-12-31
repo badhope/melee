@@ -1,5 +1,9 @@
 # 项目状态
 
+- v2.21.0 完成评测子系统深挖：35 题 eval-v2 题库从单文件拆为 `evaluation/tasks_v2/` 包（`common`/`builder` + 九个赛道模块，`build_v2_tasks` 公开导入与题目顺序不变）；`store.py` 运行列表/详情/摘要/meta 统一 `_RUN_PUBLIC_COLUMNS` 投影，新增 `get_run_meta`、批量 `get_run_summaries`、`get_run_result_statuses`，删除死代码 `get_run_internal`/`published_run_for`，榜单聚合 JOIN 限定当前 manifest 公开完成运行，管理员列表与会诊历史消除 N+1 查询，`run_eval_job` 续跑只取状态映射，运行详情/日志先鉴权后加载结果；会诊详情与历史共用 `_consultation_status()`，`eval-consult.js` 用详情/历史签名跳过无变化轮询重绘并正确显示进行中/全部完成状态（中英键）。全量门禁、浏览器验收、三端同步与 melee-hk 部署记录在 `docs/archive/plans/2026-12-31-v2.21-code-deepening-plan.md`。未重打 Windows 二进制。
+
+- v2.20.0 完成全仓代码体检：账号只接受 Argon2id 并移除旧 scrypt 校验、`judge_missing_key` 改用结构化 `player_id`、清理旧别名/死参数/不可达 return；`incident_ingest.py` 拆为 `evaluation/incident_ingest/` 包，会诊持久化拆出 `consultation_store.py`，会诊界面控制器从 `eval.js` 拆出 `eval-consult.js`；新增 `store.get_run_summary()` 供会诊历史轻量读取；README 旧发布横幅压缩，架构/评测/平台文档刷新。全量门禁通过；未重打 Windows 二进制，安装包仍未签名。
+
 - v2.19.0 新增多模型同场事故会诊（2–6 个 BYOK 模型在同一道 `incident` 题、同一 seed 下并排作答，展示 transcript/得分/检查项，运行中 2 秒轮询，默认私有并按 owner 隔离，可选发布榜单），eval 页新增「多模型联合会诊」标签；新增离线遥测事故包导入器（Prometheus/JSON 指标、文本/jsonl 日志、changes、configs、topology/docker-compose.yml，凭据脱敏与校验，`import_incident_bundle.py` + `run_incident_pack.py` 两个 CLI）生成兼容 `IncidentEnv` 的事故包；新增 13 项测试（会诊 4 + 导入 9）。全量门禁通过；未重打 Windows 二进制，安装包仍未签名。
 
 - v2.18.0 在 eval-v2 落地首个现实工程场景：「生产事故会诊」`incident` 赛道含 4 道确定性多轮演练（发布超时配置、报表长事务锁表、热点缓存雪崩、合作方 TLS 证书过期），由 `IncidentEnv` 工具（指标/日志/变更/配置/拓扑/runbook/apply_mitigation）驱动，按根因、已查看证据 id、已执行安全缓解、回滚对象与变更安全六项严格确定性判分；eval-v2 现为 9 赛道 / 35 题（快速 9），manifest 哈希重算，`eval.js`/i18n/`eval.html` 与双语 EVALUATION 文档更新，新增 14 项事故演练测试。全量门禁通过；未重打 Windows 二进制。

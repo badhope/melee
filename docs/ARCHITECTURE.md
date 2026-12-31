@@ -26,7 +26,7 @@ services/match/engine/    45 live games (44 without optional TextArena) behind o
                           plus the TextArena-backed benchmark arenas; seat_game.py shares
                           seat lookup / forfeit / terminal-state helpers across engines
 agents/llm · evaluation/  model_wire.py (OpenAI / Anthropic / Gemini wire format)
-                          evaluation/models.py · catalog.py · tasks_v2.py · environments.py · client.py · store.py
+                          evaluation/models.py · catalog.py · tasks_v2/ (common, builder, per-track) · environments.py · client.py · store.py
                           evaluation/consultation_store.py · incident_ingest/ (core/parsers/bundle)
         │
 eventlog.py (SQLite append-only) · workqueue.py (leases) · broadcast.py (memory/Redis)
@@ -72,7 +72,7 @@ and delivered in an `HttpOnly`, `SameSite=Lax` cookie. Guests get the `anonymous
 `read` only; every write/operator route requires a signed-in account or an API token.
 
 **Evaluation is a separate, auditable subsystem.** `eval-v2` tasks live in
-`evaluation/tasks_v2.py` with per-model BYOK encrypted keys (`eval_models`), queued runs
+`evaluation/tasks_v2/` (shared builders + one module per track) with per-model BYOK encrypted keys (`eval_models`), queued runs
 (`eval_runs`) and per-task results (`eval_results`). Scoring is deterministic and runs in the
 worker; public leaderboard aggregation includes repeat-run mean, sample σ, 95% t-interval and
 pass rate. Model calls share `model_wire.py` with live agents but never write match facts.
