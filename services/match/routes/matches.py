@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import math
 import uuid
 from pathlib import Path
@@ -62,6 +63,7 @@ from .common import (
 )
 
 router = APIRouter()
+logger = logging.getLogger("melee.matches")
 
 # 载荷里带可本地化文案的事件类型；其余事件的载荷是纯数据，不做处理。
 LOCALIZABLE_EVENT_TYPES = frozenset({"narration.line", "director.cue", "match.ended"})
@@ -218,13 +220,7 @@ async def create_match(body: CreateMatch, request: Request) -> Any:
             return JSONResponse(status_code=status, content=decoded)
 
     try:
-        result = _create_match_impl(body, request, db_path, principal, remaining, players)
-        if lineup is not None:
-            from ..lineups import link_match_lineup
-
-            link_match_lineup(db_path, result["matchId"], lineup)
-            result["lineupId"] = lineup["lineupId"]
-            result["lineupVersion"] = lineup["version"]
+        result = _create_match_impl(body, request, db_path, principal, remaining, players, lineup)
     except Exception:
         if idem_key:
             abort_idempotent(db_path, "create_match", idem_key)
@@ -252,6 +248,7 @@ def _create_match_impl(
     principal: Any,
     remaining: int,
     players: list[str],
+    lineup: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     match_id = f"m_{uuid.uuid4().hex[:12]}"
     # 种子决定隐藏信息：默认由服务端生成且不公开，否则建场方可以先算出
@@ -268,20 +265,26 @@ def _create_match_impl(
     quota(db_path, principal, "matches")
 
     game = game_registry.get(body.game)
-    log = EventLog.open(db_path, match_id)
     try:
-        log.create_match(game=game.game_id, seed=seed, players=players)
-    finally:
-        log.close()
+        log = EventLog.open(db_path, match_id)
+        try:
+            log.create_match(game=game.game_id, seed=seed, players=players)
+        finally:
+            log.close()
+        # 编队快照必须在入队前写：一旦任务入队，其他 worker 随时可能开跑；
+        # 入队前的任何失败都能把这场比赛/事件/编队与未领取任务一起清干净。
+        if lineup is not None:
+            from ..lineups import link_match_lineup
 
-    # 写路径走队列：任何副本都能接手，副本崩了租约到期后会被别人重跑。
-    # 建场语言写进 config：棋盘词等内容数据要与观看语言一致，
-    # 否则英文界面里会出现中文棋盘——这是"语言错乱"最刺眼的一种。
-    match_config = body.config.model_dump(exclude_none=True)
-    match_config.setdefault("lang", request_lang(request))
-    # 种子模式落进 config：runner 据此决定是否把 seed 写进事件。
-    match_config["seedMode"] = seed_mode
-    try:
+            link_match_lineup(db_path, match_id, lineup)
+
+        # 写路径走队列：任何副本都能接手，副本崩了租约到期后会被别人重跑。
+        # 建场语言写进 config：棋盘词等内容数据要与观看语言一致，
+        # 否则英文界面里会出现中文棋盘——这是"语言错乱"最刺眼的一种。
+        match_config = body.config.model_dump(exclude_none=True)
+        match_config.setdefault("lang", request_lang(request))
+        # 种子模式落进 config：runner 据此决定是否把 seed 写进事件。
+        match_config["seedMode"] = seed_mode
         job_id = enqueue_match(
             db_path,
             match_id=match_id,
@@ -295,12 +298,24 @@ def _create_match_impl(
             game=body.game,
             config=match_config,
         )
-    except RuntimeError as exc:
-        raise HTTPException(status_code=503, detail="当前服务未配置安全的凭据封存密钥，无法创建外部 AI 比赛") from exc
+    except Exception as exc:
+        # 入队成功之前都算未提交：退回刚扣的额度并删掉半建场，避免留下
+        # 一条永远不会跑、却占着配额和赛程的幽灵比赛。
+        _rollback_failed_create(db_path, match_id, principal, has_lineup=lineup is not None)
+        if isinstance(exc, HTTPException):
+            raise
+        if isinstance(exc, RuntimeError):
+            raise HTTPException(status_code=503, detail="比赛任务入队失败，请稍后重试") from exc
+        raise
+    # 入队成功即提交点：此后即使内联 worker 启动失败也不回滚，任务仍在队列里，
+    # 其他 worker 或下次请求会接手，错误只记日志。
     if body.inlineWorker and settings().inline_worker:
-        ensure_inline_worker(db_path)
+        try:
+            ensure_inline_worker(db_path)
+        except Exception:
+            logger.exception("内联 worker 启动失败；比赛 %s 已入队，等待其他 worker 接手", match_id)
 
-    return {
+    result = {
         "matchId": match_id,
         **public_payload(seed, seed_mode),
         "players": players,
@@ -309,6 +324,41 @@ def _create_match_impl(
         # 这是本分钟限流窗口的余量，不是每日配额（字段名保留兼容旧客户端）。
         "rateRemaining": remaining,
     }
+    if lineup is not None:
+        result["lineupId"] = lineup["lineupId"]
+        result["lineupVersion"] = lineup["version"]
+    return result
+
+
+def _rollback_failed_create(db_path: Path, match_id: str, principal: Any, *, has_lineup: bool) -> None:
+    """建房/入队在提交点前失败的补偿：删未领取任务、半建场并退回一格配额。"""
+    try:
+        from ..workqueue import discard_pending
+
+        discard_pending(db_path, f"job-{match_id}")
+    except Exception:
+        logger.exception("清理未入队任务失败：%s", match_id)
+    try:
+        statements = (
+            ("events", "DELETE FROM events WHERE match_id = ?"),
+            ("coach_messages", "DELETE FROM coach_messages WHERE match_id = ?"),
+            ("matches", "DELETE FROM matches WHERE match_id = ?"),
+            ("match_lineups", "DELETE FROM match_lineups WHERE match_id = ?"),
+        )
+        with open_db(db_path) as conn:
+            tables = {
+                str(row[0])
+                for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()
+            }
+            for table, statement in statements:
+                if table == "match_lineups" and not has_lineup:
+                    continue
+                if table in tables:
+                    conn.execute(statement, (match_id,))
+            conn.commit()
+    except Exception:
+        logger.exception("清理半建比赛失败：%s", match_id)
+    refund(db_path, principal, "matches")
 
 
 @router.get("/matches/{match_id}/events")

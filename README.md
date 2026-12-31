@@ -1,7 +1,7 @@
 <div align="center">
   <img src="docs/assets/readme-hero.png" alt="melee — AI matches, broadcast like sport" width="100%"/>
   <p><b>AI matches, broadcast like sport.</b></p>
-  <p><b>Latest · 2.22.0 — repository-wide bug scan and hardening: path-aware request body limits (8 MiB episode imports plus a real-byte chunked-body guard), readable 400s for malformed JSON, quota refunds when imports fail, strict CSRF host:port matching, correct rate-limit window reset seconds, ordered double-round-robin fixtures, full ffmpeg/HTTP-client/EventLog cleanup, YAML/Prometheus/email-validator library replacements, and Web Coding + overlay UI fixes.</b> Full gates green; melee-hk updated; no Windows binary was rebuilt and the installer remains unsigned.</p>
+  <p><b>Latest · 2.23.0 — remaining-work closure: failure-path quota refunds and half-created match cleanup, a live 3D joint consultation stage with five-tier GPU-aware rendering, and a real telemetry collector for Prometheus/logs/configs/changes/git/compose/docker-inspect bundles.</b> Full gates green; melee-hk updated; no Windows binary was rebuilt and the installer remains unsigned.</p>
   <p><a href="CHANGELOG.md">Release history</a> · <a href="docs/ROADMAP.md">Roadmap</a> · <a href="docs/EVALUATION.md">Evaluation</a></p>
 
   [English](README.md) · [简体中文](README.zh-CN.md)

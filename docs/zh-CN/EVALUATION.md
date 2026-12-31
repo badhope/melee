@@ -47,16 +47,26 @@ melee 现在不只是 AI 对抗观赛平台，也提供**高难度、多赛道�
 2. 响应包含 `consultationId`（`con_…`）、题面摘要（`maxTurns`、prompt，不含 `env_spec`）、seed、`runIds` 与 `columns`：每模型一列，含 `modelId/modelName/provider/model/runId/status/percent/score/maxScore/passed/checks/output`。对话记录与检查项在该模型 run 完成后出现。
 3. `GET /eval/consultations` 列出调用者自己的历史（`limit` 默认 20，列摘要不含 transcript 输出）；`GET /eval/consultations/{consultationId}` 返回实时详情。非管理员他人访问返回 404；任何响应都不会出现 API Key。
 4. 界面在状态为 `queued`/`running` 时每 2 秒轮询一次，离开标签即停；每模型的状态、百分比、通过标记、确定性检查项与完整多轮 transcript 全部用 `textContent` 渲染（不用 `innerHTML`）。只读角色不能改题、改 seed 或发起会诊。
+5. **3D 演播厅：** 活动会诊详情 meta 行可直接进入 `consult3d.html?consultation=<consultationId>`（不带 id 打开则加载当前账号最新一场）。页面按模型数量围绕中心会诊核摆放讲台，轮询同一个只读详情接口，按 queued/running/completed/failed 状态给核心球/进度弧/光柱着色，为最高分完成模型加金冠与粒子；左侧 HUD 用可访问的按钮列表、检查项 chips 与 transcript 展示诊断。OrbitControls 支持拖拽环绕、滚轮缩放、右键平移，点击 3D 讲台或模型行聚焦该讲台；镜头预设为转播/俯视/侧视/讲台近景/自由，另有自动环绕开关。渲染复用共享 `arena3d-quality.js` 五档策略（`auto/low/medium/high/ultra`）：low 直出，medium 及以上 EffectComposer + UnrealBloomPass + OutputPass，auto 按帧耗时动态调整 pixelRatio，页面隐藏暂停 RAF，卸载完整释放几何/材质/贴图/渲染器。默认亮色暖纸演播室，暗色午夜霓虹通过 `html[data-theme="dark"]` 切换，场景颜色全部读取 `--c3-*` 令牌。无 WebGL 时显示明确说明并保留 DOM 模型列表/详情可用；缺少 id、404、暂无会诊、账号模式未登录均有明确提示与返回/去登录入口。
 
 ## 接入真实遥测：离线事故包
 
-`services/match/evaluation/incident_ingest/`（包：`core.py` 脱敏与上限、`parsers.py` 遥测解析、`bundle.py` 组装校验）可以把真实运维导出目录转换成兼容 `IncidentEnv` 的事故包，用真实指标、日志、变更、配置与拓扑构建演练：
+`services/match/evaluation/incident_ingest/`（包：`core.py` 脱敏与上限、`parsers.py` 遥测解析、`bundle.py` 组装校验、`collect.py` 真实来源采集）可以把真实运维导出目录或在线来源转换成兼容 `IncidentEnv` 的事故包，用真实指标、日志、变更、配置与拓扑构建演练：
 
 ```bash
+# 采集在线/导出遥测，脱敏、校验后原子发布
+python scripts/collect_incident_bundle.py --out ./my-incident \
+  --title "checkout-api 500 after deploy" --service checkout-api \
+  --root-cause db-long-transaction-lock --mitigation cancel-batch-job --rollback rel-42 \
+  --prometheus-url https://prometheus.example.internal --metric-query up --metric-query http_5xx_rate \
+  --log ./export/checkout.log --config ./export/checkout.env \
+  --git-repo ./repo --compose ./docker-compose.yml --inspect ./inspect.json
 python scripts/import_incident_bundle.py --bundle ./my-incident --out incident-pack.json
 python scripts/run_incident_pack.py --pack incident-pack.json \
   --base-url https://api.example.com/v1 --model qwen-max --api-key sk-...
 ```
+
+- **采集器输入：** `--scenario FILE`（或用 `--title/--service/--root-cause/--mitigation` 加可选 `--root-cause-label/--rollback/--alert/--context` 自动生成最小场景）；`--prometheus-url` + 可重复 `--metric-query`（默认 `up`，GET `<url>/api/v1/query`，Bearer token 从 `--prometheus-token-env` 指定的环境变量读取，默认 `PROMETHEUS_TOKEN`，10 秒超时、4 MiB 上限、仅 http/https；解析 vector/matrix/scalar/string，服务名取 `service`/`job`/`app` 标签或场景服务）；可重复 `--metrics-file`、`--log`、`--config`（`.env/.conf/.json`）、`--changes`（`.json/.log/.txt`）、`--git-repo DIR`（执行 `git log` 并限制条数）、`--compose FILE`（经 `parse_compose` 归一化为拓扑 + 脱敏配置，绝不复制原始 compose）、`--topology FILE`、可重复 `--inspect FILE` 或 `--container NAME`（`docker inspect`）。结果先写到同父目录 staging，经 `import_bundle` 与 `task_from_pack` 校验通过后再原子移入 `--out`（必须不存在或为空目录）；失败自动清理 staging 且不碰已有输出。日志与配置落盘前脱敏（日志只保留末尾 2 MiB），`collection.json` 只记录脱敏 endpoint 与文件名。
 
 - **目录结构：** 必需 `scenario.json`，包含 `title`、`service`、`rootCause`（内置代码或自定义代码 + `rootCauseLabel`）、`mitigation`、`rollback`（可选，默认 `none`）与 `runbook`（至少一条安全动作和一条禁止动作，id 唯一；缓解动作必须在 runbook 中且为安全动作）。至少一个指标文件 + 一个日志文件，再提供变更或配置来源。支持 `metrics.json`/`.prom`（JSON 列表、service→指标字典、扁平字典或 Prometheus 文本）、`logs.txt`/`logs.jsonl`（`ts/time/timestamp`、`level`、`service`、`message/msg`）、`changes.json` 或 `git log --pretty=format:'%h|%an|%aI|%s'`、`config.json` 与 `config/*.env|conf|json`、`topology.json` 或 `docker-compose.yml`（`depends_on`、`environment`、`image`）。有上限保护（单文件 2 MiB、40 条指标、60 条日志、30 条变更、80 条配置）。
 - **脱敏：** URL 内凭据、`Bearer` 令牌，以及 `password|passwd|pwd|secret|token|api_key|access_key|private_key|credential` 赋值在入包前统一变为 `[REDACTED]`。

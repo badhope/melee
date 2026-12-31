@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/svg+xml" href="./favicon.svg">
+<title>3D consult stage · melee</title>
+<script src="./src/theme-boot.js"></script>
+<link rel="stylesheet" href="./src/theme.css">
+<link rel="stylesheet" href="./src/consult3d.css">
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
+</head>
+<body class="c3-body">
+<a class="skip-link" href="#c3Hud" data-i18n="nav.skip">Skip to main content</a>
+<div id="c3Stage" aria-hidden="true"></div>
+
+<header class="c3-top">
+  <a class="c3-brand" href="eval.html#consult" aria-label="melee consult">
+    <img class="c3-mark" src="brand-mark.svg" alt="" width="28" height="28" aria-hidden="true">
+    <span>melee</span><b>3D</b>
+  </a>
+  <div class="c3-title">
+    <span class="c3-kicker" data-i18n="consult3d.kicker">AI INCIDENT CONSULT / 3D STAGE</span>
+    <span id="c3Task" class="c3-task">—</span>
+  </div>
+  <div class="c3-top-actions">
+    <span id="c3Conn" class="c3-conn" role="status">—</span>
+    <span id="c3Lang" class="c3-lang"></span>
+    <button id="c3Refresh" class="c3-btn ghost" type="button" data-i18n="consult3d.refresh">Refresh</button>
+    <a id="c3Back" class="c3-btn" href="eval.html#consult" data-i18n="consult3d.back">Back to consult</a>
+  </div>
+</header>
+
+<nav class="c3-cameras" aria-label="Camera presets" data-i18n-attr="aria-label:consult3d.cameras">
+  <button class="c3-cam on" data-camera="broadcast" type="button" data-i18n="consult3d.broadcast">Broadcast</button>
+  <button class="c3-cam" data-camera="top" type="button" data-i18n="consult3d.top">Top</button>
+  <button class="c3-cam" data-camera="side" type="button" data-i18n="consult3d.side">Side</button>
+  <button class="c3-cam" id="c3FocusCam" data-camera="focus" type="button" disabled data-i18n="consult3d.focusCam">Pod view</button>
+  <button class="c3-cam" data-camera="free" type="button" data-i18n="consult3d.free">Free camera</button>
+  <button class="c3-cam" id="c3Auto" type="button" aria-pressed="false" data-i18n="consult3d.auto">Auto orbit</button>
+  <select id="c3Quality" class="c3-cam c3-quality" aria-label="Render quality" data-i18n-attr="aria-label:consult3d.quality"></select>
+</nav>
+
+<main id="c3Hud" class="c3-hud">
+  <h1 class="sr-only" data-i18n="consult3d.heading">3D joint consultation stage</h1>
+  <p id="c3WebglNote" class="c3-webgl-note" role="status" hidden data-i18n="consult3d.noWebgl">WebGL is unavailable — showing the accessible 2D consultation list instead.</p>
+
+  <section class="c3-panel c3-left" aria-labelledby="c3ModelsHeading">
+    <div class="c3-statusline">
+      <span id="c3Status" class="c3-pill">—</span>
+      <span id="c3ProgressText" class="c3-muted">—</span>
+    </div>
+    <div class="c3-progress" id="c3ProgressBar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <i id="c3ProgressFill"></i>
+    </div>
+    <div id="c3Winner" class="c3-winner" hidden>
+      <span class="c3-kicker" data-i18n="consult3d.winner">ROOM LEADER</span>
+      <b id="c3WinnerName">—</b>
+    </div>
+
+    <div class="c3-section-head">
+      <span id="c3ModelsHeading" class="c3-kicker" data-i18n="consult3d.models">MODELS</span>
+      <span id="c3ModelCount" class="c3-muted"></span>
+    </div>
+    <ol id="c3Models" class="c3-models" aria-live="polite"></ol>
+
+    <div class="c3-detail" id="c3Detail">
+      <span class="c3-kicker" data-i18n="consult3d.focus">FOCUS POD</span>
+      <p id="c3DetailEmpty" class="c3-muted" data-i18n="consult3d.focusHint">Click a podium or a model row to inspect its diagnostics.</p>
+      <div id="c3DetailBody" hidden>
+        <div class="c3-detail-head">
+          <b id="c3DetailName"></b>
+          <span id="c3DetailState" class="c3-tag"></span>
+        </div>
+        <div class="c3-detail-stats">
+          <span><b id="c3DetailPct">—</b><small data-i18n="consult3d.score">score</small></span>
+          <span><b id="c3DetailChecks">—</b><small data-i18n="consult3d.checks">checks</small></span>
+          <span><b id="c3DetailTime">—</b><small data-i18n="consult3d.elapsed">elapsed</small></span>
+        </div>
+        <p id="c3DetailError" class="c3-inline-error" role="alert" hidden></p>
+        <div id="c3DetailChips" class="c3-chips"></div>
+        <pre id="c3DetailTrace" class="c3-trace"></pre>
+      </div>
+    </div>
+    <p class="c3-hint" data-i18n="consult3d.orbitHint">Drag to orbit · scroll to zoom · right-drag to pan · click a podium to focus</p>
+  </section>
+
+  <section class="c3-bottom" aria-label="Stage feed">
+    <span class="c3-kicker" data-i18n="consult3d.feedTitle">STAGE FEED</span>
+    <p id="c3Feed" role="status" aria-live="polite">—</p>
+  </section>
+</main>
+
+<div id="c3Loading" class="c3-loading" role="status" data-i18n="consult3d.loading">Assembling the 3D stage…</div>
+<div id="c3Error" class="c3-error" role="alert" hidden>
+  <b id="c3ErrorTitle">Stage unavailable</b>
+  <p id="c3ErrorText"></p>
+  <div class="c3-error-actions">
+    <a id="c3ErrorLogin" class="c3-btn primary" href="login.html" hidden data-i18n="consult3d.signIn">Sign in</a>
+    <a id="c3ErrorBack" class="c3-btn" href="eval.html#consult" data-i18n="consult3d.back">Back to consult</a>
+    <button id="c3ErrorRetry" class="c3-btn" type="button" data-i18n="consult3d.retry">Retry</button>
+  </div>
+</div>
+
+<script type="module" src="./src/consult3d.js"></script>
+</body>
+</html>

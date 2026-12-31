@@ -4,6 +4,16 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [2.23.0] — 2026-12-31
+
+### 新增 / 修复 — 剩余事项收口：失败路径配额回滚、3D 联合会诊演播、真实遥测采集器
+
+- **失败路径配额与半建场：** `routes/season_routes.py` 在 `run_season` 抛出任何异常（不只 `SeasonBusyError`）时都先退回预扣的赛季配额再上抛。`routes/matches.py` 把顺序改为 扣配额 → `log.create_match` → 编队快照 → `enqueue_match`，入队成功才是提交点；此前任一步失败统一调用 `_rollback_failed_create`（经新增 `workqueue.discard_pending` 删除未领取的 `job-<matchId>`，按存在情况清理 `events`/`coach_messages`/`matches`/`match_lineups` 行，退回 1 格比赛配额），`RuntimeError` 映射为可读 503。入队成功后 `ensure_inline_worker` 失败只记日志，不回滚可能已被其他 worker 接手的任务。
+- **3D 联合会诊演播：** 新增 `apps/web/consult3d.html` + `src/consult3d.js` + `src/consult3d.css`，从 `GET /eval/consultations/{id}` 驱动 2–6 个模型讲台围绕中心会诊核（queued/running 每 2 秒轮询、签名门控 DOM 重绘）：CanvasTexture 评分牌、按状态着色的核心球/进度弧、胜者金冠与粒子爆发、OrbitControls 拖拽环绕/缩放/平移、点击讲台聚焦、广播/俯视/侧视/讲台近景/自由镜头补间、自动环绕、可访问 HUD 详情（检查项与 transcript）、WebGL 缺失回退提示，并复用 `arena3d-quality.js` 五档画质（auto/low/medium/high/ultra，low 直出、medium 以上 EffectComposer+Bloom+OutputPass、auto 帧耗时动态调 pixelRatio、隐藏页暂停 RAF、卸载完整释放几何/材质/贴图）。默认亮色暖纸演播室，暗色为午夜霓虹，由 `--c3-*` 令牌与 `melee:theme` 切换；移动端按钮 ≥44px 且无横向溢出。`eval-consult.js` 在会诊详情 meta 行新增 `consult3d.html?consultation=<id>` 入口。
+- **真实遥测采集器：** 新增 `services/match/evaluation/incident_ingest/collect.py` 与可执行 `scripts/collect_incident_bundle.py`：支持 Prometheus HTTP API（`--prometheus-url`、可重复 `--metric-query`、环境变量 `PROMETHEUS_TOKEN` 走 Bearer；解析 vector/matrix/scalar/string，10 秒超时、4 MiB 上限、仅 http/https）、指标文件、日志文件（脱敏并截断到 2 MiB 尾部）、`.env/.conf/.json` 配置、changes JSON 或真实 `git log`、compose 拓扑/配置（PyYAML `parse_compose` 归一化，不复制原始 compose）、可选 topology JSON，以及 `docker inspect`（实时命令或导出 JSON）：容器 service 标签、镜像、环境变量脱敏、网络与 `depends_on`。采集先写入同父目录临时 staging，经 `import_bundle` + `task_from_pack` 校验通过后原子移入不存在或为空的输出目录；失败自动清理临时目录且不触碰输出路径。日志/配置/变更/git/compose/inspect/URL 中的密钥在落盘前脱敏，`collection.json` 只记录脱敏 endpoint 与文件名。
+- **文档口径：** ROADMAP 的 1.20 标题改为已交付参照，RELEASE 签名清单 3 项保持未勾并补外部证书阻塞说明，EVALUATION 中英文补采集器与 3D 演播说明，CHANGELOG/STATUS/PROJECT-BASELINE/README 中英文推进 2.23.0。外部阻塞如实保留：没有受信任 Windows 代码签名证书，平台托管模型保持 BYOK。
+- **测试与发布：** 新增 `test_audit_v223.py`（12 项）覆盖未领取任务清理、入队/编队失败回滚与配额退回、入队后不回滚、赛季通用异常退配额，采集器针对本地真实 HTTP 假 Prometheus + 真实临时 git 仓库 + compose/inspect/config/log 夹具的端到端采集与密钥不泄漏断言、采集失败清理、CLI JSON/退出码，以及 3D 页面/CSS/i18n/JS 静态契约。真实无头 Chromium 验收覆盖从 `eval.html#consult` 进入、3D 渲染、点击讲台聚焦、镜头预设、自动环绕、画质切换（low 直出 vs high composer）、亮/暗主题、390×844 移动端、未知 ID/未登录状态，正常流程零 console/pageerror。全量 `scripts/verify_all.sh` 门禁 ALL GREEN（`/tmp/melee-verify-2230.log`）；三端同步与 melee-hk 部署记录见 `docs/archive/plans/2026-12-31-v2.23-remaining-work-plan.md`。未重打 Windows 二进制，安装包未签名。
+
 ## [2.22.0] — 2026-12-31
 
 ### 修复 — 全仓 bug 扫描：请求上限、配额/状态正确性、资源清理与官方库替换

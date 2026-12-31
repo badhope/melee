@@ -138,6 +138,24 @@ def enqueue(
     return job_id
 
 
+def discard_pending(db_path: str | Path, job_id: str) -> bool:
+    """删除一条尚未被任何 worker 认领的任务（仅 pending 且 attempts=0）。
+
+    用于建场/入队失败后的补偿清理：已被领取或执行过的任务不能删，否则会把
+    正在跑的合法任务从队列里抹掉。返回是否真的删掉了一行。
+    """
+    conn = connect(db_path)
+    try:
+        cursor = conn.execute(
+            "DELETE FROM jobs WHERE job_id = ? AND status = ? AND attempts = 0",
+            (job_id, PENDING),
+        )
+        conn.commit()
+        return cursor.rowcount > 0
+    finally:
+        conn.close()
+
+
 def claim(db_path: str | Path, owner: str, kinds: Iterable[str], *, lease_s: float = 120.0) -> Job | None:
     """原子领取一个可执行任务。
 

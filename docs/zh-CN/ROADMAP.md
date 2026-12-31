@@ -37,7 +37,7 @@
 | 1.26 | 跨内核与无障碍 | P2 | M | 1.21、1.22 | CI 跑三个内核；视觉、键盘与体积检查全绿 |
 | 2.0 | 赛事平台 | P2 | L | 1.24–1.26 | 角色、场地/舞台包、可校验报告包通过全量门禁 |
 
-## 1.20 — 发布可信（下一步）
+## 1.20 — 发布可信（已交付参照；签名等待外部证书）
 
 签名钩子已经接好；受信任证书的签发在仓库之外。这个版本里其余事情都不被阻塞，可以先于证书交付。
 
@@ -158,6 +158,17 @@
 - 多队赛制的赛季积分——现有排名模型默认两边。
 
 ## 已发布
+
+### 2.23.0 — 2026-12-31
+
+**剩余事项收口——失败路径配额回滚、3D 联合会诊演播、真实遥测采集器（minor）。**
+
+| 项 | 为什么 | 验收 |
+|---|---|---|
+| 失败路径配额与半建场 | 赛季非 busy 异常吃掉预扣配额；建房日志/入队失败烧额度并留下幽灵比赛 | `run_season` 任意异常退回 planned 配额；建房以 `enqueue_match` 为提交点；提交前任一步失败清理 pending job/events/matches/编队快照并退 1 格配额；入队后内联 worker 启动失败不回滚；错误 5xx/503 可读 |
+| 3D 联合会诊演播 | 联合会诊只有 2D 并排卡片 | `consult3d.html` + `consult3d.js`/`.css`：2–6 讲台、实时轮询、胜者金冠/粒子、点击讲台聚焦、镜头预设/自动环绕、五档画质与 auto 动态分辨率、亮/暗 `--c3-*` 主题、移动端 ≥44px 且无横向溢出、WebGL 回退；活动会诊 meta 行入口；不使用 `innerHTML` |
+| 真实遥测采集器 | 导入器只吃手攒离线目录 | `collect.py` + `collect_incident_bundle.py`：采集 Prometheus HTTP（env Bearer、vector/matrix/scalar/string、超时/4 MiB 上限）、指标/日志/配置/变更/git/compose/拓扑/docker inspect；密钥脱敏；staging → `import_bundle` + `task_from_pack` 校验 → 原子发布；非空/失败不碰输出；测试用真实本地 HTTP 假 Prometheus、临时 git 仓库、compose/inspect 夹具 |
+| 文档、测试与发布 | 交付范围必须与文档一致并如实留痕外部阻塞 | 新增 12 项测试；真实 Chromium 验收 3D 流程/主题/移动端，正常流程零 console error；ROADMAP 1.20 改已交付参照；RELEASE 保留 3 个签名未勾选项并注明外部证书阻塞；EVALUATION 中英文补采集器与 3D 说明；全量门禁 ALL GREEN、三端同步、melee-hk 部署；未重打 Windows 二进制 |
 
 ### 2.22.0 — 2026-12-31
 

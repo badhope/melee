@@ -217,6 +217,11 @@ def _config_value(key: str, value: Any) -> str:
     return redact_secrets(text)
 
 
+def redact_config_value(key: str, value: Any) -> str:
+    """Public alias for collectors that must redact config values before writing a bundle."""
+    return _config_value(key, value)
+
+
 def parse_configs(bundle_dir: Path, default_service: str) -> list[dict[str, Any]]:
     """config.json 或 config/*.env|*.conf|*.json；敏感键和凭据一律脱敏。"""
     entries: list[dict[str, Any]] = []

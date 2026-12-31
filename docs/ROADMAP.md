@@ -37,9 +37,9 @@ The live loop is complete: rules → agents and coach → append-only log → 2D
 | 1.26 | Cross-browser and accessibility | P2 | M | 1.21, 1.22 | Three engines run in CI; visual, keyboard and budget checks are green |
 | 2.0 | Arena platform | P2 | L | 1.24–1.26 | Roles, venues/stage packs and verifiable report bundles pass the full gate |
 
-## 1.20 — Release integrity (next)
+## 1.20 — Release integrity (delivered reference; signing awaits an external certificate)
 
-The signing hook is already wired; issuing a trusted certificate is outside the repository. Everything else in this release is unblocked and can ship before the certificate arrives.
+The signing hook is already wired; issuing a trusted certificate is outside the repository. Everything else in this release shipped in 2.0.0; only the trusted-certificate line remains blocked externally and is tracked honestly below.
 
 | Item | Why | Acceptance |
 |---|---|---|
@@ -158,6 +158,17 @@ These are decisions, not backlog. Re-adding them needs a new rationale.
 - Season points for multi-team formats — the standings model assumes two sides.
 
 ## Released
+
+### 2.23.0 — 2026-12-31
+
+**Remaining-work closure — failure-path quota rollback, 3D joint consultation stage, real telemetry collector (minor).**
+
+| Item | Why | Acceptance |
+|---|---|---|
+| Failure-path quota & half-created matches | Non-busy season errors ate pre-charged quota; a failed match log/enqueue left quota burned and ghost matches | Any `run_season` exception refunds planned quota; match creation commits only after `enqueue_match`; pre-commit failure deletes pending job/events/matches/lineup snapshot and refunds one quota; inline-worker start failure after enqueue never rolls back; 5xx/503 readable |
+| 3D joint consultation stage | Consultations were only a 2D side-by-side view | `consult3d.html` + `consult3d.js`/`.css` renders 2–6 pods, live polling, winner crown/burst, clickable pods, camera presets/auto-orbit, five-tier quality ladder with auto dynamic resolution, light/dark `--c3-*` themes, mobile ≥44px with zero overflow, WebGL fallback; entry link from active consultation meta; no `innerHTML` |
+| Real telemetry collector | Importers only consumed hand-assembled offline directories | `collect.py` + `collect_incident_bundle.py` collect Prometheus HTTP (Bearer via env, vector/matrix/scalar/string, timeout/4 MiB cap), metrics/log/config/changes/git/compose/topology/docker-inspect; redact secrets; stage → validate via `import_bundle` + `task_from_pack` → atomic publish; non-empty/failed outputs untouched; tests with real local HTTP fake Prometheus, temp git repo, compose/inspect fixtures |
+| Docs, tests & release | Shipped scope must match docs and honest external blockers | 12 new tests; real Chromium acceptance of 3D flow/themes/mobile with zero normal-flow console errors; ROADMAP 1.20 delivered reference; RELEASE keeps 3 signing boxes unchecked with external-certificate note; EVALUATION EN/ZH collector + 3D docs; gate ALL GREEN, three-platform sync, melee-hk deploy; no Windows binary rebuilt |
 
 ### 2.22.0 — 2026-12-31
 

@@ -24,6 +24,8 @@ The manifest contains `<sha256>  <filename>` lines for `melee-portable-win64.zip
 4. Rollback: delete the tag/release on all remotes and re-point `main` only by a new revert commit (no force-push); keep the previous `SHA256SUMS.txt` in the release notes.
 
 ## Signing checklist
+> Status: all three items remain open external blockers (v2.23.0 included) — no SignPath/OV/EV certificate or signing secrets exist in this repository, so no Windows artifact is claimed as signed. Tracked in `docs/archive/plans/2026-12-31-v2.23-remaining-work-plan.md`.
+
 - [ ] Certificate from SignPath Foundation or equivalent OV/EV issuer configured as repository secrets
 - [ ] `signtool verify /pa` passes on `dist/melee-setup.exe`
 - [ ] Fresh Windows download shows a trusted publisher

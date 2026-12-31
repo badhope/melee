@@ -181,7 +181,12 @@ export function createConsultController({ errorText, getActiveTab, getModels, ge
     const statusTag = document.createElement('span')
     statusTag.className = 'evTag'
     statusTag.textContent = consultStatusLabel(activeConsult.status)
-    meta.append(taskTitle, metaText, statusTag)
+    const stageLink = document.createElement('a')
+    stageLink.className = 'evConsult3d'
+    stageLink.href = `consult3d.html?consultation=${encodeURIComponent(activeConsult.consultationId)}`
+    stageLink.textContent = t('eval.consult3d')
+    stageLink.setAttribute('aria-label', t('eval.consult3dAria'))
+    meta.append(taskTitle, metaText, statusTag, stageLink)
     live.appendChild(meta)
     const grid = document.createElement('div')
     grid.className = 'evConsultGrid'
