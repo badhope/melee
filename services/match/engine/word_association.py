@@ -45,11 +45,8 @@ def _cat_of(word: str) -> str:
     raise KeyError(word)
 
 
-def _board(candidates: list[str], clue: str | None, attempts: list[str], active_team: int) -> list[list[str]]:
-    cell = []
-    for word in candidates:
-        cell.append(word)
-    return [cell]
+def _board(candidates: list[str]) -> list[list[str]]:
+    return [list(candidates)]
 
 
 def _render(state: dict[str, Any], seat: int) -> str:
@@ -162,7 +159,7 @@ class WordAssociation:
         gs = {
             "rows": 1,
             "cols": max(1, len(state["candidates"])),
-            "board": _board(state["candidates"], state["clue"], state["attempts"], state["activeTeam"]),
+            "board": _board(state["candidates"]),
             "round": state["round"],
             "activeTeam": state["activeTeam"],
             "clue": state["clue"],

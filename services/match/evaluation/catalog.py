@@ -144,9 +144,9 @@ def select_tasks(
 ) -> list[EvaluationTask]:
     """Select tasks for a run.
 
-    ``quick`` takes the first (representative) task of each selected track —
-    8 tasks across all tracks; ``full`` takes the full 32-task hard suite.
-    Explicit ``taskIds`` take precedence.
+    ``quick`` takes the first representative task of each selected track;
+    ``full`` takes every task in the hard suite. Explicit ``taskIds`` take
+    precedence.
     """
     all_tasks = _all_tasks(seed)
     by_id = {task.id: task for task in all_tasks}

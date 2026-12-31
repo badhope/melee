@@ -47,7 +47,6 @@ def check_copy_sources() -> list[str]:
                 problems.append(f"COPY 源不存在：{source}")
     # 单独检查常见"多源 + 目标目录"写法
     return problems
-    return problems
 
 
 def check_requirements_complete() -> list[str]:

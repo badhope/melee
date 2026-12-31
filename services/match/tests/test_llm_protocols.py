@@ -346,7 +346,9 @@ class TestWorkerEnvRefFlow:
             "players": ["A", "B"],
             "maxQuestions": 4,
         }
-        judge_missing_key(db_path, payload, "选手 A 的 apiKey 引用了环境变量 MELEE_NOPE，但该变量不存在或为空")
+        judge_missing_key(
+            db_path, payload, "选手 A 的 apiKey 引用了环境变量 MELEE_NOPE，但该变量不存在或为空", player_id="A"
+        )
 
         events = read_match(db_path, "m_missing")
         types = [e["type"] for e in events]

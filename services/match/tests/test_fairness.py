@@ -608,11 +608,12 @@ def test_hand_moves_tolerates_missing_or_malformed_state():
 
 def test_pass_is_offered_only_when_upstream_says_no_moves():
     """`[pass]` 只在观测明确说"无子可下"时出现，不能随便给。"""
-    from services.match.engine.textarena_adapter import _says_no_moves, build
+    from services.match.engine.observations import says_no_moves
+    from services.match.engine.textarena_adapter import build
 
-    assert _says_no_moves(["No valid moves – you may have to skip."]) is True
-    assert _says_no_moves(["Valid moves: '[1]', '[2]'"]) is False
-    assert _says_no_moves([]) is False
+    assert says_no_moves(["No valid moves – you may have to skip."]) is True
+    assert says_no_moves(["Valid moves: '[1]', '[2]'"]) is False
+    assert says_no_moves([]) is False
 
     game = build("othello")
     state = game.init(seed=1, players=PLAYERS, config={})

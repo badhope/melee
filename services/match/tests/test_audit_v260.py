@@ -1,13 +1,11 @@
 """v2.6.0 质量审计回归：生态替换与公共逻辑抽取后的关键契约。
 
-每条用例都对应本轮改动前会失败的边界：旧 scrypt 哈希升级、共享模型协议、
+每条用例都对应本轮改动前会失败的边界：旧 scrypt 哈希拒绝、共享模型协议、
 BeautifulSoup 标题解析、wcwidth 组合字符、按来源查重委托与座位制弃权。
 """
 
 from __future__ import annotations
 
-import base64
-import hashlib
 import json
 import sqlite3
 
@@ -26,38 +24,23 @@ from services.match.model_wire import (
 )
 
 
-def _b64(raw: bytes) -> str:
-    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
-
-
-def _legacy_scrypt_hash(password: str) -> str:
-    salt = b"audit-salt-000001"
-    n, r, p = 2**14, 8, 1
-    digest = hashlib.scrypt(
-        password.encode("utf-8"), salt=salt, n=n, r=r, p=p, maxmem=64 * 1024 * 1024, dklen=32
-    )
-    return f"scrypt${n}${r}${p}${_b64(salt)}${_b64(digest)}"
-
-
-def test_legacy_scrypt_login_upgrades_to_argon2id(tmp_path):
+def test_legacy_scrypt_hashes_are_rejected(tmp_path):
+    """v2.20.0 起只接受 argon2id；历史 scrypt 哈希不能再登录或触发升级。"""
     db = tmp_path / "accounts.db"
-    user = accounts.register_account(db, username="LegacyUser", email="legacy@example.com", password="secret123")
-    legacy = _legacy_scrypt_hash("secret123")
+    user = accounts.register_account(db, username="OldHash", email="oldhash@example.com", password="secret123")
+    legacy = "scrypt$16384$8$1$b2xkLXNhbHQtMDAwMDE$ZHVtbXktZGlnZXN0"
     conn = sqlite3.connect(db)
     conn.execute("UPDATE users SET password_hash = ? WHERE user_id = ?", (legacy, user["userId"]))
     conn.commit()
     conn.close()
 
-    assert accounts.verify_password("secret123", legacy)
-    assert not accounts.verify_password("wrong", legacy)
-    assert accounts.authenticate_account(db, "legacyuser", "wrong") is None
-
-    assert accounts.authenticate_account(db, "legacyuser", "secret123")["userId"] == user["userId"]
+    assert not accounts.verify_password("secret123", legacy)
+    assert accounts.authenticate_account(db, "oldhash", "secret123") is None
     conn = sqlite3.connect(db)
-    upgraded = conn.execute("SELECT password_hash FROM users WHERE user_id = ?", (user["userId"],)).fetchone()[0]
+    stored = conn.execute("SELECT password_hash FROM users WHERE user_id = ?", (user["userId"],)).fetchone()[0]
     conn.close()
-    assert upgraded.startswith("$argon2id$")
-    assert accounts.verify_password("secret123", upgraded)
+    assert stored == legacy
+    assert accounts.verify_password("secret123", accounts.hash_password("secret123"))
     assert not accounts.verify_password("secret123", "scrypt$bad")
 
 

@@ -159,6 +159,18 @@ These are decisions, not backlog. Re-adding them needs a new rationale.
 
 ## Released
 
+### 2.20.0 — 2026-12-31
+
+**Repository-wide code health — remove legacy shims, split large modules, lighten consultation history (minor).**
+
+| Item | Why | Acceptance |
+|---|---|---|
+| Legacy cleanup | Obsolete compatibility branches keep security and maintenance surface alive | Argon2id-only accounts (scrypt rejected), structured `player_id` in `judge_missing_key`, old test aliases and dead code removed, tests updated |
+| Backend modules | `incident_ingest.py` and store consultation code had grown past a single responsibility | `incident_ingest/` package (`core`/`parsers`/`bundle`/facade) + `consultation_store.py`; public imports unchanged, all importer/consultation tests pass |
+| Frontend modules | `eval.js` carried the entire consultation controller | `eval-consult.js` controller with explicit dependency getters; `eval.js` only tab wiring; no `innerHTML`; static contracts cover both files |
+| Performance & tooling | History polling loaded full transcripts per column; `check_licenses --write` truncated NOTICE | `get_run_summary()` lightweight query; NOTICE vendored sections preserved and verified; completed-summary regression test |
+| Docs & release | Old release banners and stale counts misled readers | README EN/ZH single current banner + history links; architecture/EVALUATION/PLATFORM/catalog counts fixed; reference plan archived; v2.20.0 gates, three-platform sync, melee-hk deploy |
+
 ### 2.19.0 — 2026-12-31
 
 **Multi-model incident consultations and real telemetry packs (minor).**

@@ -4,6 +4,17 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [2.20.0] — 2026-12-31
+
+### 变更 — 全仓代码体检：移除旧兼容壳、聚焦模块拆分、更轻的会诊历史
+
+- **移除旧兼容：** `accounts.py` 只接受 Argon2id（删除 v2.5.0 `scrypt$` 校验/升级分支、辅助函数与常量；回归测试断言旧哈希直接拒绝且不触发重哈希）。`worker.judge_missing_key` 改用结构化 `player_id` 关键字参数，不再解析旧中文错误串。删除 `evaluation/client.py` 私有别名（`_as_int`、`_content_text`）与 `engine/textarena_adapter.py` 私有别名（`_columns_from_board`、`_says_no_moves`），测试改为直接导入真实模块。清理 `word_association.py` 未使用参数、未用局部变量/导入，以及 `scripts/verify_dockerfile.py` 不可达的重复 return。
+- **后端模块化：** `services/match/evaluation/incident_ingest.py` 拆为包——`core.py`（上限、错误、脱敏、文件读取）、`parsers.py`（指标/日志/变更/配置/compose 解析）、`bundle.py`（事故包组装、校验、`task_from_pack`）与 `__init__.py` 公开门面。多模型联合会诊持久化移到 `evaluation/consultation_store.py`，`store.py` 聚焦模型、运行、结果与榜单。
+- **前端模块化：** 多模型联合会诊控制器从 `eval.js`（2,124 → 1,825 行）抽到 `apps/web/src/eval-consult.js`，以 `createConsultController(...)` 工厂接收模型/当前标签/写权限 getter 与 `bind()` 事件绑定。`eval.js` 只保留标签接线与启动调用；所有动态文本仍只用 `textContent`，静态契约测试同时覆盖两个文件。
+- **性能与工具：** 新增 `store.get_run_summary()`，只查询运行聚合列与首条结果的状态/分数/通过/错误；会诊历史与列表不再逐列加载完整 transcript、检查项、快照或 manifest。`scripts/check_licenses.py --write` 重写依赖表时保留 NOTICE 后的人工维护段落（前端/服务端 vendored 资源），不再截断，并删除未使用的 `OPTIONAL`/`DEV_ONLY` 常量。完成态会诊摘要字段补充了显式回归覆盖。
+- **文档更新：** 双语 README 头部由 20+ 条历史发布横幅与重复「最新」段压缩为当前版本一条 + CHANGELOG/ROADMAP/EVALUATION 链接；ARCHITECTURE 中英文赛制数（45 live / 未装可选 TextArena 时 44）、模块图与账号哈希说明同步；`zh-CN/EVALUATION.md` 交互题数修正为 10；`docs/PLATFORM.md` 与 `evaluation/catalog.py` 注释更新；`docs/zh-CN/REFERENCE-UPGRADE-PLAN.md` 标注已归档（v2.11–v2.16 已交付）。计划归档于 `docs/archive/plans/2026-12-31-v2.20-code-health-plan.md`。
+- **测试与发布：** 全量 `scripts/verify_all.sh` 门禁 ALL GREEN（`/tmp/melee-verify-2200.log`）：1809 passed / 1 skipped，行覆盖率 93.2%，分支覆盖率 86.13%，Chromium UI 审计 49/49（本机缺 Firefox/WebKit：SKIP），对比度 26/26，i18n 23/0，无障碍 10 页 0 问题，前端 gzip 体积 301.9/720 KiB（html 28.3、css 37.5、js 236.1），外部验收 38/0，韧性 15/0，前端单测 78/78，视觉回归 4 图零差异，安装器模板 v2.20.0；ruff/bandit/licenses/contract/CVE（1 条 moderate：Pillow GHSA-rr9w-vmjp-9cg9）/Docker/installer 全过。版本 2.20.0；未重打 Windows 二进制，安装包仍未签名。外部阻塞不变（无受信任代码签名证书，仅 BYOK）。
+
 ## [2.19.0] — 2026-12-31
 
 ### 新增 — 多模型联合事故会诊与真实遥测事故包

@@ -12,8 +12,6 @@ import pytest
 from services.match.evaluation.environments import build_environment
 from services.match.evaluation.incident_ingest import (
     IncidentBundleError,
-    _parse_compose_simple,
-    _parse_metric_item,
     import_bundle,
     load_pack,
     parse_changes,
@@ -25,6 +23,7 @@ from services.match.evaluation.incident_ingest import (
     task_from_pack,
     validate_pack,
 )
+from services.match.evaluation.incident_ingest.parsers import _parse_compose_simple, _parse_metric_item
 
 ROOT = Path(__file__).resolve().parents[3]
 

@@ -2,7 +2,7 @@
 
 - 版本：v1.0
 - 日期：2026-10-19
-- 配套原型：`out/broadcast-ui-mockup.html`（可点击，非静态图）
+- 配套原型：`docs/archive/prototypes/broadcast-ui-mockup.html`（可点击，非静态图）
 - 关联计划：`docs/plans/2026-10-19-broadcast-arena-plan.md`
 
 ---
@@ -469,7 +469,7 @@
 
 ## 14. 与原型的关系
 
-`out/broadcast-ui-mockup.html` 实现了：
+`docs/archive/prototypes/broadcast-ui-mockup.html` 实现了：
 
 - 观战页完整布局与上述九个组件。
 - 直播播放、暂停、时间轴拖动、回到直播、倍速。

@@ -63,7 +63,7 @@ The eval page's **Joint consult** tab runs one `incident` drill across 2–6 reg
 
 ## Bringing real telemetry: offline incident bundles
 
-`services/match/evaluation/incident_ingest.py` converts an operational export directory into an `IncidentEnv`-compatible pack, so a drill can be built from real Prometheus metrics, incident logs, change lists, configs and service topology:
+`services/match/evaluation/incident_ingest/` (a package: `core.py` redaction/limits, `parsers.py` telemetry parsers, `bundle.py` composition/validation) converts an operational export directory into an `IncidentEnv`-compatible pack, so a drill can be built from real Prometheus metrics, incident logs, change lists, configs and service topology:
 
 ```bash
 python scripts/import_incident_bundle.py --bundle ./my-incident --out incident-pack.json

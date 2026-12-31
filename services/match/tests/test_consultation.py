@@ -6,7 +6,7 @@ import json
 import time
 from typing import Any
 
-from services.match.evaluation import store
+from services.match.evaluation import consultation_store, store
 from services.match.secrets import generate_key
 from services.match.settings import reset_settings
 from services.match.tests.support import make_client
@@ -121,6 +121,11 @@ def test_consultation_two_models_run_side_by_side(tmp_path, monkeypatch):
             assert weak_col["passed"] is False and weak_col["percent"] == 0.0
             assert weak_col["status"] == "completed" and weak_col["result"]["passed"] is False
             assert key_a not in json.dumps(detail) and key_b not in json.dumps(detail)
+            # Completed history uses the lightweight run summary (no transcript output).
+            listed_done = client.get("/eval/consultations").json()["consultations"][0]
+            sum_good = next(col for col in listed_done["columns"] if col["modelName"] == "好模型")
+            assert sum_good["status"] == "completed" and sum_good["result"]["passed"] is True
+            assert "output" not in sum_good["result"] and "checks" not in sum_good["result"]
             # Private consultation: underlying runs stayed off the public board.
             assert client.get("/eval/leaderboard").json()["entries"] == []
             # Detail endpoint 404s for an unknown id; history stayed private in the list.
@@ -157,16 +162,16 @@ def test_consultation_store_missing_run_and_ownership_filters(tmp_path):
         {"modelId": "m1", "name": "Model 1", "provider": "local", "model": "m1"},
         {"modelId": "m2", "name": "Model 2", "provider": "local", "model": "m2"},
     ]
-    row = store.create_consultation(db_path, owner="alice", task=task, models=models, run_ids=["run_missing", ""], seed=3)
+    row = consultation_store.create_consultation(db_path, owner="alice", task=task, models=models, run_ids=["run_missing", ""], seed=3)
     assert row["consultationId"].startswith("con_")
-    detail = store.get_consultation(db_path, row["consultationId"])
+    detail = consultation_store.get_consultation(db_path, row["consultationId"])
     assert detail is not None and detail["status"] == "queued" and detail["totalModels"] == 2
     assert all(column["status"] == "missing" and column["result"] is None for column in detail["columns"])
-    assert store.get_consultation(db_path, "con_missing") is None
-    assert len(store.list_consultations(db_path, owner="alice")) == 1
-    assert store.list_consultations(db_path, owner="bob") == []
-    assert len(store.list_consultations(db_path, owner=None)) == 1
-    summary = store.list_consultations(db_path, owner="alice")[0]
+    assert consultation_store.get_consultation(db_path, "con_missing") is None
+    assert len(consultation_store.list_consultations(db_path, owner="alice")) == 1
+    assert consultation_store.list_consultations(db_path, owner="bob") == []
+    assert len(consultation_store.list_consultations(db_path, owner=None)) == 1
+    summary = consultation_store.list_consultations(db_path, owner="alice")[0]
     assert summary["status"] == "queued" and summary["completedModels"] == 0
 
 
@@ -176,6 +181,8 @@ def test_consultation_frontend_contract():
     root = Path(__file__).resolve().parents[3]
     html = (root / "apps/web/eval.html").read_text(encoding="utf-8")
     js = (root / "apps/web/src/eval.js").read_text(encoding="utf-8")
+    consult_js = (root / "apps/web/src/eval-consult.js").read_text(encoding="utf-8")
+    combined_js = js + consult_js
     css = (root / "apps/web/eval.css").read_text(encoding="utf-8")
     i18n = (root / "apps/web/src/i18n.js").read_text(encoding="utf-8")
     for marker in (
@@ -184,13 +191,15 @@ def test_consultation_frontend_contract():
         'id="evConsultProgress"', 'id="evConsultStatus"',
     ):
         assert marker in html, marker
+    assert "consult: ['evTabConsult', 'evPanelConsult']" in js
+    assert "createConsultController" in js and "eval-consult.js" in js
     for marker in (
-        "consult: ['evTabConsult', 'evPanelConsult']", "startConsultation", "refreshConsultActive",
-        "ensureConsultData", "renderConsultDetail", "renderConsultSetup", "renderConsultHistory",
-        "/eval/consultations", "consultPollTimer", "scheduleConsultPoll", "clearConsultPoll",
+        "startConsultation", "refreshConsultActive", "ensureConsultData", "renderConsultDetail",
+        "renderConsultSetup", "renderConsultHistory", "/eval/consultations", "consultPollTimer",
+        "scheduleConsultPoll", "clearConsultPoll",
     ):
-        assert marker in js, marker
-    assert "innerHTML" not in js
+        assert marker in consult_js, marker
+    assert "innerHTML" not in combined_js
     assert ".evConsultGrid" in css and ".evConsultTrace" in css and "evConsultHistItem" in css
     for key in (
         "eval.tabConsult", "eval.consultTitle", "eval.consultNote", "eval.consultStepTask",

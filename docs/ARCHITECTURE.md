@@ -12,7 +12,7 @@ The engine produces facts, the event log keeps them, and every surface recompute
 apps/web                 zero-build ES modules
   index / watch / arena3d / eval / season / recap / director / admin / login
   view.js: reduce(event) → view, shared by live and replay
-  arena3d*.js: scene/physics/textures/quality · eval.js: studio + board
+  arena3d*.js: scene/physics/textures/quality · eval.js: studio + board · eval-consult.js: joint consult
         │ SSE / REST                     │ PNG
 api.py + routes/          matches · season · media · director · share · eval · platform
                           auth_routes · system · quota · rate limit · CORS/CSP · metrics
@@ -20,13 +20,14 @@ api.py + routes/          matches · season · media · director · share · eva
 runner / worker / season / control          narrator · director · recap · render · card · archive
 live_episode / portable                     (derived layer: never writes facts)
         │
-services/match/engine/    35 games behind one Game protocol
+services/match/engine/    45 live games (44 without optional TextArena) behind one Game protocol
                           built-in: twenty_questions · codenames · connect_four · dots_and_boxes
                           five_in_a_row · nine_mens_morris · tak · clobber · coup · web_coding
                           plus the TextArena-backed benchmark arenas; seat_game.py shares
                           seat lookup / forfeit / terminal-state helpers across engines
 agents/llm · evaluation/  model_wire.py (OpenAI / Anthropic / Gemini wire format)
                           evaluation/models.py · catalog.py · tasks_v2.py · environments.py · client.py · store.py
+                          evaluation/consultation_store.py · incident_ingest/ (core/parsers/bundle)
         │
 eventlog.py (SQLite append-only) · workqueue.py (leases) · broadcast.py (memory/Redis)
 db.py (one SQLite factory) · language.py · clock.py · teams.py · font.py
@@ -65,8 +66,8 @@ require boto3); deployments that need object storage can mount a shared volume.
 **Tracing follows the job, not the process.** With `MELEE_TRACING=otlp`, FastAPI creates a server span and the queue stores its W3C `traceparent` in `jobs.trace_parent` (migration 6), not in the task payload. Any worker that claims the job — in-process or a separate process — restores that parent context, emits `melee.job.process`, then `melee.match.play`, one `melee.match.turn` per turn and `melee.agent.act` per model call. The HTTP response exposes `X-Trace-Id`; `/jobs/{jobId}` exposes the same id. With tracing off, every span helper is a no-op and the column stays `NULL`.
 
 **Accounts are local and least-privilege.** In `MELEE_AUTH=account` mode, passwords are
-hashed with Argon2id; legacy v2.5.0 scrypt hashes still verify once and are upgraded on
-successful login. Sessions are random 256-bit tokens stored only as SHA-256 digests in SQLite
+hashed with Argon2id (only Argon2id hashes are accepted; parameter upgrades rehash on
+successful login). Sessions are random 256-bit tokens stored only as SHA-256 digests in SQLite
 and delivered in an `HttpOnly`, `SameSite=Lax` cookie. Guests get the `anonymous` role with
 `read` only; every write/operator route requires a signed-in account or an API token.
 
@@ -124,6 +125,7 @@ src/
   sse.js        EventSource wrapper with ticket exchange and cursor resume
   auth.js       signed-in identity, guest read-only gating, login redirects
   eval.js       eval studio, run polling, leaderboard comparison/sorting
+  eval-consult.js  multi-model incident consultation controller
   arena3d*.js   scene models, textures, physics, quality and renderer
   watch/        player.js (state machine), render.js (state → DOM), timeline.js (pure functions)
 ```

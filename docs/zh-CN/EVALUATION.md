@@ -50,7 +50,7 @@ melee 现在不只是 AI 对抗观赛平台，也提供**高难度、多赛道�
 
 ## 接入真实遥测：离线事故包
 
-`services/match/evaluation/incident_ingest.py` 可以把真实运维导出目录转换成兼容 `IncidentEnv` 的事故包，用真实指标、日志、变更、配置与拓扑构建演练：
+`services/match/evaluation/incident_ingest/`（包：`core.py` 脱敏与上限、`parsers.py` 遥测解析、`bundle.py` 组装校验）可以把真实运维导出目录转换成兼容 `IncidentEnv` 的事故包，用真实指标、日志、变更、配置与拓扑构建演练：
 
 ```bash
 python scripts/import_incident_bundle.py --bundle ./my-incident --out incident-pack.json
@@ -65,12 +65,12 @@ python scripts/run_incident_pack.py --pack incident-pack.json \
 
 ## 多轮交互运行时
 
-6 道题使用 `mode="interactive"`，`max_turns` 为 8–16：
+10 道题使用 `mode="interactive"`，`max_turns` 为 8–16：
 
 1. `POST /eval/runs` 在服务端快照中保存题面与 `env_spec`。
 2. runner 把题面与工具说明发给模型；每轮模型必须只输出**一个 JSON 对象**：`{"tool":"...","arguments":{...}}`。
 3. 确定性环境（`services/match/evaluation/environments.py`）校验并执行工具调用，将观察结果作为下一条 `user` 消息返回。
-4. 调用 `{"tool":"final","arguments":{"answer":"..."}}` 结束本题；验证检查的是**环境最终状态**（已创建事件与已发邮件、生产配置精确值且 staging 未改、已写入审计 JSON、已走完鉴权链、已恢复 flag），而不只是最后一句回答。
+4. 调用 `{"tool":"final","arguments":{"answer":"..."}}` 结束本题；验证检查的是**环境最终状态**（已创建事件与已发邮件、生产配置精确值且 staging 未改、已写入审计 JSON、已走完鉴权链、已恢复 flag、事故证据与根因/缓解动作正确），而不只是最后一句回答。
 5. 多轮 token、耗时与可选费用按轮累加；若始终未调用 `final`，达到最大轮数后判失败并在详情中说明。
 
 交互环境**不执行模型写的代码**、**不访问真实网络**、不触碰真实文件系统；SQL 审计工具复用只读 SQLite authorizer 沙箱。

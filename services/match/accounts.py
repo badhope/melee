@@ -6,9 +6,7 @@
 
 from __future__ import annotations
 
-import base64
 import hashlib
-import hmac
 import re
 import secrets
 import sqlite3
@@ -28,11 +26,6 @@ USERNAME_RE = re.compile(r"^[A-Za-z0-9_\-\u4e00-\u9fff]{3,24}$")
 EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,190}\.[A-Za-z]{2,24}$")
 
 _HASHER = PasswordHasher()
-# v2.5.0 的旧账号使用 scrypt 哈希；保留只读校验分支，登录成功后自动升级为 argon2id。
-_LEGACY_SCRYPT_N = 2**14
-_LEGACY_SCRYPT_R = 8
-_LEGACY_SCRYPT_P = 1
-_LEGACY_SCRYPT_DKLEN = 32
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
@@ -71,32 +64,6 @@ def _utcnow() -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
 
-def _b64d(text: str) -> bytes:
-    padding = "=" * (-len(text) % 4)
-    return base64.urlsafe_b64decode(text + padding)
-
-
-def _verify_legacy_scrypt(password: str, stored: str) -> bool:
-    try:
-        scheme, n, r, p, salt_text, digest_text = stored.split("$")
-        if scheme != "scrypt":
-            return False
-        salt = _b64d(salt_text)
-        expected = _b64d(digest_text)
-        actual = hashlib.scrypt(
-            password.encode("utf-8"),
-            salt=salt,
-            n=int(n),
-            r=int(r),
-            p=int(p),
-            maxmem=64 * 1024 * 1024,
-            dklen=len(expected),
-        )
-    except (ValueError, TypeError):
-        return False
-    return hmac.compare_digest(actual, expected)
-
-
 def hash_password(password: str) -> str:
     """Argon2id（argon2-cffi 默认参数：time=3, memory=64 MiB, parallelism=4）。"""
     return _HASHER.hash(password)
@@ -112,14 +79,12 @@ def _needs_rehash(stored: str) -> bool:
 
 
 def verify_password(password: str, stored: str) -> bool:
-    if stored.startswith("$argon2"):
-        try:
-            return bool(_HASHER.verify(stored, password))
-        except (VerificationError, InvalidHashError):
-            return False
-    if stored.startswith("scrypt$"):
-        return _verify_legacy_scrypt(password, stored)
-    return False
+    if not stored.startswith("$argon2"):
+        return False
+    try:
+        return bool(_HASHER.verify(stored, password))
+    except (VerificationError, InvalidHashError):
+        return False
 
 
 _DUMMY_HASH: str | None = None
@@ -207,7 +172,7 @@ def authenticate_account(db_path: str | Path, identifier: str, password: str) ->
             return None
         if not verify_password(password, row["password_hash"]):
             return None
-        # 旧 scrypt 或旧参数的 argon2 哈希在成功登录时顺手升级，不打断登录流程。
+        # 旧参数的 argon2 哈希在成功登录时顺手升级，不打断登录流程。
         if _needs_rehash(row["password_hash"]):
             try:
                 conn.execute(

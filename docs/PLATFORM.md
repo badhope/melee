@@ -14,7 +14,7 @@ Set `MELEE_AUTH=account` (and `MELEE_COOKIE_SECURE=on` behind HTTPS). Email veri
 - `POST /auth/login` — `{identifier, password}` where `identifier` is a username or email; `POST /auth/logout` revokes the session and clears the cookie.
 - `anonymous` has `read` only: public pages and read APIs work without signing in; writes and operator endpoints return `401 {"detail":"请先登录"}`. `user` (registered accounts) has the full in-site permission set (matches, seasons, eval, coach, render, director, read_ops).
 - `GET /me` returns `auth: "account"`, `authenticated`, `email` (only for the signed-in user), role and permissions; Bearer session tokens and static `MELEE_API_TOKENS` still work for automation, and account-mode writes reject cross-origin `Origin` headers.
-- Sessions last `MELEE_ACCOUNT_SESSION_DAYS` (default 30) days; passwords use per-user salted Argon2id (`argon2-cffi`; legacy v2.5.0 scrypt hashes verify once and are upgraded on login), and only SHA-256 token digests are stored in SQLite.
+- Sessions last `MELEE_ACCOUNT_SESSION_DAYS` (default 30) days; passwords use per-user salted Argon2id (`argon2-cffi`; only Argon2id hashes are accepted and outdated parameters are rehashed on login), and only SHA-256 token digests are stored in SQLite.
 
 ## Stage packs
 - `POST /stages` validates JSON: `id`, `name`, `brandName`, `colors` (hex hooks: gold/cyan/cyanSoft/space/ambient/accent/accentB/bg/panel), `camera` subset of broadcast/top/side/free, `labels`, `layout` (`arena|studio|broadcast`).

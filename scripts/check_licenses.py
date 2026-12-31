@@ -23,23 +23,6 @@ REQUIREMENTS = ROOT / "requirements.txt"
 # 运行时必须安装的包（requirements 里的"非可选"部分由注释标记区分）
 FORBIDDEN = ("GPL", "AGPL", "LGPL")
 
-# 可选依赖：缺了服务照常启动，但对应用功能降级
-OPTIONAL = {"textarena", "redis"}
-
-# 只在开发/构建期用（requirements-dev.txt），不算运行时
-DEV_ONLY = {
-    "pytest",
-    "pytest-cov",
-    "datamodel-code-generator",
-    "ruff",
-    "bandit",
-    "radon",
-    "pip-audit",
-    "playwright",
-    "fakeredis",
-}
-
-
 def parse_requirements() -> list[str]:
     names: list[str] = []
     for line in REQUIREMENTS.read_text(encoding="utf-8").splitlines():
@@ -145,7 +128,11 @@ def main() -> int:
                 lines.append(f"| {pkg} | {version(pkg)} | {license_of(pkg)} | {purpose or '见 requirements.txt'} |")
             except PackageNotFoundError:
                 lines.append(f"| {pkg} | - | - | 未安装 |")
-        NOTICE.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        # 保留依赖表之后的人工维护段落（前端 vendored 资源、服务端 vendored 规则等）。
+        original = NOTICE.read_text(encoding="utf-8")
+        marker = "\n## "
+        suffix = original[original.index(marker):] if marker in original else ""
+        NOTICE.write_text("\n".join(lines) + "\n" + suffix, encoding="utf-8")
         print(f"已重写 {NOTICE}")
         return 0
 

@@ -19,8 +19,6 @@ from services.match.evaluation.client import (
     CompletionResult,
     EvalModelConfig,
     EvalModelError,
-    _as_int,
-    _content_text,
     _extract,
     _request_spec,
     complete,
@@ -47,6 +45,7 @@ from services.match.evaluation.verifiers import (
     extract_sql,
     verify,
 )
+from services.match.model_wire import as_int, content_text
 from services.match.secrets import cipher_from_env, fingerprint, generate_key
 from services.match.settings import reset_settings
 from services.match.tests.support import make_client
@@ -120,10 +119,10 @@ class ProtocolServer:
 def test_client_helpers_and_protocol_edges(monkeypatch):
     assert redact_text("key=sk-xyz", "sk-xyz") == "key=[redacted]"
     assert redact_text("", "") == ""
-    assert _content_text("hi") == "hi"
-    assert _content_text(["a", {"text": "b"}, {"x": 1}, 4]) == "ab"
-    assert _content_text(5) == ""
-    assert _as_int(3) == 3 and _as_int(-1) is None and _as_int("3") is None
+    assert content_text("hi") == "hi"
+    assert content_text(["a", {"text": "b"}, {"x": 1}, 4]) == "ab"
+    assert content_text(5) == ""
+    assert as_int(3) == 3 and as_int(-1) is None and as_int("3") is None
     text, inp, out, total = _extract("openai", {"choices": [{"message": {"content": "hello"}}]})
     assert (text, inp, out, total) == ("hello", None, None, None)
     text, inp, out, total = _extract("openai", {"choices": [{"message": {"content": [{"text": "a"}, "b"]}}], "usage": {"prompt_tokens": 1}})

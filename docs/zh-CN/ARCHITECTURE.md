@@ -16,6 +16,7 @@
 │   login / admin                                               │
 │   reducer: view.js（事件 → 视图，直播与回放共用）              │
 │   arena3d*.js（场景/物理/贴图/画质）· eval.js（工作台/榜单）    │
+│   eval-consult.js（多模型联合会诊）                            │
 └───────────────▲──────────────────────────────▲───────────────┘
                 │ SSE / REST                   │ PNG / mp4
 ┌───────────────┴──────────────────────────────┴───────────────┐
@@ -36,7 +37,7 @@
 └───────────────▲──────────┘   └───────────────────────────────┘
                 │
 ┌───────────────┴──────────────────────────────────────────────┐
-│ 领域层  services/match/engine/（35 个赛制，统一 Game 协议）      │
+│ 领域层  services/match/engine/（45 个 live 赛制，未装 TextArena 时 44 个）│
 │   自研内置：twenty_questions · codenames · connect_four         │
 │   dots_and_boxes · five_in_a_row · nine_mens_morris · tak       │
 │   clobber · coup · web_coding                                  │
@@ -52,7 +53,7 @@
 │           broadcast.py（内存/Redis）                           │
 │           accounts.py（Argon2id + 会话）· auth.py              │
 │           model_wire.py（OpenAI/Anthropic/Gemini 协议）        │
-│           evaluation/（models / catalog / tasks_v2 / env）      │
+│           evaluation/（models / catalog / tasks_v2 / env / incident_ingest）│
 │           secrets.py / outbound.py / ratelimit.py              │
 │           db.py（唯一连接工厂）· language · clock · teams · font │
 │           storage.py（本地/共享卷原子写媒体，无云 SDK 硬依赖）   │
@@ -116,7 +117,7 @@ TextArena 的 `env.step` 是就地修改的可变对象，适配器每次 `deepc
 ### 4.0 账号与权限（v2.5 起）
 
 `MELEE_AUTH=account` 时支持本地用户名/邮箱/密码注册登录，暂不发送邮箱验证码。密码使用
-Argon2id 保存；v2.5.0 遗留的 `scrypt$...` 哈希仍可校验一次，成功登录后自动升级。会话是
+Argon2id 保存；只接受 Argon2id 哈希，旧参数哈希会在成功登录时自动升级。会话是
 256 位随机 token，数据库只存 SHA-256 摘要，通过 `HttpOnly`、`SameSite=Lax` cookie 下发。
 访客拥有 `anonymous` 角色（仅 `read`）：可浏览首页/观战/回放/3D 赛场/赛季/战报/评测榜，
 所有写与运维接口需要登录账号或 API token。
@@ -229,6 +230,7 @@ src/
   sse.js      EventSource 封装（含 token → ticket 交换）
   auth.js     登录态、访客只读禁用、过期跳转登录
   eval.js     评测工作台、轮询、榜单对比与排序
+  eval-consult.js  多模型联合会诊控制器
   arena3d*.js 场景模型、贴图、物理、画质与渲染器
   watch.css   观战页专属样式（舞台缩放、选手卡、棋盘、时间轴）
   watch/

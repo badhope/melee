@@ -216,7 +216,7 @@ def judge_missing_key(
     payload: dict[str, Any],
     reason: str,
     *,
-    player_id: str | None = None,
+    player_id: str,
 ) -> None:
     """env 引用缺失：给指定选手记弃权、对手获胜，写完整终局事件。
 
@@ -234,12 +234,7 @@ def judge_missing_key(
         finally:
             log.close()
     game_obj, state = _prepare(db_path, payload, match_id, players)
-    # 新调用通过结构化 player_id 精确指定；旧测试/调用点没有结构化字段时，
-    # 只允许完整匹配旧格式，不再用子串猜测，避免重叠 ID 误判。
-    legacy_prefix = "选手 "
-    legacy_marker = " 的 apiKey 引用了环境变量 "
-    legacy_id = reason[len(legacy_prefix) : reason.index(legacy_marker)] if reason.startswith(legacy_prefix) and legacy_marker in reason else None
-    forfeited = player_id if player_id in players else legacy_id if legacy_id in players else players[0]
+    forfeited = player_id if player_id in players else players[0]
     winner = next((p for p in players if p != forfeited), None)
     log = EventLog.open(db_path, match_id)
     try:

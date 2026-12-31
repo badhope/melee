@@ -9,7 +9,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field, field_validator
 
-from ..evaluation import store
+from ..evaluation import consultation_store, store
 from ..evaluation.catalog import (
     SUITE_VERSION,
     TRACK_BY_ID,
@@ -367,12 +367,12 @@ async def eval_consultations_create(body: ConsultationIn, request: Request) -> d
         {"modelId": row["model_id"], "name": row["name"], "model": row["model"], "provider": row["provider"]}
         for row in model_rows
     ]
-    consultation = store.create_consultation(
+    consultation = consultation_store.create_consultation(
         db_path, owner=principal.name, task=public_task, models=models_meta, run_ids=run_ids, seed=seed,
     )
     for run_id in run_ids:
         enqueue_eval(db_path, run_id)
-    detail = store.get_consultation(db_path, consultation["consultationId"])
+    detail = consultation_store.get_consultation(db_path, consultation["consultationId"])
     assert detail is not None
     detail["mine"] = True
     detail["owned"] = True
@@ -383,7 +383,7 @@ async def eval_consultations_create(body: ConsultationIn, request: Request) -> d
 async def eval_consultations_list(request: Request, limit: int = Query(default=20, ge=1, le=60)) -> dict[str, Any]:
     principal, _ = guard(request, "read")
     owner = None if principal.role == "admin" else principal.name
-    items = store.list_consultations(db_path_of(request), owner=owner, limit=limit)
+    items = consultation_store.list_consultations(db_path_of(request), owner=owner, limit=limit)
     for item in items:
         item["mine"] = True
         item["owned"] = True if owner is not None else item.get("owner") == principal.name
@@ -393,7 +393,7 @@ async def eval_consultations_list(request: Request, limit: int = Query(default=2
 @router.get("/eval/consultations/{consultation_id}")
 async def eval_consultations_get(consultation_id: str, request: Request) -> dict[str, Any]:
     principal, _ = guard(request, "read")
-    detail = store.get_consultation(db_path_of(request), consultation_id)
+    detail = consultation_store.get_consultation(db_path_of(request), consultation_id)
     if detail is None:
         raise HTTPException(status_code=404, detail="联合会诊记录不存在")
     if detail.get("owner") != principal.name and principal.role != "admin":

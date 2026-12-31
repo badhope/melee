@@ -34,10 +34,6 @@ from .chess_openings import opening_for
 from .connect_four import columns_from_board
 from .observations import says_no_moves
 
-# 兼容旧测试/旧调用方的私有名；实现在新模块里。
-_columns_from_board = columns_from_board
-_says_no_moves = says_no_moves
-
 try:  # 可选依赖：没装 textarena 时本模块仍可导入，只是 is_available() 为 False
     import textarena as ta
 

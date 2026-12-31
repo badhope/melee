@@ -159,6 +159,18 @@
 
 ## 已发布
 
+### 2.20.0 — 2026-12-31
+
+**全仓代码体检——移除旧兼容壳、拆分大模块、减轻会诊历史负担（minor）。**
+
+| 项 | 为什么 | 验收 |
+|---|---|---|
+| 旧兼容清理 | 过时兼容分支只增加安全与维护面 | 账号只接受 Argon2id（scrypt 拒绝）、`judge_missing_key` 使用结构化 `player_id`、旧测试别名死代码移除、测试同步 |
+| 后端模块化 | `incident_ingest.py` 与会诊存储职责已超出单文件 | `incident_ingest/` 包（`core`/`parsers`/`bundle`/门面）+ `consultation_store.py`；公开导入不变，导入/会诊测试全过 |
+| 前端模块化 | `eval.js` 承载整套会诊控制器 | `eval-consult.js` 控制器 + 显式依赖 getter；`eval.js` 只保留标签接线；不用 `innerHTML`；静态契约覆盖两个文件 |
+| 性能与工具 | 历史轮询逐列加载完整 transcript；`check_licenses --write` 截断 NOTICE | `get_run_summary()` 轻量查询；NOTICE vendored 段落保留并验证；完成态摘要回归测试 |
+| 文档与发布 | 旧发布横幅与过期计数误导读者 | README 中英单一当前横幅 + 历史链接；架构/EVALUATION/PLATFORM/catalog 计数修正；参考计划归档；v2.20.0 门禁、三端同步、melee-hk 部署 |
+
 ### 2.19.0 — 2026-12-31
 
 **多模型联合事故会诊与真实遥测事故包（minor）。**

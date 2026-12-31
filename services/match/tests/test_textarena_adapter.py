@@ -415,35 +415,35 @@ def test_parse_available_falls_back_to_bracketed_numbers():
 
 def test_columns_from_board_prefers_structured_board():
     """结构化棋盘优先：顶行决定可落子列。"""
-    from services.match.engine.textarena_adapter import _columns_from_board
+    from services.match.engine.connect_four import columns_from_board
 
     board = [["X", ".", "O", ".", ".", ".", "."]]
-    assert _columns_from_board([], board=board) == ["[col 1]", "[col 3]", "[col 4]", "[col 5]", "[col 6]"]
+    assert columns_from_board([], board=board) == ["[col 1]", "[col 3]", "[col 4]", "[col 5]", "[col 6]"]
 
 
 def test_columns_from_board_returns_empty_without_any_board():
-    from services.match.engine.textarena_adapter import _columns_from_board
+    from services.match.engine.connect_four import columns_from_board
 
-    assert _columns_from_board([], board=None) == []
-    assert _columns_from_board(["no board here"]) == []
+    assert columns_from_board([], board=None) == []
+    assert columns_from_board(["no board here"]) == []
 
 
 def test_columns_from_board_falls_back_to_text_when_board_malformed():
-    from services.match.engine.textarena_adapter import _columns_from_board
+    from services.match.engine.connect_four import columns_from_board
 
     text = ". . . . . . ."
-    assert _columns_from_board([text], board=[["bad"]]) == [
+    assert columns_from_board([text], board=[["bad"]]) == [
         "[col 0]", "[col 1]", "[col 2]", "[col 3]", "[col 4]", "[col 5]", "[col 6]"
     ]
 
 
 def test_says_no_moves_only_matches_upstream_phrases():
-    from services.match.engine.textarena_adapter import _says_no_moves
+    from services.match.engine.observations import says_no_moves
 
-    assert _says_no_moves(["No valid moves – you may have to skip."])
-    assert _says_no_moves(["You had to skip their turn"])
-    assert not _says_no_moves(["Valid moves: '[1]'"])
-    assert not _says_no_moves([])
+    assert says_no_moves(["No valid moves – you may have to skip."])
+    assert says_no_moves(["You had to skip their turn"])
+    assert not says_no_moves(["Valid moves: '[1]'"])
+    assert not says_no_moves([])
 
 
 def test_normalize_action_accepts_pass_and_forms():

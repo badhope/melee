@@ -16,10 +16,8 @@ data/
 *.db-wal
 out/clips/
 
-# 设计稿与旧截图：只保留两个可交互 mockup
+# 运行产物与临时输出
 out/*
-!out/broadcast-ui-mockup.html
-!out/melee-analysis.html
 
 # 工具运行时目录
 .v2c/

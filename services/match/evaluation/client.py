@@ -23,12 +23,6 @@ from ..model_wire import (
     gemini_request,
     openai_request,
 )
-from ..model_wire import (
-    as_int as _as_int,  # noqa: F401 - 保留给现有测试/调用方从 client 导入
-)
-from ..model_wire import (
-    content_text as _content_text,  # noqa: F401 - 保留给现有测试/调用方从 client 导入
-)
 from ..outbound import OutboundAddressError, check_base_url
 
 
