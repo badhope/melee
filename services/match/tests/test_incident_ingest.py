@@ -23,7 +23,7 @@ from services.match.evaluation.incident_ingest import (
     task_from_pack,
     validate_pack,
 )
-from services.match.evaluation.incident_ingest.parsers import _parse_compose_simple, _parse_metric_item
+from services.match.evaluation.incident_ingest.parsers import _parse_metric_item
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -126,6 +126,10 @@ def test_parse_metrics_variants_and_prometheus(tmp_path):
     rows = parse_metrics(prom, "fallback")
     assert rows[0]["service"] == "payments-api" and rows[0]["value"] == "18.4" and "%" in rows[0]["summary"]
     assert rows[1]["service"] == "catalog" and rows[2]["service"] == "fallback" and len(rows) == 4
+    # 官方解析器正确处理转义引号标签；旧手写正则遇到 \" 会提前截断。
+    prom.write_text('latency{service="edge\\\"proxy",unit="ms"} 12.5\n', encoding="utf-8")
+    rows = parse_metrics(prom, "fallback")
+    assert rows[0]["service"] == 'edge"proxy' and rows[0]["value"] == "12.5"
 
 
 def test_parse_logs_text_jsonl_and_cap(tmp_path):
@@ -211,11 +215,19 @@ def test_parse_configs_json_env_and_compose(tmp_path):
     parsed = parse_compose(compose)
     assert parsed["api"]["depends_on"] == ["db"] and parsed["api"]["environment"]["PLAIN"] == "1"
     assert parsed["db"]["environment"]["POSTGRES_PASSWORD"] == "pw"
-    simple = _parse_compose_simple(
-        "services:\n  api:\n    image: app:1\n    depends_on:\n      - db\n    environment:\n      - K=V\n  db:\n    image: pg\n    environment:\n      P: q\n"
-    )
-    assert simple["api"]["depends_on"] == ["db"] and simple["api"]["environment"] == {"K": "V"}
-    assert simple["db"]["environment"] == {"P": "q"}
+    # 语法坏掉的 compose 不再被简化解析器静默吞掉，必须交给上层转 422。
+    broken = tmp_path / "broken-compose.yml"
+    broken.write_text("services:\n  api: [unterminated\n", encoding="utf-8")
+    with pytest.raises(IncidentBundleError):
+        parse_compose(broken)
+    # 空文档 / 非映射顶层按明确错误处理，不伪装成合法拓扑。
+    empty = tmp_path / "empty-compose.yml"
+    empty.write_text("# only comments\n", encoding="utf-8")
+    assert parse_compose(empty) == {}
+    nonmap = tmp_path / "list-compose.yml"
+    nonmap.write_text("- not-a-mapping\n", encoding="utf-8")
+    with pytest.raises(IncidentBundleError):
+        parse_compose(nonmap)
 
 
 def test_import_bundle_full_validates_redacts_and_solves(tmp_path):

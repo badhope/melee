@@ -130,6 +130,7 @@ def run_match_job(db_path: str | Path, payload: dict[str, Any]) -> None:
     game, state = _prepare(db_path, payload, match_id, players)
 
     log = EventLog.open(db_path, match_id)
+    agents: dict[str, Any] | None = None
     try:
         # 重试时从已有进度继续：重放已落库的动作，再接着跑。
         resume = _resume_state(db_path, match_id)
@@ -159,6 +160,10 @@ def run_match_job(db_path: str | Path, payload: dict[str, Any]) -> None:
                 coach=CoachBook(db_path, match_id),
             ).play_with_budget(state)
     finally:
+        if agents is not None:
+            from .agents.base import close_agents
+
+            close_agents(agents)
         log.close()
 
     _after_match(db_path, payload, match_id, players)

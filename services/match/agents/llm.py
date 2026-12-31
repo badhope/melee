@@ -77,12 +77,18 @@ class LLMAgent:
     def __init__(self, name: str, config: LLMConfig, *, client: httpx.Client | None = None) -> None:
         self.name = name
         self.config = config
+        # 只关闭自己创建的连接池：测试/调用方注入的 client 由调用方负责生命周期。
+        self._owns_client = client is None
         self._client = client or httpx.Client(timeout=config.timeout_s)
         self.tokens_used = 0
         self.requests_made = 0
         self._requests_at_turn_start = 0
         # includeHistory：本选手自己的 (action, thought) 回放，绝不收对手的。
         self._history: list[tuple[str, str]] = []
+
+    def close(self) -> None:
+        if self._owns_client:
+            self._client.close()
 
     def record_history(self, action_text: str, thought: str = "") -> None:
         """跑完一手后由 runner 调用：只记录该选手自己的动作与思考。"""

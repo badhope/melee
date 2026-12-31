@@ -82,6 +82,7 @@ def check_requirements_complete() -> list[str]:
         "apscheduler": "apscheduler",
         "bs4": "beautifulsoup4",
         "httpx_sse": "httpx-sse",
+        "email_validator": "email-validator",
     }
     requirements = (ROOT / "requirements.txt").read_text(encoding="utf-8").lower()
     problems = []

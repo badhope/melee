@@ -4,6 +4,18 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [2.22.0] — 2026-12-31
+
+### 修复 — 全仓 bug 扫描：请求上限、配额/状态正确性、资源清理与官方库替换
+
+- **请求体上限与 JSON 错误：** 请求体上限改为按路径区分——`/matches/import-episode` 与 `/matches/import-episode/live` 共用 8 MiB episode 上限（+16 KiB 包装），不再被全局 2 MiB 拦死；新增纯 ASGI 的 `_BodySizeLimitMiddleware` 按实际接收字节计数，chunked / 无 Content-Length 请求无法绕过，并在时间预算内丢干净余下 body 后返回可读 413。`/matches/import`、两个 episode 导入路由、`/director/{id}/cue` 与 `/webhooks/redispatch` 的非法 JSON 统一返回 400 而非 500；导入路由在验证或写入失败且场次尚未建立时退回预扣配额。
+- **输入校验与响应头：** `director/cue` 拒绝 null/列表/Infinity 等非整数 `durationMs`（400）；`POST /webhooks/redispatch` 拒绝非对象请求体并把阻塞投递移到线程池；`parseStartAt` 拒绝 NaN/Infinity；`POST /auth/ticket` 签发票据使用对外声明的 60 秒有效期；流接口 429 带 IETF 限流头与真实 `Retry-After`；分享链接对 matchId 做 URL 编码；剪辑下载只接受安全渲染文件名；导出 ID 做校验；Web Coding 预览记录器配置 JSON 转义 `<`、`>`、`&`；账号模式 CSRF 改比完整 `host[:port]`，拦截同主机不同端口的跨站写请求。
+- **限流与赛季：** 把 `limits` 的窗口重置时间（Unix 时间戳）换算成相对剩余秒数 `reset_in`，`RateLimit: ...;t=` 反映真实剩余窗口，`Retry-After` 不再写死 60；双循环的 `remaining_fixtures()` 与 `/seasons/{id}` 的 `played` 标记改用有序 `(playerA, playerB)` 对，第二回合不再被误判为已打（也不再漏扣配额）。
+- **资源生命周期：** ffmpeg 渲染失败路径统一关闭 stdin、terminate/kill、wait 并关闭管道（`_stop_process`），避免孤儿/僵尸进程；LLM/HTTP 选手只关闭自己创建的 httpx 连接池，worker 与赛季执行在 `finally` 中关闭选手；实时 episode 写入异常时关闭 `EventLog`，每场锁改用弱引用表。
+- **官方库替换：** `docker-compose.yml` 只用 PyYAML 解析——语法错误抛 `IncidentBundleError`（HTTP 422），不再静默回退手写解析；Prometheus 文本指标改用官方 `prometheus_client.parser.text_string_to_metric_families`（转义标签、时间戳、NaN/Inf）；账号邮箱校验改用 `email-validator==2.2.0`（Unlicense，已补 NOTICE），展示邮箱保留原始大小写。
+- **前端修复：** Web Coding 赢家徽标每次渲染重建一次，不再用 `insertAdjacentHTML` 累积多个 `wcRibbon`；OBS 叠加层对畸形 `gameState.board` 行、`view.narration`、`view.players` 与 `lastMove` 做容错，不再渲染崩溃。
+- **测试与发布：** 新增 `test_audit_v222.py`（27 项）覆盖请求体上限/chunked 中间件、JSON 错误、配额退回、导播/webhook/时间解析、双循环有向对阵标记、限流相对重置、票据 TTL、ffmpeg 子进程清理、选手连接归属、文件名校验、记录器转义、邮箱校验与前端源码契约；同步更新 `test_incident_ingest.py`、`test_api_routes.py`、`test_auth.py`。全量 `scripts/verify_all.sh` 门禁 ALL GREEN（日志 `/tmp/melee-verify-2220.log`，精确计数见归档的 v2.22 计划），三端同步与 melee-hk 部署记录见 `docs/archive/plans/2026-12-31-v2.22-bug-scan-plan.md`。未重打 Windows 二进制，安装包未签名；仅 BYOK 边界不变。
+
 ## [2.21.0] — 2026-12-31
 
 ### 变更 — 评测子系统深挖：按赛道拆包题库、查询字段投影、批量会诊摘要

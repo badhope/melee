@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 from collections.abc import Callable
 from datetime import datetime, timezone
@@ -30,8 +31,8 @@ from ..engine import registry as game_registry
 from ..eventlog import has_ended, has_match, read_match
 from ..language import LANGS, normalize_lang, parse_accept_language
 from ..messages import localize_payload
-from ..ratelimit import _DEFAULT, PROFILES
-from ..ratelimit import check as rate_check
+from ..ratelimit import _DEFAULT, PROFILES, Decision
+from ..ratelimit import decide as rate_decide
 from ..season import Season, load
 
 
@@ -41,6 +42,18 @@ def auth_config() -> QuotaConfig:
     测试与运维都会在进程运行中改这些变量；缓存住会让配置看起来"不生效"。
     """
     return QuotaConfig.from_env()
+
+
+async def read_json_body(request: Request) -> Any:
+    """读取 JSON 请求体；非法 JSON / UTF-8 统一转成可读 400，而不是 500。
+
+    `_BodyTooLarge` 是普通 Exception 的子类，不属于 ValueError，因此会穿过这里
+    交给请求体体积中间件返回 413，不会被误报成"非法 JSON"。
+    """
+    try:
+        return await request.json()
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        raise HTTPException(status_code=400, detail="请求体必须是合法 JSON") from None
 
 
 def request_lang(request: Request) -> str:
@@ -103,10 +116,11 @@ def guard(request: Request, profile: str) -> tuple[Principal, int]:
     客户端据此可以主动退避，不用先撞一次 429 才知道被限流。
     这些头是附赠信息——没有它们功能照样能用，所以渲染失败也不能影响响应。
     """
-    allowed, remaining = rate_check(request, profile)
-    headers = rate_limit_headers(profile, remaining)
-    if not allowed:
-        headers["Retry-After"] = "60"
+    decision: Decision = rate_decide(request, profile)
+    remaining = decision.remaining
+    headers = rate_limit_headers(profile, remaining, decision.reset_in)
+    if not decision.allowed:
+        headers["Retry-After"] = str(max(1, math.ceil(decision.reset_in)))
         raise HTTPException(status_code=429, detail="请求过于频繁", headers=headers)
     config = auth_config()
     try:
@@ -152,14 +166,19 @@ def ticket_principal(
         raise HTTPException(status_code=exc.status, detail=str(exc)) from None
 
 
-def rate_limit_headers(profile: str, remaining: int) -> dict[str, str]:
-    """按 IETF 草案渲染限流头。未知 profile 就退回默认档位的说明。"""
+def rate_limit_headers(profile: str, remaining: int, reset_in: float | None = None) -> dict[str, str]:
+    """按 IETF 草案渲染限流头。未知 profile 就退回默认档位的说明。
+
+    `t` 是当前窗口剩余秒数（不是窗口总长）；`reset_in is None` 或非正数时
+    （例如限流关闭、未提供窗口状态）退回窗口总长，保持旧响应兼容。
+    """
     expression = PROFILES.get(profile, _DEFAULT)
     count, _, window = expression.partition("/")
     seconds = {"second": 1, "minute": 60, "hour": 3600, "day": 86400}.get(window.strip(), 60)
+    t = seconds if reset_in is None or reset_in <= 0 else max(1, math.ceil(reset_in))
     return {
         "RateLimit-Policy": f'"{profile}";q={count};w={seconds}',
-        "RateLimit": f'"{profile}";r={max(0, int(remaining))};t={seconds}',
+        "RateLimit": f'"{profile}";r={max(0, int(remaining))};t={t}',
     }
 
 
@@ -241,14 +260,21 @@ def parse_start_at(value: str | float | None) -> float | None:
     if value is None:
         return None
     if isinstance(value, (int, float)):
-        return float(value)
+        stamp = float(value)
+        if not math.isfinite(stamp):
+            raise HTTPException(status_code=400, detail=f"startAt 不是合法时间：{value}")
+        return stamp
     text = str(value).strip()
     if not text:
         return None
     try:
-        return float(text)
+        stamp = float(text)
     except ValueError:
         pass
+    else:
+        if not math.isfinite(stamp):
+            raise HTTPException(status_code=400, detail=f"startAt 不是合法时间：{text}")
+        return stamp
 
     try:
         parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
@@ -299,7 +325,10 @@ def load_season_or_404(db_path: Path, season_id: str) -> Season:
 
 
 def remaining_fixtures(season: Season) -> int:
-    """还没结果的场次数，用于推进赛季时扣配额。"""
+    """还没结果的场次数，用于推进赛季时扣配额。
+
+    必须按有序对 (playerA, playerB) 判断：双循环的第二回合是主客对调的
+    另一场 fixture，用无序对会把第二回合误算成已打，从而少扣配额。
+    """
     done = {(r["playerA"], r["playerB"]) for r in season.results}
-    done |= {(r["playerB"], r["playerA"]) for r in season.results}
     return sum(1 for _round, a, b, _at in season.fixtures if (a, b) not in done)

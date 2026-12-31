@@ -246,7 +246,8 @@ def test_rate_limit_returns_429_with_retry_after(client):
                                              "players": [{"id": "A"}, {"id": "B"}],
                                              "inlineWorker": False})
     assert response.status_code == 429
-    assert response.headers.get("retry-after") == "60"
+    retry_after = int(response.headers.get("retry-after", "0"))
+    assert 1 <= retry_after <= 60
 
 def test_quota_exhausted_returns_429(client, monkeypatch):
     monkeypatch.setenv("MELEE_QUOTA_MATCHES", "1")

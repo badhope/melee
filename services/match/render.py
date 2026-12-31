@@ -18,6 +18,7 @@ import os
 import shutil
 import subprocess
 import threading
+from contextlib import suppress
 from dataclasses import dataclass, field
 from io import BytesIO
 from pathlib import Path
@@ -72,6 +73,47 @@ class RenderResult:
     bytes: int
 
 
+def _stop_process(process: subprocess.Popen[bytes]) -> None:
+    """在异常路径把 ffmpeg 收尾干净：关 stdin、终止/强杀、wait、关 stderr。
+
+    不 wait 会留下僵尸进程；不关闭管道会让文件描述符随失败次数增长。
+    先关 stdin 给 ffmpeg 一个自然退出的机会，超时再 terminate/kill。
+    """
+    stdin = getattr(process, "stdin", None)
+    if stdin is not None:
+        with suppress(BrokenPipeError, OSError, ValueError):
+            stdin.close()
+    # 测试替身可能只模拟 wait/管道而没有 poll/terminate；逐步取属性，
+    # 清理失败不能盖掉调用方真正要看的渲染异常。
+    poll = getattr(process, "poll", None)
+    if callable(poll) and poll() is None:
+        terminate = getattr(process, "terminate", None)
+        if callable(terminate):
+            with suppress(OSError):
+                terminate()
+        wait = getattr(process, "wait", None)
+        if callable(wait):
+            try:
+                wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                kill = getattr(process, "kill", None)
+                if callable(kill):
+                    with suppress(OSError):
+                        kill()
+                with suppress(Exception):
+                    wait(timeout=3)
+            except TypeError:
+                with suppress(Exception):
+                    wait()
+            except Exception:  # noqa: BLE001 - 清理流程不对异常路径二次抛错
+                pass
+    for stream_name in ("stderr", "stdout"):
+        stream = getattr(process, stream_name, None)
+        if stream is not None:
+            with suppress(OSError, ValueError):
+                stream.close()
+
+
 def render_clip(
     clip: Clip,
     out_path: str | Path,
@@ -110,14 +152,15 @@ def render_clip(
 
         stderr = process.stderr.read().decode("utf-8", "ignore") if process.stderr else ""
         code = process.wait()
+        if process.stderr is not None:
+            process.stderr.close()
         if code != 0:
             raise RuntimeError(f"ffmpeg 失败（{code}）：{stderr[:500]}")
         os.replace(tmp_out, out_path)
     except BaseException:
-        try:
+        _stop_process(process)
+        with suppress(FileNotFoundError):
             os.unlink(tmp_out)
-        except FileNotFoundError:
-            pass
         raise
 
     return RenderResult(
@@ -324,23 +367,15 @@ def render_storyboard(
             pass
         stderr = process.stderr.read().decode("utf-8", "ignore") if process.stderr else ""
         code = process.wait()
+        if process.stderr is not None:
+            process.stderr.close()
         if code != 0:
             raise RuntimeError(f"ffmpeg 失败（{code}）：{stderr[:500]}")
         os.replace(tmp_out, out_path)
     except BaseException:
-        try:
-            if process.poll() is None:
-                process.kill()
-        except OSError:
-            pass
-        try:
-            process.stdin.close()
-        except OSError:
-            pass
-        try:
+        _stop_process(process)
+        with suppress(FileNotFoundError):
             os.unlink(tmp_out)
-        except FileNotFoundError:
-            pass
         raise
 
     return RenderResult(

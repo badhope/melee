@@ -183,8 +183,16 @@ function render() {
     card.classList.toggle('active', active)
     card.classList.toggle('focused', focusedPlayer === player || layout === 'grid')
     card.querySelector('.wcWho i').style.background = colors[index % colors.length]
-    card.querySelector('.wcName').textContent = player
-    card.querySelector('.wcName').insertAdjacentHTML('beforeend', winner ? `<span class="wcRibbon">${t('wc.winnerShort')}</span>` : '')
+    const nameNode = card.querySelector('.wcName')
+    nameNode.textContent = player
+    if (winner) {
+      // 每次轮询重绘都重建徽标：旧的 insertAdjacentHTML('beforeend', ...)
+      // 会不断叠加「赢家」标签，重复渲染 N 次会出现 N 个徽标。
+      const ribbon = document.createElement('span')
+      ribbon.className = 'wcRibbon'
+      ribbon.textContent = t('wc.winnerShort')
+      nameNode.appendChild(ribbon)
+    }
     card.querySelector('.wcTitle').textContent = item?.title || (active ? t('wc.coding') : t('wc.waiting'))
     card.querySelector('.wcTotal').textContent = item ? String(item.total) : active ? '…' : '—'
     card.querySelector('.wcGrade').textContent = item ? t('wc.grade', { grade: item.grade || '—' }) : ''

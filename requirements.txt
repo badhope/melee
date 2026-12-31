@@ -3,7 +3,7 @@
 fastapi==0.143.3
 uvicorn==0.54.0
 pydantic==2.14.1
-# 真实遥测导入：解析 docker-compose.yml（解析失败时还有内置简化解析回退）
+# 真实遥测导入：用 PyYAML 解析 docker-compose.yml（语法错误直接报 422，不再静默回退手写解析）
 PyYAML==6.0.3
 sse-starlette==3.5.0
 jsonschema==4.26.0
@@ -45,3 +45,5 @@ beautifulsoup4==4.15.0
 soupsieve==4.1.6
 wcwidth==0.9.6
 argon2-cffi==25.1.0
+# 账号邮箱格式校验（RFC 5322 语法 + IDN，替代手写正则）
+email-validator==2.2.0

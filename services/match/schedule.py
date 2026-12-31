@@ -306,6 +306,7 @@ def _play_fixture(
     state = existing.state if existing.state is not None else fresh
 
     log = EventLog.open(db_path, match_id)
+    agents: dict[str, Any] | None = None
     try:
         # 重跑同一 fixture 时不能重置 matches 行（会抹掉 ended_at），
         # create_match 内部已是 INSERT OR IGNORE。
@@ -322,6 +323,10 @@ def _play_fixture(
         ).play_with_budget(state)
         events = log.read()
     finally:
+        if agents is not None:
+            from .agents.base import close_agents
+
+            close_agents(agents)
         log.close()
 
     return MatchOutcome(

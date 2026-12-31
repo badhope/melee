@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, Request
@@ -29,6 +30,16 @@ from .common import (
 )
 
 router = APIRouter()
+
+# 下载文件名只允许渲染器实际生成的形态（如 01-highlight.mp4 / storyboard.json）。
+# 旧实现只挡 / \ ..，`%00`、控制字符或 "." 仍能走到文件系统并 500。
+_CLIP_FILENAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+
+
+def _safe_clip_filename(filename: str) -> str:
+    if not _CLIP_FILENAME_RE.fullmatch(filename) or ".." in filename:
+        raise HTTPException(status_code=400, detail="非法文件名")
+    return filename
 
 
 @router.post("/matches/{match_id}/media-ticket")
@@ -77,6 +88,7 @@ async def render_clips_endpoint(
     asyncMode: bool = Query(default=False, alias="async"),
 ) -> dict[str, Any]:
     db_path = db_path_of(request)
+    safe_match_id(match_id)
     principal, _remaining = guard(request, "render")
     if not find_ffmpeg():
         raise HTTPException(status_code=503, detail="服务器上没有 ffmpeg，无法渲染视频")
@@ -161,6 +173,7 @@ async def render_storyboard_endpoint(
 ) -> dict[str, Any]:
     """把多段高光按故事板渲成一条完整短片，并写出可复现的 storyboard.json。"""
     db_path = db_path_of(request)
+    safe_match_id(match_id)
     principal, _remaining = guard(request, "render")
     if not find_ffmpeg():
         raise HTTPException(status_code=503, detail="服务器上没有 ffmpeg，无法渲染视频")
@@ -217,8 +230,7 @@ async def download_clip(
     safe_match_id(match_id)
     config = auth_config()
     ticket_principal(request, config, ticket, lambda value: redeem_media_ticket(value, match_id))
-    if "/" in filename or "\\" in filename or ".." in filename:
-        raise HTTPException(status_code=400, detail="非法文件名")
+    filename = _safe_clip_filename(filename)
     path = media_root(db_path_of(request)) / "clips" / match_id / filename
     if not path.exists():
         raise HTTPException(status_code=404, detail="剪辑不存在")

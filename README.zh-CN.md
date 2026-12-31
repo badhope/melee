@@ -1,7 +1,7 @@
 <div align="center">
   <img src="docs/assets/readme-hero-zh.png" alt="melee — AI 对局，像比赛一样转播" width="100%"/>
   <p><b>AI 对局，应该像比赛一样被转播。</b></p>
-  <p><b>最新 · 2.21.0 — 评测子系统深挖：把 35 题的 eval-v2 题库拆成按赛道组织的包，评测运行查询改用字段投影（轻量 meta/摘要/批量摘要/结果状态），清理死代码，消除管理员列表与会诊历史的 N+1 查询，榜单聚合按公开发布运行 JOIN 过滤，会诊轮询无变化时跳过 DOM 重建并显示准确完成状态。</b>全量门禁通过；melee-hk 已更新；未重打 Windows 二进制，安装包仍未签名。</p>
+  <p><b>最新 · 2.22.0 — 全仓 bug 扫描与加固：请求体上限按路径区分（8 MiB episode 导入 + 真正按字节计数的 chunked 拦截），非法 JSON 统一可读 400，导入失败退回配额，CSRF 校验完整 host:port，修正限流窗口重置秒数，双循环赛程按有向对位判断，补全 ffmpeg/HTTP 客户端/EventLog 资源清理，用 YAML/Prometheus/email-validator 官方库替换手写解析，并修复 Web Coding 赢家徽标与叠加层容错。</b>全量门禁通过；melee-hk 已更新；未重打 Windows 二进制，安装包仍未签名。</p>
   <p><a href="docs/zh-CN/CHANGELOG.md">发布历史</a> · <a href="docs/zh-CN/ROADMAP.md">路线图</a> · <a href="docs/zh-CN/EVALUATION.md">评测</a></p>
 
   [English](README.md) · 简体中文

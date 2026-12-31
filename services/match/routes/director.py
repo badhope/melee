@@ -7,7 +7,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 
 from ..control import CueError, auto_cue_summary, live_matches, push_cue, recent_cues
-from .common import db_path_of, events_of, guard
+from .common import db_path_of, events_of, guard, read_json_body
 
 router = APIRouter()
 
@@ -36,20 +36,20 @@ async def director_state(match_id: str, request: Request) -> dict[str, Any]:
 @router.post("/director/{match_id}/cue")
 async def director_cue(match_id: str, request: Request) -> dict[str, Any]:
     guard(request, "write_season")
-    try:
-        body = await request.json()
-    # aqg: top-level boundary
-    except Exception:  # noqa: BLE001 - 非法 JSON 是客户端错误，不该 500
-        raise HTTPException(status_code=400, detail="请求体必须是 JSON 对象") from None
+    body = await read_json_body(request)
     if not isinstance(body, dict):
         raise HTTPException(status_code=400, detail="请求体必须是对象")
+    try:
+        duration_ms = int(body.get("durationMs", 1200))
+    except (TypeError, ValueError, OverflowError):
+        raise HTTPException(status_code=400, detail="durationMs 必须是整数毫秒") from None
     try:
         event = push_cue(
             db_path_of(request),
             match_id,
             shot=str(body.get("shot", "")),
             target=body.get("target") or None,
-            duration_ms=int(body.get("durationMs", 1200)),
+            duration_ms=duration_ms,
             note=str(body.get("note", ""))[:100],
         )
     except CueError as exc:

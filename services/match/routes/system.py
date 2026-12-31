@@ -7,6 +7,7 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, PlainTextResponse
+from starlette.concurrency import run_in_threadpool
 
 from .. import scheduler as scheduler_module
 from .. import workqueue
@@ -15,7 +16,7 @@ from ..engine import registry as game_registry
 from ..messages import game_label
 from ..scheduler import ScheduleConfig
 from ..settings import settings
-from .common import db_path_of, guard, request_lang
+from .common import db_path_of, guard, read_json_body, request_lang
 
 router = APIRouter()
 
@@ -98,15 +99,16 @@ async def webhook_redispatch(request: Request) -> dict[str, Any]:
     from ..webhooks import dispatch
 
     guard(request, "write_match")
-    try:
-        body = await request.json()
-    except Exception:  # noqa: BLE001 - 非 JSON 请求体是客户端错误
-        raise HTTPException(status_code=400, detail="请求体必须是 JSON") from None
-    match_id = (body or {}).get("matchId")
+    body = await read_json_body(request)
+    if not isinstance(body, dict):
+        raise HTTPException(status_code=400, detail="请求体必须是对象")
+    match_id = body.get("matchId")
     if not isinstance(match_id, str) or not match_id.strip():
         raise HTTPException(status_code=422, detail="matchId 必填")
-    # 同步投递：手动重发要能看到结果，不能"已派发"就返回。
-    results = dispatch(db_path_of(request), match_id, async_mode=False)
+    match_id = match_id.strip()
+    # 同步投递：手动重发要能看到结果，不能"已派发"就返回；urllib 重试可能阻塞
+    # 数秒，必须放到线程池，不能卡住整个事件循环（直播 SSE 会一起停摆）。
+    results = await run_in_threadpool(dispatch, db_path_of(request), match_id, async_mode=False)
     if not results:
         raise HTTPException(
             status_code=409,

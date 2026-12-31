@@ -55,16 +55,19 @@ function boardMarkup(board, lastMove) {
   const rows = board.length
   const cols = Array.isArray(board[0]) ? board[0].length : 0
   const marked = new Set()
-  if (lastMove && rows === 8 && cols === 8) {
+  if (lastMove && typeof lastMove === 'object' && rows === 8 && cols === 8) {
     for (const key of ['from', 'to']) {
       const value = String(lastMove[key] || '')
       if (/^[a-h][1-8]$/.test(value)) marked.add(`${8 - Number(value[1])}:${value.charCodeAt(0) - 97}`)
     }
   }
-  return `<div class="ob-board" style="--cols:${Math.max(1, cols)}">${board.map((row, r) => `
-    <div class="ob-row">${row.map((cell, c) => `
+  return `<div class="ob-board" style="--cols:${Math.max(1, cols)}">${board.map((row, r) => {
+    const cells = Array.isArray(row) ? row : []
+    return `
+    <div class="ob-row">${cells.map((cell, c) => `
       <span class="ob-cell ${((r + c) % 2 === 0) ? 'light' : 'dark'} ${marked.has(`${r}:${c}`) ? 'last' : ''}">${esc(cell || '')}</span>`).join('')}
-    </div>`).join('')}</div>`
+    </div>`
+  }).join('')}</div>`
 }
 
 function playerLine(name, index, active, winner) {
@@ -86,8 +89,10 @@ function render() {
   const lastMove = view.gameState && view.gameState.lastMove
   const mat = material(board)
   const last = view.lastAction
-  const narration = view.narration.length ? view.narration[view.narration.length - 1].text : ''
-  const players = view.players || []
+  const narrationList = Array.isArray(view.narration) ? view.narration : []
+  const lastNarration = narrationList.length ? narrationList[narrationList.length - 1] : null
+  const narration = lastNarration && typeof lastNarration === 'object' ? (lastNarration.text || '') : ''
+  const players = Array.isArray(view.players) ? view.players : []
   const source = view.imported ? (view.sourceLabel || view.source || 'external') : ''
   const game = gameMeta(view.gameKind).label
   const eventCount = view.seq >= 0 ? view.seq + 1 : 0

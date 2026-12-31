@@ -16,6 +16,7 @@ from typing import Any
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
+from email_validator import EmailNotValidError, validate_email
 
 from .db import connect, ensure_schema
 
@@ -23,7 +24,6 @@ SESSION_COOKIE = "melee_session"
 DEFAULT_ROLE = "user"
 
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_\-\u4e00-\u9fff]{3,24}$")
-EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,190}\.[A-Za-z]{2,24}$")
 
 _HASHER = PasswordHasher()
 
@@ -103,8 +103,12 @@ def validate_registration(username: str, email: str, password: str) -> tuple[str
     email = email.strip()
     if not USERNAME_RE.fullmatch(username):
         raise AccountError("用户名需为 3–24 位字母、数字、下划线、连字符或中文", 400)
-    if not EMAIL_RE.fullmatch(email):
-        raise AccountError("邮箱格式不正确", 400)
+    try:
+        # 只做语法/域名合法性校验，不在线探测 MX（离线部署也能用）；
+        # 返回的规范形式只用于校验，展示与登录仍保留用户原始大小写。
+        validate_email(email, check_deliverability=False)
+    except EmailNotValidError:
+        raise AccountError("邮箱格式不正确", 400) from None
     if len(password) < 6:
         raise AccountError("密码至少 6 位", 400)
     if len(password) > 128:

@@ -15,6 +15,7 @@ melee 事件流：第一帧建场，后续帧只追加新增的棋步，最后�
 from __future__ import annotations
 
 import threading
+import weakref
 from pathlib import Path
 from typing import Any
 
@@ -22,7 +23,9 @@ from .episode import Episode, build_export, parse_episode
 from .eventlog import EventLog, read_match
 from .portable import import_match
 
-_LOCKS: dict[str, threading.Lock] = {}
+# 弱引用锁表：每个 matchId/episodeId 一把锁，没有线程持有后自动回收，
+# 避免长驻进程按历史场次数无限增长。活跃持锁期内 with 语句本身持有强引用。
+_LOCKS: "weakref.WeakValueDictionary[str, threading.Lock]" = weakref.WeakValueDictionary()
 _LOCKS_GUARD = threading.Lock()
 
 MAX_LIVE_STEPS = 10_000
@@ -128,34 +131,36 @@ def ingest_live_episode(
             terminal = None
 
         log = EventLog.open(db_path, match_id)
-        appended = 0
-        for event in todo:
-            log.append(
-                str(event["type"]),
-                dict(event["payload"]),
-                player=event.get("player"),
-                at=event.get("at"),
-                visibility=event.get("visibility"),
-            )
-            appended += 1
-        # 终局帧也要给出镜头收束，否则实时桥结束得比回放桥安静。
-        # 必须写在 match.ended 之前：ended 是终态，之后再追加事件会让
-        # 回放尾帧出现"已结束还在切镜"。
-        if finished:
-            log.append(
-                "director.cue",
-                {
-                    "shot": "slowmo",
-                    "target": episode.players[0] if episode.players else "",
-                    "durationMs": 3000,
-                    "trigger": "last move",
-                    "triggerKey": "cue.last_move",
-                    "triggerParams": {},
-                },
-            )
-        if terminal is not None:
-            log.append_terminal(dict(terminal["payload"]))
-        log.conn.close()
+        try:
+            appended = 0
+            for event in todo:
+                log.append(
+                    str(event["type"]),
+                    dict(event["payload"]),
+                    player=event.get("player"),
+                    at=event.get("at"),
+                    visibility=event.get("visibility"),
+                )
+                appended += 1
+            # 终局帧也要给出镜头收束，否则实时桥结束得比回放桥安静。
+            # 必须写在 match.ended 之前：ended 是终态，之后再追加事件会让
+            # 回放尾帧出现"已结束还在切镜"。
+            if finished:
+                log.append(
+                    "director.cue",
+                    {
+                        "shot": "slowmo",
+                        "target": episode.players[0] if episode.players else "",
+                        "durationMs": 3000,
+                        "trigger": "last move",
+                        "triggerKey": "cue.last_move",
+                        "triggerParams": {},
+                    },
+                )
+            if terminal is not None:
+                log.append_terminal(dict(terminal["payload"]))
+        finally:
+            log.close()
         existing = read_match(db_path, match_id)
         return _result(match_id, existing, duplicate=False, finished=finished, appended=appended)
 

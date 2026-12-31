@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import re
 from dataclasses import dataclass
 from typing import Any, Callable, Iterable, Protocol
@@ -7,6 +8,8 @@ from typing import Any, Callable, Iterable, Protocol
 from ..engine.base import Move
 
 ThoughtSink = Callable[[str], None]
+
+logger = logging.getLogger("melee.agents")
 
 _API_KEY_SHAPE = re.compile(
     r"(?i)\b(?:sk|rk|pk|xai|AIza|ghp|github_pat|glpat|pplx|gsk)[-_][A-Za-z0-9][A-Za-z0-9._-]{3,}\b"
@@ -60,3 +63,24 @@ class Agent(Protocol):
         legal: list[str],
         on_thought: ThoughtSink | None = None,
     ) -> AgentOutput: ...
+
+
+def close_agents(agents: dict[str, Any] | list[Any] | None) -> None:
+    """关闭一批选手持有的 HTTP 连接池；异常只记日志，不覆盖比赛的真实异常。
+
+    同一对象可能在多个席位复用（测试替身），按对象 id 去重只关一次；
+    内置脚本选手没有 close，直接跳过。
+    """
+    values = agents.values() if isinstance(agents, dict) else (agents or [])
+    seen: set[int] = set()
+    for agent in values:
+        if id(agent) in seen:
+            continue
+        seen.add(id(agent))
+        close = getattr(agent, "close", None)
+        if not callable(close):
+            continue
+        try:
+            close()
+        except Exception as exc:  # noqa: BLE001 - 资源清理失败不能改变任务结果
+            logger.warning("关闭选手连接失败（%s）：%s", type(agent).__name__, exc)

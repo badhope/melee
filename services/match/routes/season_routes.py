@@ -141,6 +141,7 @@ async def get_season(season_id: str, request: Request) -> dict[str, Any]:
     guard(request, "read")
     season = load_season_or_404(db_path_of(request), season_id)
 
+    # 有序对：双循环第二回合主客对调，是另一场尚未打的 fixture。
     played_pairs = {(row["playerA"], row["playerB"]) for row in season.results}
     return {
         "seasonId": season.season_id,
@@ -157,7 +158,7 @@ async def get_season(season_id: str, request: Request) -> dict[str, Any]:
                 "a": a,
                 "b": b,
                 "scheduledAt": scheduled,
-                "played": (a, b) in played_pairs or (b, a) in played_pairs,
+                "played": (a, b) in played_pairs,
             }
             for r, a, b, scheduled in season.fixtures
         ],

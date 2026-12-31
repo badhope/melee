@@ -659,10 +659,12 @@ def test_successful_responses_advertise_the_rate_limit(client):
     limit = response.headers["ratelimit"]
     assert 'q=' in policy and 'w=' in policy
     assert 'r=' in limit and 't=' in limit
-    # 声明的是分钟窗口，单位必须是秒
-    assert 'w=60' in policy and 't=60' in limit
+    # 声明的是分钟窗口，单位必须是秒；t 是当前窗口剩余秒数，不能超过窗口总长。
+    assert 'w=60' in policy
     remaining = int(limit.split('r=')[1].split(';')[0])
     assert 0 <= remaining <= 120
+    t_value = int(limit.split('t=')[1].split(';')[0])
+    assert 1 <= t_value <= 60
 
 
 def test_rate_limited_response_still_carries_headers(client):

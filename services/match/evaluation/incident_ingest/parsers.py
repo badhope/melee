@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 from pathlib import Path
 from typing import Any
+
+import yaml
+from prometheus_client.parser import text_string_to_metric_families
 
 from .core import (
     _LEVELS,
@@ -14,6 +18,7 @@ from .core import (
     MAX_CONFIGS,
     MAX_LOGS,
     MAX_METRICS,
+    IncidentBundleError,
     _load_json,
     _read_text,
     _service_label,
@@ -63,27 +68,40 @@ def parse_metrics(path: Path, default_service: str) -> list[dict[str, Any]]:
                 if parsed:
                     raw.append(parsed)
     else:
-        pattern = re.compile(
-            r"^(?P<name>[a-zA-Z_:][a-zA-Z0-9_:]*)(?:\{(?P<labels>[^}]*)\})?\s+"
-            r"(?P<value>[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?|NaN|[+-]?Inf)\b"
-        )
+        # 用 Prometheus 官方解析器，不再维护一套手写正则/标签反转义：
+        # 它覆盖转义引号、时间戳、NaN/Inf、科学计数法等完整文本格式。
         for line in _read_text(path).splitlines():
             text = line.strip()
             if not text or text.startswith("#"):
                 continue
-            match = pattern.match(text)
-            if not match:
+            try:
+                families = list(text_string_to_metric_families(text))
+            except (ValueError, TypeError):
                 continue
-            labels: dict[str, str] = {}
-            for key, value in re.findall(r'([a-zA-Z_][a-zA-Z0-9_]*)\s*=\s*"((?:[^"\\]|\\.)*)"', match.group("labels") or ""):
-                labels[key] = value
-            service = labels.get("service") or labels.get("job") or default_service
-            unit = labels.get("unit", "")
-            raw.append({
-                "service": service, "metric": match.group("name"), "value": match.group("value"),
-                "summary": redact_secrets(f"{service} {match.group('name')}={match.group('value')}{(' ' + unit) if unit else ''}"),
-            })
+            for family in families:
+                for sample in family.samples:
+                    labels = sample.labels or {}
+                    service = _service_label(labels.get("service") or labels.get("job"), default_service)
+                    unit = labels.get("unit", "")
+                    value = _prom_value(sample.value)
+                    raw.append({
+                        "service": service,
+                        "metric": redact_secrets(sample.name),
+                        "value": value,
+                        "summary": redact_secrets(
+                            f"{service} {sample.name}={value}{(' ' + unit) if unit else ''}"
+                        ),
+                    })
     return raw[:MAX_METRICS]
+
+
+def _prom_value(value: float) -> str:
+    """把官方解析器给出的 float 还原成稳定、可读的 Prometheus 数值文本。"""
+    if math.isnan(value):
+        return "NaN"
+    if math.isinf(value):
+        return "+Inf" if value > 0 else "-Inf"
+    return format(value, ".15g")
 
 
 def _parse_log_line(line: str, default_service: str) -> dict[str, Any] | None:
@@ -269,69 +287,23 @@ def parse_configs(bundle_dir: Path, default_service: str) -> list[dict[str, Any]
     return entries[:MAX_CONFIGS]
 
 
-def _parse_compose_simple(text: str) -> dict[str, Any]:
-    """PyYAML 不可用时的最小 docker-compose 解析（services/depends_on/environment/image）。"""
-    services: dict[str, dict[str, Any]] = {}
-    section = ""
-    current = ""
-    sub = ""
-    for raw in text.splitlines():
-        if not raw.strip() or raw.lstrip().startswith("#"):
-            continue
-        indent = len(raw) - len(raw.lstrip(" "))
-        line = raw.strip()
-        if indent == 0:
-            section = line.rstrip(":").strip()
-            current = ""
-            continue
-        if section != "services":
-            continue
-        if indent == 2 and line.endswith(":"):
-            current = line[:-1].strip()
-            services.setdefault(current, {"depends_on": [], "environment": {}})
-            sub = ""
-            continue
-        if not current:
-            continue
-        if indent == 4:
-            if ":" in line:
-                key, _, value = line.partition(":")
-                key, value = key.strip(), value.strip()
-                if value:
-                    if key == "image":
-                        services[current]["image"] = value.strip('"').strip("'")
-                    sub = ""
-                else:
-                    sub = key
-            continue
-        if indent >= 6 and line.startswith("-"):
-            value = line[1:].strip().strip('"').strip("'")
-            if sub == "depends_on":
-                services[current]["depends_on"].append(value)
-            elif sub == "environment" and "=" in value:
-                key, _, val = value.partition("=")
-                services[current]["environment"][key.strip()] = val.strip()
-            continue
-        if indent == 6 and sub == "environment" and ":" in line:
-            key, _, val = line.partition(":")
-            services[current]["environment"][key.strip()] = val.strip().strip('"').strip("'")
-    return services
-
-
 def parse_compose(path: Path) -> dict[str, Any]:
     """解析 docker-compose.yml 的 services / depends_on / environment。"""
     text = _read_text(path)
-    data: Any = None
     try:
-        import yaml  # type: ignore[import-untyped]
         loaded = yaml.safe_load(text)
-        if isinstance(loaded, dict):
-            data = loaded
-    except Exception:  # noqa: BLE001 - 缺 PyYAML 或格式不熟悉时走最小解析器
-        data = None
+    except yaml.YAMLError as exc:
+        # 语法坏掉的 compose 必须明确报错；静默回退到简化解析器会把
+        # 半截文档误当成有效拓扑写进事故包。
+        raise IncidentBundleError(f"{path.name} 不是合法 YAML：{type(exc).__name__}") from None
+    if loaded is None:
+        return {}
+    if not isinstance(loaded, dict):
+        raise IncidentBundleError(f"{path.name} 顶层必须是 YAML 映射")
     services: dict[str, dict[str, Any]] = {}
-    if isinstance(data, dict) and isinstance(data.get("services"), dict):
-        for name, item in data["services"].items():
+    raw_services = loaded.get("services")
+    if isinstance(raw_services, dict):
+        for name, item in raw_services.items():
             if not isinstance(item, dict):
                 continue
             depends = item.get("depends_on") or []
@@ -352,8 +324,6 @@ def parse_compose(path: Path) -> dict[str, Any]:
                 "environment": {str(k): v for k, v in environment.items()},
                 "image": str(item.get("image") or ""),
             }
-    else:
-        services = _parse_compose_simple(text)
     return services
 
 

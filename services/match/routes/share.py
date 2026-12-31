@@ -139,15 +139,16 @@ async def share_page(match_id: str, request: Request) -> HTMLResponse:
     )
     description = recap.get("oneLine") or format_message("share.description.fallback", lang=lang)
     origin = str(request.base_url).rstrip("/")
-    image = f"{origin}/matches/{match_id}/card.png"
-    watch = f"{origin}/watch.html?match={match_id}"
+    encoded_id = quote(match_id, safe="")
+    image = f"{origin}/matches/{encoded_id}/card.png"
+    watch = f"{origin}/watch.html?match={encoded_id}"
     return HTMLResponse(
         _PAGE.format(
             lang="en" if lang == "en" else "zh-CN",
             title=html.escape(title),
             description=html.escape(description),
             image=html.escape(image),
-            share_url=html.escape(f"{origin}/share/{match_id}"),
+            share_url=html.escape(f"{origin}/share/{encoded_id}"),
             watch=html.escape(watch),
             cta=html.escape(format_message("share.cta", lang=lang)),
         )

@@ -159,6 +159,19 @@ These are decisions, not backlog. Re-adding them needs a new rationale.
 
 ## Released
 
+### 2.22.0 — 2026-12-31
+
+**Repository-wide bug scan — request limits, quota/state correctness, cleanup and library replacements (patch).**
+
+| Item | Why | Acceptance |
+|---|---|---|
+| Body limits & JSON errors | Global 2 MiB limit blocked 8 MiB episode imports; chunked bodies bypassed it; malformed JSON caused 500s | Path-aware limits (episode 8 MiB + envelope), pure-ASGI actual-byte middleware returning readable 413 after bounded drain, 400 JSON errors on all five manual readers, quota refunded when import/ingest fails before creating a match |
+| Validation & headers | CSRF only compared hostname; SSE ticket claimed 60 s but signed 600 s; NaN/Infinity accepted; stream 429 lacked headers | Full host:port origin comparison; ticket issued with ttl 60; non-finite startAt, non-integer cue duration, non-object redispatch rejected; stream 429 carries rate headers; share media and recorder inputs hardened |
+| Rate limits & double round-robin | `reset_in` was an epoch timestamp; directed fixtures treated as unordered | Relative reset seconds feed IETF `t=` and `Retry-After`; `remaining_fixtures` and `/seasons/{id}` compare ordered (A,B) pairs |
+| Resource cleanup | Failed renders leaked ffmpeg; LLM/HTTP clients never closed; live EventLog leaked on error | `_stop_process` terminate/kill/wait/closes pipes; agents close owned clients; worker/season close agents in `finally`; live ingest closes log; weak lock table |
+| Library replacements | Hand-written compose fallback hid YAML errors; regex Prometheus/email parsers | PyYAML-only compose with explicit 422; official prometheus_client parser; `email-validator` 2.2.0 in requirements + NOTICE |
+| Frontend & release | Web Coding duplicated winner ribbons; overlay crashed on malformed views | One ribbon per render; overlay array/object guards; 27 new regression tests; full gates, three-platform sync, melee-hk deploy recorded in the v2.22 plan |
+
 ### 2.21.0 — 2026-12-31
 
 **Evaluation subsystem deep audit — per-track catalogue package, projected eval queries, batched consultation summaries (minor).**

@@ -282,8 +282,18 @@ def _recorder_script(match_id: str, player: str) -> str:
     except OSError:
         return ""
     # 内联进 HTML 时避免脚本正文里出现 </script 提前闭合标签。
-    bundle = bundle.replace("</script", "<\\/script")
-    bootstrap = _RECORDER_BOOTSTRAP.replace("__CONFIG__", json.dumps({"matchId": match_id, "player": player}, ensure_ascii=False))
+    import re
+
+    bundle = re.sub(r"</script", r"<\\/script", bundle, flags=re.IGNORECASE)
+    # JSON 本身不转义 `<`：如果路径参数里混入 `</script>` 会提前闭合标签。
+    # 把 `<`、`>`、`&` 统一写成 Unicode 转义，JSON.parse 仍等价还原。
+    config_json = (
+        json.dumps({"matchId": match_id, "player": player}, ensure_ascii=False)
+        .replace("<", "\\u003c")
+        .replace(">", "\\u003e")
+        .replace("&", "\\u0026")
+    )
+    bootstrap = _RECORDER_BOOTSTRAP.replace("__CONFIG__", config_json)
     return f"<script>{bundle}</script><script>{bootstrap}</script>"
 
 

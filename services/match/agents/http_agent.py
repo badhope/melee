@@ -68,12 +68,17 @@ class HTTPAgent:
     ) -> None:
         self.name = name
         self.config = config
+        self._owns_client = client is None
         self._client = client or httpx.Client(timeout=config.timeout_s)
         self.requests_made = 0
         self.failures = 0
         # 本手 deadline（毫秒）：runner 在设置 turnTimeoutMs 时通过
         # set_deadline 注入；未设置时 payload 不带 deadlineMs 字段。
         self._deadline_ms: int | None = None
+
+    def close(self) -> None:
+        if self._owns_client:
+            self._client.close()
 
     def set_deadline(self, deadline_ms: int | None) -> None:
         self._deadline_ms = deadline_ms

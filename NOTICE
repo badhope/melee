@@ -36,6 +36,7 @@
 | soupsieve | 4.1.6 | MIT | BeautifulSoup CSS 选择器依赖 |
 | wcwidth | 0.9.6 | MIT | 终端/显示列宽折行（CJK 宽字符） |
 | argon2-cffi | 25.1.0 | MIT | 账号密码 Argon2id 哈希 |
+| email-validator | 2.2.0 | Unlicense | 账号邮箱格式校验 |
 
 ## 前端 vendored 3D 资源（不进 Python 依赖门禁，随静态资源与许可证文件一并维护）
 

@@ -159,6 +159,19 @@
 
 ## 已发布
 
+### 2.22.0 — 2026-12-31
+
+**全仓 bug 扫描——请求上限、配额/状态正确性、资源清理与官方库替换（patch）。**
+
+| 项 | 为什么 | 验收 |
+|---|---|---|
+| 请求体上限与 JSON 错误 | 全局 2 MiB 拦死 8 MiB episode 导入；chunked 可绕过；非法 JSON 导致 500 | 按路径限额（episode 8 MiB + 包装）、纯 ASGI 实测字节中间件在限时丢弃余下 body 后返回可读 413、五处手动读取统一 400、导入/写入失败且未建场时退回配额 |
+| 校验与响应头 | CSRF 只比主机名；SSE 票据对外 60 秒实际签 600 秒；接受 NaN/Infinity；流 429 缺限流头 | 完整 host:port 来源校验；票据按 60 秒签发；非有限 startAt、非整数 cue 时长、非对象重发请求被拒；流 429 带限流头；分享/媒体/预览记录器输入加固 |
+| 限流与双循环 | `reset_in` 是 epoch 时间戳；有向赛程按无序对判断 | 相对重置秒数驱动 IETF `t=` 与 `Retry-After`；`remaining_fixtures` 与 `/seasons/{id}` 按有序 (A,B) 对判断 |
+| 资源清理 | 渲染失败泄漏 ffmpeg；LLM/HTTP 客户端从不关闭；实时 EventLog 异常泄漏 | `_stop_process` terminate/kill/wait/关管道；选手只关自有客户端；worker/赛季 `finally` 关闭选手；实时导入关闭日志；弱引用锁表 |
+| 官方库替换 | 手写 compose 回退吞掉 YAML 错误；正则 Prometheus/邮箱解析 | compose 只用 PyYAML 且错误显式 422；prometheus_client 官方解析器；`email-validator` 2.2.0 进 requirements + NOTICE |
+| 前端与发布 | Web Coding 重复叠加赢家徽标；叠加层遇畸形 view 崩溃 | 每轮渲染只建一个徽标；叠加层数组/对象守卫；新增 27 项回归测试；全量门禁、三端同步、melee-hk 部署见 v2.22 计划 |
+
 ### 2.21.0 — 2026-12-31
 
 **评测子系统深挖——按赛道拆包题库、评测查询字段投影、批量会诊摘要（minor）。**

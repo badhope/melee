@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import uuid
 from pathlib import Path
 from typing import Any
@@ -14,7 +15,7 @@ from sse_starlette.sse import EventSourceResponse
 
 from ..archive import list_matches as archive_matches
 from ..archive import overview as archive_overview
-from ..auth import issue_ticket, redeem_ticket, usage
+from ..auth import issue_ticket, redeem_ticket, refund, usage
 from ..broadcast import global_broadcaster, presence_scope
 from ..db import open_db
 from ..engine import registry as game_registry
@@ -39,7 +40,7 @@ from ..idempotency import (
 from ..messages import LANGS as MESSAGE_LANGS
 from ..messages import localize_payload, localize_recap
 from ..player_specs import PlayerSpec
-from ..ratelimit import check as rate_check
+from ..ratelimit import decide as rate_decide
 from ..recap import build_recap
 from ..secrets import cipher_from_env, seal_specs
 from ..settings import settings
@@ -50,7 +51,10 @@ from .common import (
     events_of,
     guard,
     quota,
+    rate_limit_headers,
+    read_json_body,
     request_lang,
+    safe_match_id,
     sse_frame,
     ticket_principal,
     validate_players,
@@ -392,6 +396,7 @@ async def export_match(
     guard(request, "read")
     from ..portable import export_match
 
+    safe_match_id(match_id)
     try:
         document = export_match(db_path_of(request), match_id, reveal=reveal)
     except ValueError as exc:
@@ -421,13 +426,15 @@ async def import_match(request: Request) -> dict[str, Any]:
     """
     db_path = db_path_of(request)
     principal, _remaining = guard(request, "write_match")
-    body = await request.json()
+    body = await read_json_body(request)
     from ..portable import import_match
 
     quota(db_path, principal, "matches")
     try:
         result = import_match(db_path, body)
     except ValueError as exc:
+        # 校验失败发生在落库之前：退回预扣额度，坏导出文件不该烧掉一天的配额。
+        refund(db_path, principal, "matches")
         raise HTTPException(status_code=422, detail=str(exc)) from None
     return result
 
@@ -450,12 +457,12 @@ async def import_external_episode(
     principal, _remaining = guard(request, "write_match")
     # 先看体量再看内容：8MB 是单场 episode 的上限，超了直接 413，
     # 不让一个几千万字符的 JSON 先进内存再被解析。
-    from ..episode import MAX_EPISODE_BYTES, import_episode
+    from ..episode import EPISODE_BODY_OVERHEAD, MAX_EPISODE_BYTES, import_episode
 
     declared = request.headers.get("content-length")
-    if declared and declared.isdigit() and int(declared) > MAX_EPISODE_BYTES + 16_384:
+    if declared and declared.isdigit() and int(declared) > MAX_EPISODE_BYTES + EPISODE_BODY_OVERHEAD:
         raise HTTPException(status_code=413, detail=f"episode body exceeds {MAX_EPISODE_BYTES} bytes")
-    body = await request.json()
+    body = await read_json_body(request)
     metadata: dict[str, Any] = {}
     if isinstance(body, dict) and isinstance(body.get("episode"), dict):
         fmt = str(body.get("format") or fmt)
@@ -475,11 +482,15 @@ async def import_external_episode(
         raise HTTPException(status_code=422, detail=str(exc)) from None
     # 重导入同一 episode 不扣 matches 配额：幂等返回已有场次，
     # 否则批量重跑会把配额耗光，却一场新比赛都没建。
-    if not (episode.episode_id and find_imported(db_path, episode.source, episode.episode_id)):
+    already_exists = bool(episode.episode_id and find_imported(db_path, episode.source, episode.episode_id))
+    charged = not already_exists
+    if charged:
         quota(db_path, principal, "matches")
     try:
         return import_episode(db_path, body, fmt=fmt, metadata=metadata, episode=episode)
     except ValueError as exc:
+        if charged and not (episode.episode_id and find_imported(db_path, episode.source, episode.episode_id)):
+            refund(db_path, principal, "matches")
         raise HTTPException(status_code=422, detail=str(exc)) from None
 
 
@@ -496,13 +507,13 @@ async def import_live_episode(
     """
     db_path = db_path_of(request)
     principal, _remaining = guard(request, "write_match")
-    from ..episode import MAX_EPISODE_BYTES, parse_episode
+    from ..episode import EPISODE_BODY_OVERHEAD, MAX_EPISODE_BYTES, parse_episode
     from ..live_episode import find_live_match, ingest_live_episode
 
     declared = request.headers.get("content-length")
-    if declared and declared.isdigit() and int(declared) > MAX_EPISODE_BYTES + 16_384:
+    if declared and declared.isdigit() and int(declared) > MAX_EPISODE_BYTES + EPISODE_BODY_OVERHEAD:
         raise HTTPException(status_code=413, detail=f"episode body exceeds {MAX_EPISODE_BYTES} bytes")
-    body = await request.json()
+    body = await read_json_body(request)
     metadata: dict[str, Any] = {}
     if isinstance(body, dict) and isinstance(body.get("episode"), dict):
         fmt = str(body.get("format") or fmt)
@@ -520,13 +531,17 @@ async def import_live_episode(
         raise HTTPException(status_code=422, detail=str(exc)) from None
     if not episode.episode_id:
         raise HTTPException(status_code=422, detail="live import requires episodeId (stable external episode key)")
-    if find_live_match(db_path, episode.source, episode.episode_id) is None:
+    charged = find_live_match(db_path, episode.source, episode.episode_id) is None
+    if charged:
         quota(db_path, principal, "matches")
     try:
         return ingest_live_episode(
             db_path, body, fmt=fmt, finished=finished, metadata=metadata, episode=episode
         )
     except ValueError as exc:
+        # 首帧校验失败（例如超过 MAX_LIVE_STEPS）时场次尚未建立，退回预扣额度。
+        if charged and find_live_match(db_path, episode.source, episode.episode_id) is None:
+            refund(db_path, principal, "matches")
         raise HTTPException(status_code=409, detail=str(exc)) from None
 
 
@@ -748,7 +763,7 @@ async def presence(match_id: str, request: Request) -> dict[str, Any]:
 async def auth_ticket(request: Request) -> dict[str, Any]:
     """用 Bearer 换一张 SSE 用的短时票据。"""
     principal, _remaining = guard(request, "read")
-    return {"ticket": issue_ticket(principal), "ttlSec": 60}
+    return {"ticket": issue_ticket(principal, ttl_s=60), "ttlSec": 60}
 
 
 @router.get("/quota")
@@ -768,8 +783,11 @@ async def stream(
     db_path = db_path_of(request)
     config = auth_config()
     ticket_principal(request, config, ticket, redeem_ticket)
-    if not rate_check(request, "stream")[0]:
-        raise HTTPException(status_code=429, detail="请求过于频繁")
+    decision = rate_decide(request, "stream")
+    if not decision.allowed:
+        headers = rate_limit_headers("stream", decision.remaining, decision.reset_in)
+        headers["Retry-After"] = str(max(1, math.ceil(decision.reset_in)))
+        raise HTTPException(status_code=429, detail="请求过于频繁", headers=headers)
     # 允许只有日志的比赛（队列跑的、别的副本跑的）也能观战；
     # events_of 负责区分"不存在"（404）与"已登记但还没开写"（空列表）。
     events_of(db_path, match_id)

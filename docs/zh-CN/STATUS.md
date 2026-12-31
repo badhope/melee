@@ -1,5 +1,7 @@
 # 项目状态
 
+- v2.22.0 完成全仓 bug 扫描与加固：请求体上限按路径区分（8 MiB episode 导入 + 16 KiB 包装）并用纯 ASGI 中间件按实收字节拦截 chunked；导入/导播/webhook 的非法 JSON 统一返回 400；导入失败退回预扣配额；SSE 票据 TTL 与对外 60 秒一致；流接口 429 带限流头；账号模式 CSRF 校验完整 host:port；`limits` 重置时间换算为相对秒数；双循环剩余场次与已打标记按有序对判断；ffmpeg 失败路径 terminate/wait/关管道；LLM/HTTP 选手关闭自有 httpx 连接池；实时 EventLog 异常关闭并改弱引用锁表；compose/Prometheus/邮箱解析改用 PyYAML、prometheus-client、email-validator；Web Coding 赢家徽标不再重复叠加、叠加层容错畸形视图。全量门禁、三端同步与 melee-hk 部署记录在 `docs/archive/plans/2026-12-31-v2.22-bug-scan-plan.md`。未重打 Windows 二进制。
+
 - v2.21.0 完成评测子系统深挖：35 题 eval-v2 题库从单文件拆为 `evaluation/tasks_v2/` 包（`common`/`builder` + 九个赛道模块，`build_v2_tasks` 公开导入与题目顺序不变）；`store.py` 运行列表/详情/摘要/meta 统一 `_RUN_PUBLIC_COLUMNS` 投影，新增 `get_run_meta`、批量 `get_run_summaries`、`get_run_result_statuses`，删除死代码 `get_run_internal`/`published_run_for`，榜单聚合 JOIN 限定当前 manifest 公开完成运行，管理员列表与会诊历史消除 N+1 查询，`run_eval_job` 续跑只取状态映射，运行详情/日志先鉴权后加载结果；会诊详情与历史共用 `_consultation_status()`，`eval-consult.js` 用详情/历史签名跳过无变化轮询重绘并正确显示进行中/全部完成状态（中英键）。全量门禁、浏览器验收、三端同步与 melee-hk 部署记录在 `docs/archive/plans/2026-12-31-v2.21-code-deepening-plan.md`。未重打 Windows 二进制。
 
 - v2.20.0 完成全仓代码体检：账号只接受 Argon2id 并移除旧 scrypt 校验、`judge_missing_key` 改用结构化 `player_id`、清理旧别名/死参数/不可达 return；`incident_ingest.py` 拆为 `evaluation/incident_ingest/` 包，会诊持久化拆出 `consultation_store.py`，会诊界面控制器从 `eval.js` 拆出 `eval-consult.js`；新增 `store.get_run_summary()` 供会诊历史轻量读取；README 旧发布横幅压缩，架构/评测/平台文档刷新。全量门禁通过；未重打 Windows 二进制，安装包仍未签名。

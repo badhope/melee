@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import logging
+import time
 from dataclasses import dataclass
 from typing import Any
 
@@ -65,7 +66,10 @@ class Limiter:
         item = self._item(profile)
         allowed = bool(self._strategy.hit(item, key))
         stats = self._strategy.get_window_stats(item, key)
-        return Decision(allowed=allowed, remaining=int(stats.remaining), reset_in=float(stats.reset_time))
+        # limits 的 reset_time 是 Unix 时间戳，不是剩余秒数；直接透传会让
+        # 客户端拿到 1.7e9 这种荒谬的重置时间。统一换算成距当前窗口结束的秒数。
+        reset_in = max(0.0, float(stats.reset_time) - time.time())
+        return Decision(allowed=allowed, remaining=int(stats.remaining), reset_in=reset_in)
 
     def reset(self) -> None:
         self._storage.reset()
@@ -130,12 +134,17 @@ def client_ip(request: Any) -> str:
     return getattr(client, "host", None) or "unknown"
 
 
-def check(request: Any, profile: str) -> tuple[bool, int]:
+def decide(request: Any, profile: str) -> Decision:
+    """带剩余重置秒数的完整判定；`off` 时返回放行且 reset_in=0。"""
     from .settings import settings
 
     # `off` 是给受信任的离线批量导入 / 单机演示用的显式开关；
     # 它只关闭“每 IP 窗口限流”，不会关闭 token 鉴权与每日配额。
     if settings().ratelimit == "off":
-        return True, 0
-    decision = limiter().hit(f"{profile}:{client_ip(request)}", profile)
+        return Decision(allowed=True, remaining=0, reset_in=0.0)
+    return limiter().hit(f"{profile}:{client_ip(request)}", profile)
+
+
+def check(request: Any, profile: str) -> tuple[bool, int]:
+    decision = decide(request, profile)
     return decision.allowed, decision.remaining
