@@ -5,7 +5,7 @@ uvicorn==0.54.0
 pydantic==2.14.1
 # 真实遥测导入：用 PyYAML 解析 docker-compose.yml（语法错误直接报 422，不再静默回退手写解析）
 PyYAML==6.0.3
-sse-starlette==3.5.0
+sse-starlette==5.0.0
 jsonschema==4.26.0
 # 契约校验热路径：把 schema 编译成 Python 函数，约快 20 倍；
 # 未安装时 contract.py 自动退回 jsonschema，功能不降级。
