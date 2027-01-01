@@ -12,6 +12,6 @@ fakeredis==2.32.0
 # 契约代码生成（packages/contracts/scripts/codegen.py）
 datamodel-code-generator==0.86.0
 # test_harness 走官方 MCP SDK 的工具面
-mcp==1.30.0
+mcp==2.4.1
 # 只用于测试：把导出的 PGN 读回来。GPL-3.0，不进运行时镜像
 python-chess==1.999
