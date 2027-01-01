@@ -4,6 +4,17 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [2.24.0] — 2027-01-01
+
+### 变更 — 门面发布：十种语言 README、24 秒动态演示、用 3D 演播室重拍的新画廊与仓库清理
+
+- **README 门面：** 重写 `README.md` 与 `README.zh-CN.md`，把新人第一眼该看到的东西放到最前——品牌头图（`docs/assets/readme-hero-en.png`、`readme-hero-zh.png`）、徽章、24 秒动态演示（`docs/video/demo-en.gif`、`demo-zh.gif`）、在线演示按钮（https://melee.83.229.127.54.nip.io）、核心亮点（45 个赛制、五档 GPU 感知 3D 赛场、3D 联合会诊、9 赛道 35 题评测榜、Web Coding 赛场、导播/转播、可自托管）、截图墙、60 秒上手、仅 BYOK 边界、架构图与 Star 引导；不再引用任何旧图。
+- **十种语言：** 新增 `README.zh-TW.md`（繁体中文）、`README.ja.md`、`README.ko.md`、`README.es.md`、`README.fr.md`、`README.de.md`、`README.pt-BR.md`、`README.ru.md`；每份都保留同一套语言切换、头图、动态演示、截图墙、在线演示入口与许可/品牌落款。英文为母版；`docs/BRAND.md` 与 `docs/zh-CN/BRAND.md` 写明语言/素材/翻译政策，`docs/README.md` 与 `docs/zh-CN/README.md` 链接全部十种语言。
+- **重拍画廊与动态素材：** 删除全部 40 张 3D 改版前旧截图和旧视频/旧社交图；每语言重拍 12 张（`01-home` … `12-mobile-watch`），全部来自真实隔离本地实例，覆盖 3D 国际象棋与 3D 德州扑克赛场、亮色 3D 联合会诊舞台、评测榜、Web Coding 赛场、战报、赛季、导播台与移动端首页/观战；`scripts/make_brand_assets.py` 用真实画廊截图与品牌 SVG 渲染 1600×720 头图和 1280×640 社交卡；`scripts/record_walkthrough.py` 录约 24 秒 Chromium 流程（首页滚动 → 国际象棋观战拖进度 → 3D 棋盘点画质切换 → 3D 会诊点画质切换 → 评测榜 → Web Coding）并编码 H.264 MP4 与 10 fps 调色板优化 GIF。
+- **可复现素材管线：** 重写 `scripts/capture_gallery.py` 以拍 12 张新画廊（真实二十问直播、真实 Web Coding 对局、3D 调试钩子、3D 图用 JPEG、移动端 reduced-motion、正常流程零 console error）；新增 `scripts/seed_eval_demo.py`，起本地假 OpenAI 供应商并通过真实 API 建 4 个模型、quick 9 题评测并发布榜单、2 模型排障会诊；`scripts/_harness.py` 读取 `MELEE_COOKIE` 并为账号模式写请求补 `Origin`；删除过时的 `scripts/capture_screenshots.py` 与 `scripts/make_social_card.py`；`docs/screenshots/README.md` 写明 12 张清单与复现步骤。
+- **仓库、发布与部署清理：** 删除 GitHub 上过时的 v1.x Release（保留 tag 与 CHANGELOG 历史）、删除旧 dependabot 分支、更新仓库描述/主页/话题，发布 `v2.24.0` GitHub Release 并附动态 GIF、社交卡、品牌包与 `SHA256SUMS.txt`；GitHub/Gitee/GitCode `main` + tag 三端同步，melee-hk 部署并公网核验。外部阻塞如实保留：没有受信任 Windows 代码签名证书（安装包未签名、未重打 Windows 二进制），仅 BYOK（无平台托管模型）。
+- **测试与发布：** 新增 `test_brand_v224.py`，校验 README 语言切换/相对链接、十种语言齐全、截图表引用的文件真实存在、GIF 为多帧动图且体积合理、品牌图存在、版本一致为 2.24.0、旧素材/旧脚本/旧 Release 已删除、文档索引链接；全量 `scripts/verify_all.sh` 门禁 ALL GREEN（`/tmp/melee-verify-2240.log`；1858 passed / 1 skipped，行 93.05%、分支 85.67%，Chromium UI 49/49，对比度 26/26，i18n 23/0，无障碍 10 页 0 问题，前端 gzip 324.6/720 KiB，验收 38/0，韧性 15/0，前端 78/78，视觉回归零差异，安装器模板 v2.24.0；Pillow 1 条 moderate 告警不变）；已部署 melee-hk 并公网核验。
+
 ## [2.23.0] — 2026-12-31
 
 ### 新增 / 修复 — 剩余事项收口：失败路径配额回滚、3D 联合会诊演播、真实遥测采集器

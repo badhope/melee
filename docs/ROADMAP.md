@@ -159,6 +159,18 @@ These are decisions, not backlog. Re-adding them needs a new rationale.
 
 ## Released
 
+### 2.24.0 — 2027-01-01
+
+**Front Door — ten-language README, a 24-second motion tour, a rebuilt gallery from the current 3D studio, and a clean repository (docs/brand).**
+
+| Item | Why | Acceptance |
+|---|---|---|
+| README front door | The old README still showed pre-3D screenshots and only two languages, hiding the 3D stage, joint consultation and evaluation board | `README.md` + `README.zh-CN.md` rewritten around highlights, hero, animated tour, screenshot tables, live-demo CTA and language switcher; no stale image names |
+| Ten languages | Visitors should meet melee in their own language | `README.zh-TW.md`, `README.ja.md`, `README.ko.md`, `README.es.md`, `README.fr.md`, `README.de.md`, `README.pt-BR.md`, `README.ru.md` added next to EN/ZH-CN; all share the same hero, GIF, screenshot grid, demo CTA and switcher; policy in `docs/BRAND.md` |
+| Fresh gallery & motion | Old screenshots/videos predated the 3D overhaul and did not show joint consultation | 12 screenshots per language recaptured from real local instances; old screenshot/video files deleted; `docs/video/demo-{en,zh}.gif` + `.mp4` recorded from a real browser; `make_brand_assets.py` renders hero/social cards |
+| Reproducible media pipeline | The manual half of the old gallery could not be re-shot | `capture_gallery.py`, `record_walkthrough.py`, `seed_eval_demo.py`, `make_brand_assets.py` rewritten/added; `_harness.py` reads `MELEE_COOKIE` for account mode; obsolete `capture_screenshots.py` and `make_social_card.py` deleted |
+| Repository & release hygiene | GitHub still listed 1.x releases, stale branches and a wrong homepage | Old v1.x GitHub releases removed (tags and CHANGELOG history kept), stale dependabot branches deleted, description/homepage/topics updated, v2.24.0 release carries the demo GIFs, social cards, brand kit and SHA256SUMS; `test_brand_v224.py` locks links/media/versions/tour animation; gate ALL GREEN, three-platform sync, melee-hk deploy; no Windows binary rebuilt and unsigned |
+
 ### 2.23.0 — 2026-12-31
 
 **Remaining-work closure — failure-path quota rollback, 3D joint consultation stage, real telemetry collector (minor).**

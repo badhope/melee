@@ -69,9 +69,28 @@ def launch_browser(playwright):
         raise
 
 
+def auth_headers(*, lang: str = "", origin: str = "", json_body: bool = False) -> dict[str, str]:
+    """截图/演示脚本复用登录态所需的请求头。
+
+    account 模式下写接口要同源 Origin 与会话 Cookie；脚本从环境变量
+    `MELEE_COOKIE`（形如 `melee_session=...`）读取，不把凭据写进命令行或仓库。
+    """
+    headers: dict[str, str] = {}
+    if lang:
+        headers["Accept-Language"] = lang
+    if json_body:
+        headers["Content-Type"] = "application/json"
+    if origin:
+        headers["Origin"] = origin
+    cookie = os.environ.get("MELEE_COOKIE", "").strip()
+    if cookie:
+        headers["Cookie"] = cookie
+    return headers
+
+
 def api_get(api: str, path: str, *, lang: str = "", timeout: float = 30.0) -> dict:
     """读一个 API 端点；带 lang 时把 Accept-Language 一起发过去。"""
-    headers = {"Accept-Language": lang} if lang else {}
+    headers = auth_headers(lang=lang)
     request = urllib.request.Request(f"{api}{path}", headers=headers)
     with urllib.request.urlopen(request, timeout=timeout) as response:
         return json.load(response)
@@ -92,9 +111,7 @@ def api_post(
     建场请求的 Accept-Language 决定比赛内部词表与解说语言；脚本切了
     选手名却不传 lang，就会出现「中文界面 + 英文题面」的半本地化。
     """
-    headers = {"Content-Type": "application/json"}
-    if lang:
-        headers["Accept-Language"] = lang
+    headers = auth_headers(lang=lang, origin=api, json_body=True)
     request = urllib.request.Request(
         f"{api}{path}",
         data=json.dumps(body).encode("utf-8"),

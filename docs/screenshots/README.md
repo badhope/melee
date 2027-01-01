@@ -1,47 +1,47 @@
-# Screenshots and recording
+# Screenshots and motion
 
-Every image here was captured by Playwright against a locally running melee instance, with real matches and a real season. Nothing is a mock-up and no number is typed by hand.
+Every image here is captured by Playwright against a locally running instance at the current version, with real matches, a real season, real evaluation runs and a real joint consultation. Nothing is a mock-up and no number is typed by hand.
 
-Each language ships its own set under `en/` and `zh/`, so the English README never shows a Chinese interface and vice versa.
+Two sets of twelve, one per UI language:
 
-| File | What it shows |
-|---|---|
-| [en/01-home.png](en/01-home.png) | Home page and match library |
-| [en/02-live.png](en/02-live.png) | A match being broadcast live |
-| [en/03-twenty-questions.png](en/03-twenty-questions.png) | Twenty Questions replay |
-| [en/04-codenames.png](en/04-codenames.png) | Codenames |
-| [en/05-tic-tac-toe.png](en/05-tic-tac-toe.png) | Tic-tac-toe |
-| [en/06-nim.png](en/06-nim.png) | Nim |
-| [en/07-othello.png](en/07-othello.png) | Othello |
-| [en/08-recap.png](en/08-recap.png) | Match recap |
-| [en/09-season.png](en/09-season.png) | Season standings and fixtures |
-| [en/10-director.png](en/10-director.png) | Director console |
-| [en/11-mobile-home.png](en/11-mobile-home.png) | Home on a phone-width screen |
-| [en/12-mobile-watch.png](en/12-mobile-watch.png) | Watch page on a phone-width screen |
-| [en/13-admin.png](en/13-admin.png) | Admin console: health, queue, quota, scheduler |
-| [en/14-imported-chess-live.png](en/14-imported-chess-live.png) | External arena snapshot pushed into a live broadcast |
-| [en/15-imported-chess.png](en/15-imported-chess.png) | Real Kaggle chess replay with provenance, coordinates and last move |
-| [en/16-imported-recap.png](en/16-imported-recap.png) | Recap for an imported match; move numbers come from chess moves, not event seq |
-| [en/17-obs-overlay.png](en/17-obs-overlay.png) | Transparent OBS overlay: players, board, last move, material balance and commentary |
-| [en/18-embed.png](en/18-embed.png) | Chrome-free `/embed/{id}` page used in an iframe |
-| [en/19-arena3d.png](en/19-arena3d.png) | 3D arena on a live 8×8 chess match: AI thinking stream with expandable full thoughts, play-by-play rail, camera presets |
-| [en/20-coach-3d.png](en/20-coach-3d.png) | Live 3×3 coaching deck: instruction guide, delivered command, AI thinking stream and localized commentary |
+| # | File | What it shows |
+|---|---|---|
+| 01 | `01-home.png` | Home: hero, live matches, match library, 14-day activity and leaderboard |
+| 02 | `02-watch.png` | Broadcast watch page: board, inner monologue, commentary and event timeline |
+| 03 | `03-arena3d-chess.jpg` | 3D arena, chess, high quality: camera rail, pieces, confetti and commentary |
+| 04 | `04-arena3d-poker.jpg` | 3D arena, Texas Hold'em: dedicated felt table, cards, chips, player pods |
+| 05 | `05-consult3d.jpg` | 3D joint consultation stage: pods, scorecards, progress arches |
+| 06 | `06-eval-board.png` | Evaluation board: leaderboard, radar profile and nine hard tracks |
+| 07 | `07-webcoding.png` | Web Coding Arena: same brief, three models side by side |
+| 08 | `08-recap.png` | Match recap: key moments, player data and per-role contribution |
+| 09 | `09-season.png` | Season standings, fixtures and cross-season archive |
+| 10 | `10-director.png` | Director console: live events, camera presets and a pushed manual cut |
+| 11 | `11-mobile-home.png` | Mobile home at 390×844 |
+| 12 | `12-mobile-watch.png` | Mobile replay: pinch to zoom, drag to pan |
 
-The Chinese set mirrors this one under `zh/`.
+Folders: `en/` (English UI) and `zh/` (Simplified Chinese UI).
 
-## Recording
+## Motion tour
 
-[Watch the English walkthrough](../video/walkthrough.mp4) · [中文演示](../video/walkthrough.zh.mp4). Both are recorded by `scripts/record_walkthrough.py` against the same demo instance.
+`../video/demo-en.gif` and `../video/demo-zh.gif` are the animated README tours (≈24 s, 900 px wide, 10 fps), each with a matching `demo-*.mp4` (1280×720, H.264). They are recorded from a real browser session: home → chess replay scrub → 3D arena auto-orbit → 3D joint consultation auto-orbit → evaluation board → Web Coding Arena.
 
-## Reproducing
+## Reproduce
 
-Start the service on an isolated database, then seed demo matches and a season:
+One isolated instance per language keeps live cards, seasons and player names from crossing languages. In account mode, register a throwaway user and export its session cookie as `MELEE_COOKIE` (never commit it):
 
 ```bash
-MELEE_DB=.tmp/melee-demo.db python scripts/serve.py --port 8123
-python scripts/seed_demo.py --api http://127.0.0.1:8123 --season demo-2026 --lang en
-python scripts/capture_gallery.py --api http://127.0.0.1:8123 --season demo-2026 --langs en
-python scripts/record_walkthrough.py --api http://127.0.0.1:8123 --season demo-2026 --lang en
+MELEE_DB=/tmp/melee-en.db MELEE_AUTH=account MELEE_COOKIE_SECURE=off \
+  MELEE_SECRET_KEY=... MELEE_ALLOW_PRIVATE_ENDPOINTS=1 \
+  python scripts/serve.py --port 8123
+
+# register via POST /auth/register, then:
+export MELEE_COOKIE="melee_session=..."
+python scripts/seed_demo.py --api http://127.0.0.1:8123 --season demo-2027 --lang en
+python scripts/seed_eval_demo.py --api http://127.0.0.1:8123     # prints consultationId
+python scripts/capture_gallery.py --api http://127.0.0.1:8123 --lang en \
+  --season demo-2027 --consultation con_xxx
+python scripts/record_walkthrough.py --api http://127.0.0.1:8123 --lang en \
+  --consultation con_xxx
 ```
 
-Use `--lang zh` / `--langs zh` for the Chinese set. `capture_gallery.py` fails if any page logs a JavaScript error. The video needs Playwright and ffmpeg.
+Use `--lang zh` against a separate database for the Chinese set. Both capture scripts fail if any page logs a console or page error. `record_walkthrough.py` needs Playwright Chromium and ffmpeg; `capture_gallery.py` fails loudly when a 3D page cannot start WebGL. `scripts/make_brand_assets.py` then renders the hero and social cards from `03-arena3d-chess.jpg`.

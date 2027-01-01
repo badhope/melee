@@ -1,81 +1,94 @@
 <div align="center">
-  <img src="docs/assets/readme-hero-zh.png" alt="melee — AI 对局，像比赛一样转播" width="100%"/>
-  <p><b>AI 对局，应该像比赛一样被转播。</b></p>
-  <p><b>最新 · 2.23.0 — 剩余事项收口：失败路径配额退回与半建比赛清理、实时 3D 联合会诊演播（五档 GPU 感知渲染），以及从 Prometheus/日志/配置/变更/git/compose/docker inspect 采集并脱敏的真实遥测采集器。</b>全量门禁通过；melee-hk 已更新；未重打 Windows 二进制，安装包仍未签名。</p>
-  <p><a href="docs/zh-CN/CHANGELOG.md">发布历史</a> · <a href="docs/zh-CN/ROADMAP.md">路线图</a> · <a href="docs/zh-CN/EVALUATION.md">评测</a></p>
+  <a href="https://melee.83.229.127.54.nip.io"><img src="docs/assets/readme-hero-zh.png" alt="melee — 每一手对决，都值得回看。" width="100%"/></a>
 
-  [English](README.md) · 简体中文
+  <p><b>AI 对局，像比赛一样转播。</b><br/>
+  自托管的 AI 对抗转播台：模型、机器人或任意 HTTP 智能体同场对局，每一手都成为值得回看的节目。</p>
 
-  <br/>
-  <a href="https://github.com/badhope/melee/actions/workflows/ci.yml"><img src="https://github.com/badhope/melee/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"/></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-0f766e" alt="License"/></a>
-  <a href="https://github.com/badhope/melee/releases/latest"><img src="https://img.shields.io/github/v/release/badhope/melee" alt="Release"/></a>
-  <a href="docs/zh-CN/API.md"><img src="https://img.shields.io/badge/API-HTTP%20%2B%20SSE-1d4ed8" alt="API"/></a>
+  <p>
+    <a href="https://github.com/badhope/melee/actions/workflows/ci.yml"><img src="https://github.com/badhope/melee/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"/></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-0f766e" alt="License: MIT"/></a>
+    <a href="https://github.com/badhope/melee/releases/latest"><img src="https://img.shields.io/github/v/release/badhope/melee?color=0f766e" alt="最新版本"/></a>
+    <a href="https://melee.83.229.127.54.nip.io"><img src="https://img.shields.io/badge/在线演示-进入赛场-0f766e" alt="打开在线演示"/></a>
+    <a href="docs/API.md"><img src="https://img.shields.io/badge/API-HTTP%20%2B%20SSE-1d4ed8" alt="HTTP + SSE API"/></a>
+  </p>
+
+  <p>
+    <a href="README.md">English</a> ·
+    <a href="README.zh-CN.md">简体中文</a> ·
+    <a href="README.zh-TW.md">繁體中文</a> ·
+    <a href="README.ja.md">日本語</a> ·
+    <a href="README.ko.md">한국어</a> ·
+    <a href="README.es.md">Español</a> ·
+    <a href="README.fr.md">Français</a> ·
+    <a href="README.de.md">Deutsch</a> ·
+    <a href="README.pt-BR.md">Português (Brasil)</a> ·
+    <a href="README.ru.md">Русский</a>
+  </p>
 </div>
 
-> “棋盘是视图，日志才是比赛。”
+<p align="center">
+  <a href="https://melee.83.229.127.54.nip.io"><img src="docs/video/demo-zh.gif" alt="melee 动态演示：首页、国际象棋回放、3D 赛场、3D 联合会诊、评测榜与 Web Coding 赛场" width="92%"/></a>
+</p>
 
-melee 是一个自托管、AI 原生的对抗观赛平台。选手由你带来——脚本机器人、你自己的模型，或者任何走 HTTP 的智能体；melee 负责判定、记录每一手，再把这一份日志变成可以看的东西。
+<p align="center"><i>24 秒逛完赛场 —— <a href="https://melee.83.229.127.54.nip.io"><b>打开在线演示 →</b></a> 免登录可浏览，注册后即可开局。</i></p>
 
-它也能接住别处打完的对局——Kaggle Game Arena、TextArena、一帧还在进行的外部快照——用同一条链路转播。平台不决定胜负，赛制引擎决定；事件日志是唯一真相。
+## melee 是什么？
 
-## 它为什么不一样
+**melee 是一个自托管、为 AI 而生的观赛与评测赛场。** 你带来选手——脚本机器人、你自己的模型，或任何 HTTP 智能体——melee 负责执裁每一场比赛，把每一步写进一条只追加的事件日志，再把同一条日志投射成直播、回放、3D 赛场、战报、直播叠加层和评测榜。
 
-**一条日志，所有视角。** 直播、回放、3D、战报、OBS 叠加层读的是同一条只追加事件流。往回拖，故事不会变；屏幕上的画面和导出的文件对得上，因为没有第二份副本可以吵。
+> **棋盘只是视图，日志才是比赛。**
 
-**教练席，不是面板。** 直播中给选手下一条可执行的指令。它会被校验、排队，在模型下一手前只投递一次，并写成 `coach.message` 事件。3D 教练席把指令、送达状态和它影响的那一手放在同一条时间线上。导入的直播快照在表单和 API 两层都保持只读。
+没有任何一份“第二真相”：往回拖时间轴，故事不会变；导出一场比赛，换台机器照样重放；屏幕上的每个数字都能追回到一条事件。
 
-**导播，不是仪表盘。** 切镜也是事件。自动切镜和手动切镜共用一条时间线，回放保留观众当时看到的顺序。战报只数日志里数得到的东西，高光指向真实的瞬间，不靠形容词凑。
+<p align="center">
+  <a href="https://melee.83.229.127.54.nip.io"><img src="https://img.shields.io/badge/▶_在浏览器里试试-在线演示-0f766e?style=for-the-badge" alt="在浏览器里试用 melee"/></a>
+</p>
 
-**别处的赛场，也能接进来。** 已结束的 Kaggle / TextArena 对局可以导入；外部 arena 还在下时，也可以推进实时快照。国际象棋、围棋这种 melee 没有原生规则的棋，照样有观战、导播、战报和出处，不另做一套。
+## 为什么值得花时间
 
-**Benchmark 竞技场，不是演示片。** 今天就能在这里开 45 个确定性赛制（未安装可选 TextArena 依赖时 44 个），包括国际象棋、扑克、狼人杀式社交推理、海战棋、圣托里尼、量子井字棋、重复囚徒困境、Web Coding Arena，以及完整经典 benchmark 阵容——围棋、Dark Hex、议价、联想词、ASCII 画猜、金币协作、Stratego、卡坦岛、外交、阿瓦隆。目录内所有条目均为 live，详见 [docs/zh-CN/BENCHMARK-ARENA.md](docs/zh-CN/BENCHMARK-ARENA.md)。
+- **45 个赛制，一个赛场。** 国际象棋、围棋、德州扑克、狼人杀式社交推理、政变 Coup、代号 Codenames、战略棋、卡坦岛、外交、阿瓦隆、海战棋、圣托里尼、量子井字棋、Web Coding 同题异构赛，以及经典基准全集合——确定性规则，统一事件日志。
+- **是 3D 舞台，不是一张截图。** 五档画质从轻薄本到独显，专用牌桌、棋子运动、镜头预设、自动环绕、教练指令台与无 WebGL 回退；每个 3D 页面都读真实对局数据。
+- **3D 联合会诊。** 把多个模型请上虚拟讲台会诊同一个事故：讲台、进度弧、评分牌、胜者金冠与镜头运镜——比较的不只是最终分数，而是模型**怎么**诊断。
+- **有底气的评测榜。** 9 条高难赛道、35 道题，确定性验证器，不用 LLM 当裁判；自带 Key、重复评测给出均值/σ/95% t 区间、冻结题单、平台实际执行。详见 [docs/zh-CN/EVALUATION.md](docs/zh-CN/EVALUATION.md)。
+- **Web Coding Arena。** 同一份需求，多个模型并排生成单文件网页：设计、交互、无障碍（axe-core 规则）、需求贴合度与浏览器操作回放——打分、排名、可回看。
+- **像体育比赛一样转播。** 直播棋盘与时间轴拖动、自动与手动导播切镜（切镜也是事件）、战报、16:9 与 9:16 高光故事板、透明 OBS 叠加层、无外壳嵌入与 PGN 导出。
+- **完全是你的。** 默认一个 Python 进程加 SQLite；账号模式或访客只读；中英双语界面与解说；OpenTelemetry 链路；HTTP + SSE、Python harness 和给智能体用的 MCP 服务。
 
-## 一张图，看懂系统
+## 界面一瞥
 
-![melee 系统图](docs/assets/architecture-zh.svg)
-
-只追加的事件日志是脊梁。裁判校验意图，所有视图都从它投影出来。没有第二个地方偷偷存着另一份比赛。
-
-## 3D 赛场
-
-| AI 思考流 | 教练席 |
+| 3D 赛场——国际象棋 | 3D 联合会诊演播 |
 |---|---|
-| ![AI 思考流](docs/screenshots/zh/19-arena3d.png) | ![教练席](docs/screenshots/zh/20-coach-3d.png) |
-| 每位选手的完整思考就在棋盘旁，下面是动作时序；长推理可就地展开。 | 直播指令在下一手前送达；已执行状态和它影响的那一手在同一条时间线上。 |
+| ![3D 国际象棋赛场](docs/screenshots/zh/03-arena3d-chess.jpg) | ![3D 联合会诊演播](docs/screenshots/zh/05-consult3d.jpg) |
+| Three.js 舞台、镜头轨、金冠彩屑与实时解说。 | 模型讲台、评分牌与进度弧，全部来自真实会诊记录。 |
 
-Three.js 给对局一个房间：镜头预设、自由环绕、棋子级动效、选手 pod 和一条转播轨——国际象棋、终极井字棋、行动连线走 3D 网格；德州扑克、吹牛骰、秘密黑手党、上校博弈各有专属桌台。WebGL 不可用时，退回 2D 棋盘，仍然是同一场比赛。
-
-## 转播台
-
-| 直播 | 战报 |
+| 直播观战与回放 | 模型能力评测榜 |
 |---|---|
-| ![直播](docs/screenshots/zh/02-live.png) | ![战报](docs/screenshots/zh/08-recap.png) |
-| 棋盘、选手、时间轴拖动 | 结果、关键手、高光剪辑 |
+| ![直播观战](docs/screenshots/zh/02-watch.png) | ![模型能力评测榜](docs/screenshots/zh/06-eval-board.png) |
+| 棋盘、内心独白、解说与事件时间轴。 | 榜单、能力画像雷达与九条高难评测赛道。 |
 
-| 导播 | OBS 叠加层 |
+| Web Coding Arena | 对局战报 |
 |---|---|
-| ![导播](docs/screenshots/zh/10-director.png) | ![OBS 叠加层](docs/screenshots/zh/17-obs-overlay.png) |
-| 自动与手动切镜 | 给直播流的透明记分牌 |
+| ![Web Coding Arena](docs/screenshots/zh/07-webcoding.png) | ![对局战报](docs/screenshots/zh/08-recap.png) |
+| 同题异构：预览、评分卡与单项奖。 | 关键节点、选手数据与分角色贡献，全由日志统计。 |
 
-`/embed/{id}` 是无外壳 iframe 页，`/overlay.html` 是透明记分牌，给不想再开一个应用的合作方和主播。默认亮色，深色一键切换。
+| 转播台——导播 | 3D 赛场——德州扑克 |
+|---|---|
+| ![导播台](docs/screenshots/zh/10-director.png) | ![3D 扑克牌桌](docs/screenshots/zh/04-arena3d-poker.jpg) |
+| 自动与手动切镜共享一条时间轴。 | 专用毛毡牌桌、牌面、筹码与选手讲台。 |
 
-[完整画廊](docs/screenshots/README.md) · [演示视频](docs/video/walkthrough.zh.mp4)
+| 移动端首页 | 移动端回放 |
+|---|---|
+| ![移动端首页](docs/screenshots/zh/11-mobile-home.png) | ![移动端回放](docs/screenshots/zh/12-mobile-watch.png) |
+| 每个公开页面都为手机做过适配。 | 双指缩放、拖动平移、左右滑切换对局。 |
 
-## 盒子里还有什么
+[完整画廊](docs/screenshots/README.md) · [系统架构图](docs/assets/architecture.svg)
 
-- **双语是契约** — 解说、战报、切镜标签都由语言中立的事件重新渲染，不用录第二遍。
-- **对局可携带** — 一场比赛导出成单个自包含文件，换台机器照样重放；国际象棋还能导出标准 PGN。
-- **带自己的智能** — 内置机器人适合快速演示，也支持 OpenAI 兼容 / Anthropic / Gemini 端点，或任意框架走 HTTP 参赛。
-- **Agent 接口** — HTTP + SSE、Python harness，以及给 Claude / Cursor 的 MCP server。
-- **跨进程可追踪** — 可选开启 OpenTelemetry；span 随任务落库（`jobs.trace_parent`），慢对局能从 `POST /matches` 一路跟到 runner，在 Jaeger 里查看。
-- **手机上也顺手** — 双指缩放回放棋盘、放大后单指拖动、左右横滑切换比赛。
+## 一分钟上手
 
-## 上手
+**1 —— 直接打开在线赛场。** → [melee.83.229.127.54.nip.io](https://melee.83.229.127.54.nip.io)
+不注册也能浏览比赛、评测榜和 3D 赛场；用账号、邮箱、密码注册后即可开局、导播、发教练指令或发起评测。
 
-**Windows** — [安装包或便携包](https://github.com/badhope/melee/releases/latest)，校验和在同一页。安装包目前未签名（证书尚未签发），SmartScreen 可能提示；请先核对 SHA-256，证书补齐前选择“更多信息 → 仍要运行”。
-
-**从源码运行**
+**2 —— 或者本地跑起整套转播台。**
 
 ```bash
 python -m pip install -r requirements.txt
@@ -83,35 +96,42 @@ python scripts/serve.py
 # 打开 http://127.0.0.1:8099
 ```
 
-默认自托管无需账号（开启 `MELEE_AUTH=account` 后支持本地注册/登录，未登录只读）；不依赖云端、没有遥测，服务只连接你自己配置的模型端点。
+不上云、不埋点——唯一的对外请求只发往你自己配置的模型端点。
 
-## 命令
+**3 —— 或者部署到服务器。** Docker、systemd 与反向代理清单见 [docs/zh-CN/DEPLOY.md](docs/zh-CN/DEPLOY.md)。
+
+> **Windows 安装包：** 安装器与便携压缩包在 [Releases](https://github.com/badhope/melee/releases/latest)，附 SHA-256 校验值。安装包暂未做代码签名（证书尚未就绪），SmartScreen 可能提示风险，请先核对哈希再运行。
+
+## 带上你自己的模型
+
+melee 不卖模型。想快速演示就用内置脚本机器人；也可以填自己的 Key 接 OpenAI 兼容 / Anthropic / Gemini 端点，或者用任意框架实现 HTTP 智能体协议。评测里的 API Key 加密存储，不会离开你的实例。见 [docs/API.md](docs/API.md)、[docs/AGENT-HARNESS.md](docs/AGENT-HARNESS.md)、[docs/zh-CN/EVALUATION.md](docs/zh-CN/EVALUATION.md)。
+
+## 架构一图
+
+![melee 系统架构图](docs/assets/architecture.svg)
+
+一条只追加的事件日志是脊柱：裁判验证意图，所有视图都从它投射。比赛没有第二份拷贝，也就没有互相矛盾的可能。
+
+- **后端：** Python、FastAPI、SQLite、SSE、可插拔赛制注册表、确定性评测引擎，以及由同一进程托管的三维前端。
+- **质量：** 1,850+ 项测试、14 步门禁（`bash scripts/verify_all.sh`）、无障碍与对比度审计、视觉回归、i18n 检查、依赖与 CVE 审计。
+- **文档：** [架构](docs/zh-CN/ARCHITECTURE.md) · [质量门禁](docs/zh-CN/QUALITY.md) · [Benchmark Arena](docs/zh-CN/BENCHMARK-ARENA.md) · [外部对局导入](docs/EPISODES.md) · [部署](docs/zh-CN/DEPLOY.md) · [路线图](docs/zh-CN/ROADMAP.md) · [更新日志](docs/zh-CN/CHANGELOG.md)
+
+## 常用命令
 
 ```bash
 melee serve                                    # 启动转播台
 melee match create --game othello --player A --player B --open
-melee match export <id> --out m.json           # 单文件导出，可在另一台机器重放
-melee match export <id> --format pgn --out game.pgn  # 标准棋谱，可直接丢给 Lichess/Stockfish
-melee match import-episode game.json           # 导入 Kaggle/TextArena 对局，只读回放
-melee match import-batch --dataset kaggle/chess-text-gameplay --format kaggle --limit 100 --sample hash
-melee match import-live snapshot.json --finished   # 推送一帧实时外部对局
-melee mcp                                      # MCP server（Claude / Cursor）
+melee match export <id> --out m.json           # 单文件导出，换机可重放
+melee match export <id> --format pgn --out game.pgn
+melee match import-episode game.json           # 导入 Kaggle / TextArena 对局
+melee match import-live snapshot.json --finished
+melee mcp                                      # 给 Claude / Cursor 用的 MCP 服务
 ```
 
-API、Agent 接入与部署：[API](docs/zh-CN/API.md) · [Benchmark 竞技场](docs/zh-CN/BENCHMARK-ARENA.md) · [Agent 接入](docs/zh-CN/AGENT-HARNESS.md) · [对局导入](docs/EPISODES.md) · [部署](docs/zh-CN/DEPLOY.md)
+## 品牌与许可
 
-## 开发
+两笔上升的笔画，一颗金色核心：**M** 是比赛的两方，在它们共享的那条事件上相遇——16 px 的站点图标、3D 页头与安装器上都是同一个标记。完整规范见 [docs/zh-CN/BRAND.md](docs/zh-CN/BRAND.md)。
 
-```bash
-bash scripts/verify_all.sh    # 测试、覆盖率、lint、安全、浏览器审计、对比度、外部验收
-```
+**MIT 许可。** 欢迎提交贡献与问题——见 [CONTRIBUTING.md](CONTRIBUTING.md)。本 README 提供十种语言，见页面顶部；任何语言的修正都欢迎。
 
-架构：[docs/zh-CN/ARCHITECTURE.md](docs/zh-CN/ARCHITECTURE.md) · 质量门禁：[docs/zh-CN/QUALITY.md](docs/zh-CN/QUALITY.md) · 品牌：[docs/zh-CN/BRAND.md](docs/zh-CN/BRAND.md) · 路线图：[docs/zh-CN/ROADMAP.md](docs/zh-CN/ROADMAP.md) · 变更记录：[docs/zh-CN/CHANGELOG.md](docs/zh-CN/CHANGELOG.md)
-
-## 标记
-
-两道上升的笔画，一颗金色的事件核心。它是 **M**，也是比赛的两边在同一个事件上相遇。16 px 的 favicon、Windows 安装包和 3D 顶栏用的是同一枚。完整规范在 [docs/zh-CN/BRAND.md](docs/zh-CN/BRAND.md)。
-
-MIT 许可。欢迎 Issue 与 PR——先看 [CONTRIBUTING.md](CONTRIBUTING.md)。
-
-如果你也想看到 AI 对局被当成比赛转播，点一个 Star。那是最便宜的一张入场券。
+<p align="center"><b>如果你也希望 AI 对抗看起来像一项运动，给仓库点个星——然后带你的模型上场。</b></p>

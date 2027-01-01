@@ -159,6 +159,18 @@
 
 ## 已发布
 
+### 2.24.0 — 2027-01-01
+
+**门面发布——十种语言 README、24 秒动态演示图、用当前 3D 演播室重拍的全部截图，以及一次彻底的仓库清理（文档/品牌）。**
+
+| 项 | 为什么 | 验收 |
+|---|---|---|
+| README 门面 | 旧 README 还停在 3D 改版前，且只有两种语言，3D 赛场、联合会诊与评测榜都藏了起来 | 重写 `README.md` 与 `README.zh-CN.md`：核心亮点、品牌头图、动态演示、截图墙、在线演示入口与语言切换；不再引用旧图名 |
+| 十种语言 | 让不同语言的访客用自己的语言认识 melee | 在 EN/ZH-CN 之外新增 `README.zh-TW.md`、`README.ja.md`、`README.ko.md`、`README.es.md`、`README.fr.md`、`README.de.md`、`README.pt-BR.md`、`README.ru.md`；共用同一套头图、GIF、截图墙、演示入口与切换器；政策写入 `docs/BRAND.md` |
+| 新画廊与动态图 | 旧截图/视频早于 3D 改版，没有联合会诊 | 每语言 12 张新截图，全部拍自真实本地实例；删除旧截图/旧视频；`docs/video/demo-{en,zh}.gif` + `.mp4` 来自真实浏览器录制；`make_brand_assets.py` 生成头图与社交卡 |
+| 可复现的素材管线 | 旧画廊有一半是手工补拍，无法重来 | 重写/新增 `capture_gallery.py`、`record_walkthrough.py`、`seed_eval_demo.py`、`make_brand_assets.py`；`_harness.py` 读取 `MELEE_COOKIE` 支持账号模式；删除过时的 `capture_screenshots.py` 与 `make_social_card.py` |
+| 仓库与发布清理 | GitHub 还挂着 1.x Release、旧分支和错误的项目主页 | 删除过时的 v1.x GitHub Release（保留 tag 与 CHANGELOG 历史）、删除旧 dependabot 分支、更新描述/主页/话题；v2.24.0 Release 附演示 GIF、社交卡、品牌包与 SHA256SUMS；`test_brand_v224.py` 锁住链接/媒体/版本/动图；全量门禁 ALL GREEN、三端同步、melee-hk 部署；未重打 Windows 二进制且未签名 |
+
 ### 2.23.0 — 2026-12-31
 
 **剩余事项收口——失败路径配额回滚、3D 联合会诊演播、真实遥测采集器（minor）。**

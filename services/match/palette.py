@@ -1,8 +1,8 @@
 """分享卡与仓库门面图的共用色板。
 
-两张图都是"亮色产品默认"的静态输出；此前 `card.py` 与
-`scripts/make_social_card.py` 各维护一份十六进制元组，改一次要改两处。
-视频渲染的暗色舞台是另一套语义，留在 `render.py`，不混进来。
+亮色是产品默认：`card.py` 的分享卡直接读这套色板。`scripts/make_brand_assets.py`
+的品牌头图与社交卡是暗色电影感视觉，单独维护，不混进来；视频渲染的暗色舞台
+同样留在 `render.py`。
 """
 
 from __future__ import annotations

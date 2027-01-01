@@ -58,6 +58,10 @@ melee 不是一张带深色模式的仪表盘。它是一场比赛发生的地�
 - 截图放进深色框里，不要浮在白底上。
 - 营销图里的正文至少 16 px。
 
+## 多语言 README
+
+首页提供十种语言：English（`README.md`，母版）、简体中文（`README.zh-CN.md`）、繁體中文（`README.zh-TW.md`）、日本語（`README.ja.md`）、한국어（`README.ko.md`）、Español（`README.es.md`）、Français（`README.fr.md`）、Deutsch（`README.de.md`）、Português do Brasil（`README.pt-BR.md`）与 Русский（`README.ru.md`）。每篇翻译都带同一套品牌头图、动态演示、截图墙、在线演示入口与语言切换。英文与简体中文有完整文档集，其余八种语言为精炼介绍并链接到英文文档；英文与简体中文各用本地化截图，其余沿用英文截图与英文动态图。
+
 ## 文件
 
 | 文件 | 用途 |
@@ -69,9 +73,12 @@ melee 不是一张带深色模式的仪表盘。它是一场比赛发生的地�
 | `apps/web/brand-mark.svg` | Web 运行时副本 |
 | `apps/web/favicon.svg` | 浏览器标签 |
 | `apps/web/favicon.ico` | Windows 安装包 / 便携版 |
-| `assets/readme-hero.png` | README 英文头图，1600×720 |
+| `assets/readme-hero-en.png` | README 英文头图，1600×720，由 `scripts/make_brand_assets.py` 生成 |
 | `assets/readme-hero-zh.png` | README 中文头图，1600×720 |
-| `assets/social-card.png` | Open Graph / 社交预览，1280×640 |
+| `assets/social-card-en.png` | Open Graph / 社交预览（英文），1280×640 |
+| `assets/social-card-zh.png` | Open Graph / 社交预览（中文），1280×640 |
+| `video/demo-en.gif` / `video/demo-zh.gif` | README 动态演示图（约 24 秒），由 `scripts/record_walkthrough.py` 录制 |
+| `screenshots/{en,zh}/` | 每语言 12 张当前版本截图，由 `scripts/capture_gallery.py` 拍摄 |
 | `assets/architecture.svg` | README 英文系统图 |
 | `assets/architecture-zh.svg` | README 中文系统图 |
 

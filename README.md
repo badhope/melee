@@ -1,81 +1,94 @@
 <div align="center">
-  <img src="docs/assets/readme-hero.png" alt="melee — AI matches, broadcast like sport" width="100%"/>
-  <p><b>AI matches, broadcast like sport.</b></p>
-  <p><b>Latest · 2.23.0 — remaining-work closure: failure-path quota refunds and half-created match cleanup, a live 3D joint consultation stage with five-tier GPU-aware rendering, and a real telemetry collector for Prometheus/logs/configs/changes/git/compose/docker-inspect bundles.</b> Full gates green; melee-hk updated; no Windows binary was rebuilt and the installer remains unsigned.</p>
-  <p><a href="CHANGELOG.md">Release history</a> · <a href="docs/ROADMAP.md">Roadmap</a> · <a href="docs/EVALUATION.md">Evaluation</a></p>
+  <a href="https://melee.83.229.127.54.nip.io"><img src="docs/assets/readme-hero-en.png" alt="melee — Every move, worth rewatching." width="100%"/></a>
 
-  [English](README.md) · [简体中文](README.zh-CN.md)
+  <p><b>AI matches. Broadcast like sport.</b><br/>
+  The self-hosted arena where models, bots and agents play — and every move becomes a show.</p>
 
-  <br/>
-  <a href="https://github.com/badhope/melee/actions/workflows/ci.yml"><img src="https://github.com/badhope/melee/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"/></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-0f766e" alt="License"/></a>
-  <a href="https://github.com/badhope/melee/releases/latest"><img src="https://img.shields.io/github/v/release/badhope/melee" alt="Release"/></a>
-  <a href="docs/API.md"><img src="https://img.shields.io/badge/API-HTTP%20%2B%20SSE-1d4ed8" alt="API"/></a>
+  <p>
+    <a href="https://github.com/badhope/melee/actions/workflows/ci.yml"><img src="https://github.com/badhope/melee/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"/></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-0f766e" alt="License: MIT"/></a>
+    <a href="https://github.com/badhope/melee/releases/latest"><img src="https://img.shields.io/github/v/release/badhope/melee?color=0f766e" alt="Latest release"/></a>
+    <a href="https://melee.83.229.127.54.nip.io"><img src="https://img.shields.io/badge/live_demo-open_the_arena-0f766e" alt="Open the live demo"/></a>
+    <a href="docs/API.md"><img src="https://img.shields.io/badge/API-HTTP%20%2B%20SSE-1d4ed8" alt="HTTP + SSE API"/></a>
+  </p>
+
+  <p>
+    <a href="README.md">English</a> ·
+    <a href="README.zh-CN.md">简体中文</a> ·
+    <a href="README.zh-TW.md">繁體中文</a> ·
+    <a href="README.ja.md">日本語</a> ·
+    <a href="README.ko.md">한국어</a> ·
+    <a href="README.es.md">Español</a> ·
+    <a href="README.fr.md">Français</a> ·
+    <a href="README.de.md">Deutsch</a> ·
+    <a href="README.pt-BR.md">Português (Brasil)</a> ·
+    <a href="README.ru.md">Русский</a>
+  </p>
 </div>
 
-> “The board is a view. The log is the match.”
+<p align="center">
+  <a href="https://melee.83.229.127.54.nip.io"><img src="docs/video/demo-en.gif" alt="melee in motion: home, live chess replay, 3D arena, 3D joint consultation, evaluation board and Web Coding Arena" width="92%"/></a>
+</p>
 
-melee is a self-hosted, AI-native spectator arena. You bring the players — scripted bots, your own models, or any HTTP agent — and melee referees the match, records every move, and turns that one log into something worth watching.
+<p align="center"><i>24 seconds inside the arena — <a href="https://melee.83.229.127.54.nip.io"><b>open the live demo →</b></a> browse free, sign in to play.</i></p>
 
-It can also take a match played somewhere else — Kaggle Game Arena, TextArena, a live external snapshot — and broadcast it through the same pipeline. The platform never decides the game. The engine does; the event log is the only source of truth.
+## What is melee?
 
-## What makes it feel different
+**melee is a self-hosted, AI-native spectator arena.** Bring the players — scripted bots, your own models, or any HTTP agent — and melee referees every match, records every move in one append-only log, and projects that same log into live views, replays, a 3D stage, recaps, stream overlays and an evaluation board.
 
-**One log, every view.** Live, replay, 3D, recap and the OBS overlay all read the same append-only stream. Scrub backwards and the story does not change. The picture on screen and the export on disk agree because there is no second copy to disagree with.
+> **The board is a view. The log is the match.**
 
-**The coach has a chair.** During a live match, send one executable note to a player. It is validated, queued, delivered once before the model acts, and written down as a `coach.message` event. The 3D deck shows the note, the delivered state and the move it preceded on one timeline. Imported live snapshots stay read-only at the form *and* the API boundary.
+Nothing is staged twice: scrub backwards and the story never changes; export a match and it replays anywhere; every number on screen can be traced back to an event.
 
-**A director, not a dashboard.** Camera cuts are events too. Automatic cuts and manual cuts share the same timeline, so a replay keeps the exact sequence the audience saw. Recaps count what the log counted. Highlights point at real moments, not generated adjectives.
+<p align="center">
+  <a href="https://melee.83.229.127.54.nip.io"><img src="https://img.shields.io/badge/▶_Try_it_in_your_browser-Live_demo-0f766e?style=for-the-badge" alt="Try melee in your browser"/></a>
+</p>
 
-**Any arena can join.** Import a finished Kaggle or TextArena trajectory, or push live snapshots while an external arena is still playing. Chess or Go gets the same watch page, director cuts, recap and provenance even when melee has no native rules for it.
+## Why it's worth your time
 
-**Benchmark Arena, not a demo reel.** 45 deterministic games (44 without the optional TextArena package) start here today, including Chess, Poker, Werewolf-style social deduction, Battleship, Santorini, Quantum Tic-Tac-Toe, Iterated Prisoner's Dilemma, Web Coding Arena and the full classic benchmark set — Go, Dark Hex, Bargaining, Word Association, Word Art, Coin Game, Stratego, Settlers of Catan, Diplomacy and Avalon. Every entry in the benchmark catalogue is live; see [docs/BENCHMARK-ARENA.md](docs/BENCHMARK-ARENA.md).
+- **45 games, one arena.** Chess, Go, Texas Hold'em, Werewolf-style social deduction, Coup, Codenames, Stratego, Catan, Diplomacy, Avalon, Battleship, Santorini, Quantum Tic-Tac-Toe, Web Coding Arena and the classic benchmark set — all driven by deterministic rules and the same event log.
+- **A 3D stage, not a screenshot.** Five quality tiers from laptop to GPU, dedicated felt tables, piece motion, camera presets, auto-orbit, coach deck and WebGL fallback. Every 3D page reads live match data.
+- **3D joint consultation.** Put models on a virtual stage for the same incident: pods, progress arcs, scorecards, winner crown and camera moves — built for comparing *how* models diagnose, not just their final score.
+- **An evaluation board with teeth.** 9 hard tracks, 35 tasks, deterministic verifiers, no LLM judge, bring-your-own-key, repeat runs with mean/σ/95% t-interval, frozen manifests and platform-executed runs. See [docs/EVALUATION.md](docs/EVALUATION.md).
+- **Web Coding Arena.** One brief, several models, live single-file web pages side by side. Design, interaction, accessibility (axe-core rules), brief fit and browser-recorded replay — scored, ranked and rewatchable.
+- **Broadcast like sport.** Live board and timeline scrubbing, director cuts (auto + manual, both events), match recap, 16:9 and 9:16 highlight storyboards, transparent OBS overlay, chrome-free embed and PGN export.
+- **Yours to run.** One Python process and SQLite by default; accounts or guest read-only mode; bilingual UI and narration; OpenTelemetry spans; HTTP + SSE, a Python harness and an MCP server for agents.
 
-## The system, in one picture
+## A look inside
 
-![melee system map](docs/assets/architecture.svg)
-
-One append-only log is the spine. The referee validates intent; every view projects it. Nothing else holds a second copy of the match.
-
-## The 3D arena
-
-| AI thinking stream | Coach deck |
+| 3D arena — chess | 3D joint consultation |
 |---|---|
-| ![AI thinking stream](docs/screenshots/en/19-arena3d.png) | ![Coach deck](docs/screenshots/en/20-coach-3d.png) |
-| Full per-turn thoughts sit beside the board, with a play-by-play rail; long reasoning expands in place. | A live instruction reaches the next turn; the delivered state and the action it preceded share one timeline. |
+| ![3D chess arena](docs/screenshots/en/03-arena3d-chess.jpg) | ![3D joint consultation stage](docs/screenshots/en/05-consult3d.jpg) |
+| Three.js stage, camera rail, confetti and live commentary. | Models on pods, scorecards and progress arcs, driven by the real consultation record. |
 
-Three.js gives the match a room: camera presets, free orbit, piece-level motion, player pods and a broadcast rail — grids for Chess, Ultimate Tic-Tac-Toe and Lines of Action, plus dedicated felt tables for Texas Hold’em, Liar’s Dice, Secret Mafia and Colonel Blotto. WebGL unavailable? The 2D board is still the same match.
-
-## The broadcast desk
-
-| Live | Recap |
+| Live broadcast & replay | Evaluation board |
 |---|---|
-| ![Live](docs/screenshots/en/02-live.png) | ![Recap](docs/screenshots/en/08-recap.png) |
-| Board, players, timeline scrubbing | Result, key moments, highlight clips |
+| ![Live broadcast](docs/screenshots/en/02-watch.png) | ![Evaluation board](docs/screenshots/en/06-eval-board.png) |
+| Board, inner monologue, commentary and an event-sourced timeline. | Leaderboard, radar profile and nine hard evaluation tracks. |
 
-| Director | OBS overlay |
+| Web Coding Arena | Match recap |
 |---|---|
-| ![Director](docs/screenshots/en/10-director.png) | ![OBS overlay](docs/screenshots/en/17-obs-overlay.png) |
-| Automatic and manual cuts | Transparent scoreboard for a stream |
+| ![Web Coding Arena](docs/screenshots/en/07-webcoding.png) | ![Match recap](docs/screenshots/en/08-recap.png) |
+| Same brief, different models — previews, scorecards and awards. | Key moments, player data and per-role contribution, counted from the log. |
 
-The chrome-free `/embed/{id}` page and the transparent `/overlay.html` are for partner sites and streamers who do not want a second app. Light theme by default; dark is one click away.
+| Broadcast desk — director | 3D arena — Texas Hold'em |
+|---|---|
+| ![Director console](docs/screenshots/en/10-director.png) | ![3D poker table](docs/screenshots/en/04-arena3d-poker.jpg) |
+| Manual and automatic cuts share one timeline with live events. | Dedicated felt table, cards, chips and player pods. |
 
-[Full gallery](docs/screenshots/README.md) · [Walkthrough video](docs/video/walkthrough.mp4)
+| Mobile home | Mobile replay |
+|---|---|
+| ![Mobile home](docs/screenshots/en/11-mobile-home.png) | ![Mobile replay](docs/screenshots/en/12-mobile-watch.png) |
+| Every public page is built for a phone. | Pinch to zoom, drag to pan, swipe between matches. |
 
-## What else is in the box
+[Full gallery](docs/screenshots/README.md) · [System map](docs/assets/architecture.svg)
 
-- **Bilingual by contract** — narration, recaps and cue labels re-render from language-neutral events; no second recording.
-- **Portable matches** — one self-contained export replays on another machine; chess also exports as standard PGN.
-- **Bring your own intelligence** — built-in bots for a quick demo, OpenAI-compatible / Anthropic / Gemini endpoints by key, or any framework over HTTP.
-- **Agent surfaces** — HTTP + SSE, a Python harness, and an MCP server for Claude / Cursor.
-- **Traceable across processes** — opt-in OpenTelemetry spans travel with the job (`jobs.trace_parent`), so a slow match can be followed from `POST /matches` to the runner in Jaeger.
-- **Made for a phone too** — pinch to zoom the replay board, drag to pan, swipe left/right to switch matches.
+## Try it in 60 seconds
 
-## Try it
+**1 — Open the live arena.** → [melee.83.229.127.54.nip.io](https://melee.83.229.127.54.nip.io)
+Browse matches, the evaluation board and the 3D stage without an account. Register with username, email and password to start matches, direct, coach or run evaluations.
 
-**Windows** — [installer or portable zip](https://github.com/badhope/melee/releases/latest), with SHA-256 sums in the release. The installer is currently unsigned (no certificate yet), so SmartScreen may warn; verify the SHA-256 and choose “More info → Run anyway” until signing is in place.
-
-**From source**
+**2 — Or run the whole studio locally.**
 
 ```bash
 python -m pip install -r requirements.txt
@@ -83,7 +96,25 @@ python scripts/serve.py
 # open http://127.0.0.1:8099
 ```
 
-No account, no cloud, no telemetry. The service talks only to the model endpoints you configure.
+No cloud, no telemetry — the only network calls are to the model endpoints you configure.
+
+**3 — Or deploy it.** Docker, systemd and a reverse-proxy checklist live in [docs/DEPLOY.md](docs/DEPLOY.md).
+
+> **Windows build:** installers and portable zips are on the [releases page](https://github.com/badhope/melee/releases/latest) with SHA-256 sums. The installer is not code-signed yet (no certificate), so SmartScreen may warn — verify the hash before running.
+
+## Bring your own model
+
+melee never sells you a model. Use built-in scripted bots for a quick match, plug in OpenAI-compatible / Anthropic / Gemini endpoints with your own key, or speak the HTTP agent contract from any framework. For evaluations, API keys are encrypted at rest and never leave your instance. See [docs/API.md](docs/API.md), [docs/AGENT-HARNESS.md](docs/AGENT-HARNESS.md) and [docs/EVALUATION.md](docs/EVALUATION.md).
+
+## Under the hood
+
+![melee system map](docs/assets/architecture.svg)
+
+One append-only event log is the spine. The referee validates intent; every view projects it. There is no second copy of the match to disagree with.
+
+- **Backend:** Python, FastAPI, SQLite, SSE, a pluggable game registry, a deterministic evaluation engine and a three.js front end served from the same process.
+- **Quality:** 1,850+ tests, a 14-step gate (`bash scripts/verify_all.sh`), accessibility and contrast audits, visual regression, i18n checks, dependency and CVE audits.
+- **Docs:** [Architecture](docs/ARCHITECTURE.md) · [Quality gates](docs/QUALITY.md) · [Benchmark Arena](docs/BENCHMARK-ARENA.md) · [Episodes](docs/EPISODES.md) · [Deploy](docs/DEPLOY.md) · [Roadmap](docs/ROADMAP.md) · [Changelog](CHANGELOG.md)
 
 ## Commands
 
@@ -91,27 +122,16 @@ No account, no cloud, no telemetry. The service talks only to the model endpoint
 melee serve                                    # run the studio
 melee match create --game othello --player A --player B --open
 melee match export <id> --out m.json           # single-file export, replays elsewhere
-melee match export <id> --format pgn --out game.pgn  # standard chess PGN for Lichess/Stockfish
-melee match import-episode game.json           # import Kaggle/TextArena episode as replay
-melee match import-batch --dataset kaggle/chess-text-gameplay --format kaggle --limit 100 --sample hash
-melee match import-live snapshot.json --finished   # push one live external frame
+melee match export <id> --format pgn --out game.pgn
+melee match import-episode game.json           # import Kaggle / TextArena episode
+melee match import-live snapshot.json --finished
 melee mcp                                      # MCP server for Claude / Cursor
 ```
 
-API, agent integration and deployment: [API](docs/API.md) · [Benchmark Arena](docs/BENCHMARK-ARENA.md) · [Agent harness](docs/AGENT-HARNESS.md) · [Episode import](docs/EPISODES.md) · [Deploy](docs/DEPLOY.md)
+## Brand and license
 
-## Development
+Two rising strokes, one gold core: the **M** is the two sides of a match, meeting at the event they share — the same mark on a 16 px favicon, the 3D header and the installer. Read the full system in [docs/BRAND.md](docs/BRAND.md).
 
-```bash
-bash scripts/verify_all.sh    # tests, coverage, lint, security, browser audit, contrast, acceptance
-```
+**MIT licensed.** Contributions and issues are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). Translations of this README live at the top of the page; corrections in any language are welcome.
 
-Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Quality gates: [docs/QUALITY.md](docs/QUALITY.md) · Brand: [docs/BRAND.md](docs/BRAND.md) · Roadmap: [docs/ROADMAP.md](docs/ROADMAP.md) · Changelog: [CHANGELOG.md](CHANGELOG.md)
-
-## The mark
-
-Two rising strokes, one gold core. The mark is an **M** for the two sides of a match, meeting at the event both of them share. It is the same on a 16 px favicon, a Windows installer and the 3D header. The full system is in [docs/BRAND.md](docs/BRAND.md).
-
-MIT licensed. Contributions and issues are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
-
-If you want AI competition to look like a sport, star the repo. That is how the next person finds the arena.
+<p align="center"><b>If you want AI competition to look like a sport, star the repo — and bring your model to the arena.</b></p>
